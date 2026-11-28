@@ -3777,20 +3777,26 @@ version, 26.3.4.
 > names the merged PR, its branch squash and its merge commit as the closure
 > authority. The `via squash-merge of PR #N` phrasing is the ledger's
 > convention, but naming the BRANCH SQUASH and the merge commit together in one
-> parenthetical is unique to this entry: of the fourteen closed entries using
-> that phrasing, this is the only one that labels one SHA `squash` and the other
-> `merge`. The four PR #138, #139, #140 and #141 status lines also name two
-> SHAs, but each reads `(commit X on main, merge commit Y)` — it labels the
-> first a merge COMMIT and the second a merge commit, not a squash and a merge.
+> parenthetical is unique to this entry among the entries using that phrasing:
+> of the fourteen closed entries using it, this is the only one that labels one
+> SHA `squash` and the other `merge`. Six others also name two SHAs — the
+> PR #83 line, the FU-35 entry's PR #161 line, and the PR #138, #139, #140 and
+> #141 status lines — but none of them labels a SHA `squash`: the PR #138–#141
+> lines each read `(commit X on main, merge commit Y)`, labelling the first a
+> commit and the second a merge commit, while the PR #83 and PR #161 lines
+> name their second SHA without labelling either one a squash.
 >
-> The distinction matters because GitHub's API squash merge produces a
-> **two-parent** commit: `a4e954c4…` has parents `7d19b442…` (the pre-merge
-> `main`) and `a395d118…` (the PR head), so it is a merge commit, while
-> `a395d118…` is the one-parent branch squash. The two carry the same tree —
+> The distinction matters because in this case the merge commit `a4e954c4…`
+> has parents `7d19b442…` (the pre-merge `main`) and `a395d118…` (the PR head),
+> so it is a merge commit, while `a395d118…` is the one-parent branch squash.
+> The commit shape is not fixed by the merge method: PR #212's own API squash
+> landing `c1f656fd…` has a single parent. The two carry the same tree —
 > the landed content is the reviewed content — which is why the closure
 > authority is unambiguous. Where the branch squash and the merge commit
-> differ, this entry names both — the only closure line in the ledger that
-> labels one of them a squash.
+> differ, this entry names both. Two closure lines in the ledger label a SHA
+> `squash` and another `merge` — this one, and the FU-20 release-scope closure
+> (whose line labels two SHAs as `merge`) — and only this one uses the
+> `via squash-merge of PR #N` phrasing.
 
 **The fix floor, and why these versions.** `26.3.4` is the advisory's own
 per-package fix floor, and it satisfies `react-i18next@17.0.11`'s peer
