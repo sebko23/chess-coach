@@ -3779,12 +3779,15 @@ version, 26.3.4.
 > convention, but naming the BRANCH SQUASH and the merge commit together in one
 > parenthetical is unique to this entry among the entries using that phrasing:
 > of the fourteen closed entries using it, this is the only one that labels one
-> SHA `squash` and the other `merge`. Six others also name two SHAs — the
-> PR #83 line, the FU-35 entry's PR #161 line, and the PR #138, #139, #140 and
-> #141 status lines — but none of them labels a SHA `squash`: the PR #138–#141
-> lines each read `(commit X on main, merge commit Y)`, labelling the first a
-> commit and the second a merge commit, while the PR #83 and PR #161 lines
-> name their second SHA without labelling either one a squash.
+> SHA `squash` and the other `merge`. Six others also name more than one SHA —
+> the PR #83 line, the FU-35 entry's PR #161 line, and the PR #138, #139, #140
+> and #141 status lines — but none of them labels a SHA `squash`: the PR
+> #138–#141 lines each read `(commit X on main, merge commit Y)`, labelling the
+> first a commit and the second a merge commit, while the PR #83 and PR #161
+> lines name their second SHA without labelling either one a squash. The SHA
+> count is a count of distinct SHAs named anywhere in each block, so PR #140's
+> three (its commit, its merge commit, and `cab74655` in its CI-attribution
+> correction) are all included.
 >
 > The distinction matters because in this case the merge commit `a4e954c4…`
 > has parents `7d19b442…` (the pre-merge `main`) and `a395d118…` (the PR head),
