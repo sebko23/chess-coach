@@ -48,6 +48,9 @@ Per the brief and session-investigation findings:
 
 - **BBF-Tauri-sidecar:** update `tauri.conf.json` with `externalBin` for the
   binary, add a Rust command that spawns the sidecar, wire into JS layer.
+  **In progress** as `docs/16_audit/BBF-Tauri-sidecar.md`. Note the binary's real
+  name is `chess-coach-gateway` (the name this spec produces), not
+  `chess-coach-backend` as the older minimum-viable scoping brief assumed.
 - **BBF-Build-and-bundle:** drop `--no-bundle` from `package.json` so
   `tauri build` produces an MSI/NSIS installer.
 - **BBF-Sidecar-smoke:** full end-to-end smoke that includes the Tauri shell.

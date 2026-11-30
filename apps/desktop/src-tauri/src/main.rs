@@ -16,6 +16,7 @@ mod opening;
 mod pgn;
 mod progress;
 mod puzzle;
+mod sidecar;
 mod sound;
 
 use std::path::PathBuf;
@@ -69,6 +70,7 @@ use crate::{
     opening::{
         get_opening_from_fen, get_opening_from_fens, get_opening_from_name, search_opening_name,
     },
+    sidecar::{backend_paths, read_backend_descriptor, sidecar_available, spawn_backend},
 };
 use std::sync::atomic::AtomicBool;
 use tokio::sync::Semaphore;
@@ -134,6 +136,10 @@ fn main() {
             read_games,
             lex_pgn,
             is_bmi2_compatible,
+            backend_paths,
+            read_backend_descriptor,
+            sidecar_available,
+            spawn_backend,
             delete_game,
             delete_duplicated_games,
             delete_empty_games,

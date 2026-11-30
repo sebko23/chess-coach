@@ -6,7 +6,8 @@
   "scripts": {
     "start-vite": "vite",
     "build-vite": "tsgo --noEmit && vite build",
-    "build": "tauri build --no-bundle",
+    "build:sidecar": "node scripts/build-sidecar.mjs",
+    "build": "pnpm build:sidecar && tauri build --no-bundle",
     "dev": "tauri dev",
     "tauri": "tauri",
     "format": "oxfmt",

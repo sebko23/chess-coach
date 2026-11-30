@@ -43,6 +43,7 @@ import EvalGraph from "./EvalGraph";
 import { EvalBar } from "./EvalBar";
 import { currentGameIdAtom } from "@/state/atoms";
 import { SuggestionList, type EvalPoint } from "./SuggestionList";
+import { commands } from "@/bindings";
 
 /**
  * Default FEN — used as fallback when no board tab is open.
@@ -115,14 +116,86 @@ async function fetchNarration(
 function ConnectionStatus() {
   const descriptor = useAtomValue(backendDescriptorAtom);
   const baseUrl = useAtomValue(backendBaseUrlAtom);
+  const setDescriptor = useSetAtom(backendDescriptorAtom);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Whether a bundled sidecar is actually present. When it is not, the
+  // "Start the bundled backend" button would fail with "sidecar not found";
+  // the manual instruction is the only thing that can help in that case.
+  const [sidecarPresent, setSidecarPresent] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    commands
+      .sidecarAvailable()
+      .then((available) => {
+        if (!cancelled) setSidecarPresent(available);
+      })
+      .catch(() => {
+        if (!cancelled) setSidecarPresent(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const startBackend = useCallback(async () => {
+    setStarting(true);
+    setError(null);
+    try {
+      const result = await commands.spawnBackend();
+      if (result.status === "error") {
+        setError(result.error);
+      } else {
+        // The sidecar writes its descriptor once it binds. Poll for it rather
+        // than sleeping a fixed interval: a backend that dies during startup
+        // (a port already in use, a missing dependency) would otherwise be
+        // reported as silence.
+        const deadline = Date.now() + 15000;
+        let found = false;
+        while (Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          const descriptor = await commands.readBackendDescriptor();
+          if (descriptor.status === "ok" && descriptor.data) {
+            found = true;
+            break;
+          }
+        }
+        await loadDescriptor(setDescriptor);
+        if (!found) {
+          setError(
+            "The bundled backend did not start. Its output is in the sidecar.log file next to the " +
+              "connection descriptor (in the backend data directory).",
+          );
+        }
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setStarting(false);
+    }
+  }, [setDescriptor]);
 
   if (!descriptor) {
     return (
       <Alert color="yellow" icon={<IconPlugConnectedX size={16} />} title="Backend not found">
-        Start the CHESS COACH backend:{" "}
-        <Text component="code" size="sm">
-          chess-coach-gateway
-        </Text>
+        {error ? (
+          <Text size="sm">{error}</Text>
+        ) : (
+          <Text size="sm">
+            Start the CHESS COACH backend:{" "}
+            <Text component="code" size="sm">
+              chess-coach-gateway
+            </Text>
+          </Text>
+        )}
+        {sidecarPresent && (
+          <Group mt="xs">
+            <Button size="xs" variant="light" loading={starting} onClick={startBackend}>
+              Start the bundled backend
+            </Button>
+          </Group>
+        )}
       </Alert>
     );
   }
