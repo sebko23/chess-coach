@@ -3,6 +3,9 @@
     "active": true,
     "category": "BoardGame",
     "copyright": "",
+    "externalBin": [
+      "chess-coach-gateway"
+    ],
     "windows": {
       "certificateThumbprint": null,
       "digestAlgorithm": "sha256",

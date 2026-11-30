@@ -195,6 +195,70 @@ async lexPgn(pgn: string) : Promise<Result<Token[], string>> {
 async isBmi2Compatible() : Promise<boolean> {
     return await TAURI_INVOKE("is_bmi2_compatible");
 },
+/**
+ * Return the resolved data directory and descriptor path to the JS layer.
+ */
+async backendPaths() : Promise<Result<BackendPaths, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("backend_paths") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Read the connection descriptor and hand its contents to the JS layer.
+ * 
+ * The read happens here, in Rust, rather than through the `fs` plugin's
+ * `read_text_file`: that plugin command is gated by the Tauri capability
+ * scope, and the scope covers only the app-specific directories
+ * (`$APPCONFIG`, `$APPDATA`, `$APPLOCALDATA`, `$APPCACHE`, `$APPLOG`) —
+ * where `$APPLOCALDATA` is `%LOCALAPPDATA%\<identifier>`, i.e. it carries
+ * the app's own identifier. The gateway writes to
+ * `%LOCALAPPDATA%\chess-coach`, a sibling directory that no granted scope
+ * covers, so a `read_text_file` of the descriptor would be refused with
+ * `PathForbidden`. Reading it here sidesteps the capability system
+ * entirely, and uses the same resolved path the spawn tells the child to
+ * write to.
+ * 
+ * Returns `Ok(None)` when the descriptor does not exist yet — that is the
+ * normal state when no backend is running, and the caller treats it the same
+ * way it treated a failed read before.
+ */
+async readBackendDescriptor() : Promise<Result<string | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("read_backend_descriptor") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Whether a bundled sidecar is present, for the GUI to decide whether to
+ * offer a "start the backend" affordance.
+ */
+async sidecarAvailable() : Promise<boolean> {
+    return await TAURI_INVOKE("sidecar_available");
+},
+/**
+ * Launch the bundled backend sidecar.
+ * 
+ * The child's stdout and stderr are redirected to
+ * `<data_dir>/runtime/sidecar.log` (the gateway logs to stderr only, so
+ * there is no log file of its own). The child is told which data directory
+ * to use, so the descriptor it writes lands where the GUI looks for it.
+ * 
+ * This is a convenience only: the GUI also works against a backend that was
+ * started by other means (protocol §1.5).
+ */
+async spawnBackend() : Promise<Result<number, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("spawn_backend") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async deleteGame(file: string, n: number) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("delete_game", { file, n }) };
@@ -488,6 +552,21 @@ progressEvent: "progress-event"
 /** user-defined types **/
 
 export type AnalysisOptions = { fen: string; moves: string[]; annotateNovelties: boolean; referenceDb: string | null; reversed: boolean }
+/**
+ * The resolved descriptor path, as the GUI's JS layer needs it.
+ * 
+ * Exposed to JS so the frontend reads the descriptor from exactly the
+ * directory the child was told to use.
+ */
+export type BackendPaths = { 
+/**
+ * The resolved backend data directory.
+ */
+dataDir: string; 
+/**
+ * The connection-descriptor path inside that directory.
+ */
+descriptorPath: string }
 export type BestMoves = { nodes: number; depth: number; score: Score; uciMoves: string[]; sanMoves: string[]; multipv: number; nps: number }
 export type BestMovesPayload = { bestLines: BestMoves[]; engine: string; tab: string; fen: string; moves: string[]; progress: number }
 export type ClockUpdateEvent = { gameId: string; whiteTime: bigint | null; blackTime: bigint | null }

@@ -5,8 +5,7 @@
  * Falls back gracefully when no backend is running.
  */
 import { atom } from "jotai";
-import { resolve, homeDir } from "@tauri-apps/api/path";
-import { readTextFile } from "@tauri-apps/plugin-fs";
+import { commands } from "@/bindings";
 
 /** Shape of backend.json */
 export interface BackendDescriptor {
@@ -67,11 +66,19 @@ export const BLUNDER_COLORS: Record<string, string> = {
 
 /**
  * Resolved path to the backend descriptor file.
- * The gateway writes this to ``~/.local/share/chess-coach/runtime/backend.json``.
+ *
+ * The path is computed by the Rust side (`sidecar::descriptor_path`), which
+ * applies the `CHESS_COACH_DATA_DIR` override and the per-platform default.
+ * The GUI MUST honour `CHESS_COACH_DATA_DIR` (protocol §1.4), and the same
+ * resolution is what the spawned sidecar is told to use — one computation,
+ * so the two sides cannot disagree.
  */
-export const backendDescriptorPathAtom = atom(async () => {
-    const home = await homeDir();
-    return await resolve(home, ".local", "share", "chess-coach", "runtime", "backend.json");
+export const backendDescriptorPathAtom = atom(async (): Promise<string | null> => {
+    const result = await commands.backendPaths();
+    if (result.status !== "ok") {
+        return null;
+    }
+    return result.data.descriptorPath;
 });
 
 /**
@@ -89,17 +96,22 @@ export async function loadDescriptor(
     setAtom: (value: BackendDescriptor | null) => void,
 ): Promise<void> {
     try {
-        const home = await homeDir();
-        const path = await resolve(
-            home,
-            ".local",
-            "share",
-            "chess-coach",
-            "runtime",
-            "backend.json",
-        );
-        const raw = await readTextFile(path);
-        const descriptor: BackendDescriptor = JSON.parse(raw);
+        // The descriptor is read in Rust, not through the `fs` plugin: the
+        // read then uses the same resolved path the spawn tells the child to
+        // write to, and does not depend on the capability scope's `**`
+        // wildcard grant to reach a directory outside the app's own.
+        const result = await commands.readBackendDescriptor();
+        if (result.status === "error") {
+            setAtom(null);
+            return;
+        }
+        // `null` means the descriptor does not exist yet — the normal state
+        // when no backend is running.
+        if (!result.data) {
+            setAtom(null);
+            return;
+        }
+        const descriptor: BackendDescriptor = JSON.parse(result.data);
         setAtom(descriptor);
     } catch {
         setAtom(null);
