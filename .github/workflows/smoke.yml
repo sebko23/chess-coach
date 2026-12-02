@@ -27,6 +27,29 @@ jobs:
       - name: Check frontend package declarations
         run: python scripts/dev/check_frontend_imports.py
 
+  # BBF-Build-and-bundle: the Tauri CLI refuses to build when an installed
+  # `@tauri-apps/*` package's minor differs from the matching Rust crate's
+  # minor, but the CLI's check is HOST-side and resolves direct dependencies
+  # only. This repo-local gate compares the RESOLVED npm versions in
+  # pnpm-lock.yaml against the RESOLVED crate versions in Cargo.lock, so a
+  # lockfile regeneration that drifts a minor ahead fails the PR instead of
+  # failing the next `pnpm build` on someone's machine.
+  tauri-version-axis:
+    name: tauri npm/crate version axis
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Check the Tauri npm/crate version axis
+        run: python scripts/dev/check_tauri_version_axis.py
+
   # FU-4: openapi-typescript codegen CI check. Regenerates the
   # frontend's api.ts from the backend's OpenAPI schema and fails if
   # the committed file is stale. Per the directive: D3 (PR-time
