@@ -1,6 +1,6 @@
 # BBF-Phase8-1 — PyInstaller spec for the chess-coach-gateway binary
 
-**Status:** implemented on branch `bbf-phase-8-pyinstaller-spec`, awaiting merge
+**Status:** shipped (audit closeout landed via PR #120)
 **Author:** Hermes session 2026-09-04
 **Parent:** `docs/16_audit/PHASE-8-MINIMUM-VIABLE-SCOPING-2026-08-20.md`
 
@@ -48,11 +48,13 @@ Per the brief and session-investigation findings:
 
 - **BBF-Tauri-sidecar:** update `tauri.conf.json` with `externalBin` for the
   binary, add a Rust command that spawns the sidecar, wire into JS layer.
-  **In progress** as `docs/16_audit/BBF-Tauri-sidecar.md`. Note the binary's real
-  name is `chess-coach-gateway` (the name this spec produces), not
-  `chess-coach-backend` as the older minimum-viable scoping brief assumed.
+  **Shipped** as `docs/16_audit/BBF-Tauri-sidecar.md` (PR #215, merged
+  2026-11-30). Note the binary's real name is `chess-coach-gateway` (the name
+  this spec produces), not `chess-coach-backend` as the older minimum-viable
+  scoping brief assumed.
 - **BBF-Build-and-bundle:** drop `--no-bundle` from `package.json` so
-  `tauri build` produces an MSI/NSIS installer.
+  `tauri build` produces an MSI/NSIS installer. **In progress** as
+  `docs/16_audit/BBF-Build-and-bundle.md` (PR #216).
 - **BBF-Sidecar-smoke:** full end-to-end smoke that includes the Tauri shell.
 - **BBF-Sidecar-distribution-doc:** document what shipped, what didn't
   (Stockfish bundled? Qdrant? Memurai?), next-step options.

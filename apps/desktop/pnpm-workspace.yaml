@@ -82,3 +82,23 @@ overrides:
   # resolved via pnpm-workspace.yaml overrides (not package.json,
   # which is dead code under pnpm v11+ per FU-17).
   "@tiptap/core": "^3.30.4"
+  # BBF-Build-and-bundle: the Tauri CLI refuses to build when an installed
+  # `@tauri-apps/*` package's minor differs from the matching Rust crate's
+  # minor. The four direct pins in package.json are NOT enough on their own:
+  # every `@tauri-apps/plugin-*` package declares `@tauri-apps/api: ^2.8.0`
+  # (or ^2.10.1), so pnpm resolved a SECOND copy of the API package at
+  # 2.11.1 - the very minor that mismatches crate `tauri 2.10.2` - and the
+  # plugins were the ones bundled with it.
+  #
+  # This override forces `@tauri-apps/api` to 2.10.1 TREE-WIDE, so the
+  # plugins and the app share one copy of the API package on the crate's
+  # minor. Measured before the override: `pnpm why @tauri-apps/api` reported
+  # "Found 2 versions of @tauri-apps/api" (2.10.1 direct, 2.11.1 for all ten
+  # plugins). After it: one version.
+  #
+  # The CLI's own version check resolves DIRECT dependencies only (it runs
+  # `pnpm list --json --depth 0`), so it cannot see this duplication either;
+  # scripts/dev/check_tauri_version_axis.py checks the same resolved
+  # importer entries. The override is what makes the tree actually
+  # consistent, and the gate is what stops it drifting again.
+  "@tauri-apps/api": "2.10.1"

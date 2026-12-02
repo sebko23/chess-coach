@@ -6,6 +6,7 @@ import { Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/men
 import { appLogDir, resolve } from "@tauri-apps/api/path";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { ask, message, open } from "@tauri-apps/plugin-dialog";
+import { error } from "@tauri-apps/plugin-log";
 import { platform } from "@tauri-apps/plugin-os";
 import { exit, relaunch } from "@tauri-apps/plugin-process";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
@@ -115,17 +116,30 @@ function RootLayout() {
   }, [navigate, setActiveTab, setTabs, t]);
 
   const checkForUpdates = useCallback(async () => {
-    const update = await check();
-    if (update) {
-      const yes = await ask("Do you want to install the new version now?", {
-        title: "New version available",
-      });
-      if (yes) {
-        await update.downloadAndInstall();
-        await relaunch();
+    // The updater has no endpoint yet: `plugins.updater.endpoints` is empty,
+    // and `UpdaterBuilder::build()` returns `EmptyEndpoints` BEFORE `check()`
+    // is ever reached. So the call below rejects by design, and the
+    // "No updates available" branch is unreachable while there is no
+    // endpoint. Without this catch the rejection escapes the menu action as
+    // an unhandled promise rejection.
+    try {
+      const update = await check();
+      if (update) {
+        const yes = await ask("Do you want to install the new version now?", {
+          title: "New version available",
+        });
+        if (yes) {
+          await update.downloadAndInstall();
+          await relaunch();
+        }
+      } else {
+        await message("No updates available");
       }
-    } else {
-      await message("No updates available");
+    } catch (e) {
+      await message(
+        "Update checking is not available yet: this build has no update server configured.",
+      );
+      await error(`Failed to check for updates: ${e}`);
     }
   }, []);
 

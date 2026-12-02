@@ -40,7 +40,7 @@
       "../sound/": "sound/"
     },
     "targets": "all",
-    "createUpdaterArtifacts": "v1Compatible"
+    "createUpdaterArtifacts": false
   },
   "build": {
     "beforeDevCommand": "pnpm start-vite",
@@ -52,6 +52,10 @@
   "mainBinaryName": "chess-coach",
   "identifier": "org.chesscoach.app",
   "plugins": {
+    "updater": {
+      "pubkey": "REPLACE_WITH_THE_PROJECTS_UPDATER_PUBLIC_KEY",
+      "endpoints": []
+    },
     "cli": {
       "args": [
         {
