@@ -47,30 +47,34 @@ function runOrDie(cmd, cmdArgs, label) {
 
 // Step 1: regenerate .openapi.json (the export script writes to <repoRoot>/.openapi.json).
 console.log("[gen-api] step 1/2: exporting OpenAPI schema...");
-// Use `python` from PATH. CI uses actions/setup-python@v5 which puts the
-// runner's Python on PATH; pip install -e '.[dev]' installs into that
-// interpreter's site-packages. There is NO project-local venv in CI,
-// so a hardcoded .venv/bin/python path would silently fail with
-// spawnSync result.status === null (ENOENT on exec).
+// The interpreter is resolved by the block below (project-local `.venv`
+// first, PATH `python` as the fallback) - see that block for the
+// resolution and its rationale.
 //
-// Local dev: PATH `python` may resolve to the Hermes agent venv
-// instead of the project venv. To avoid that, callers can run
-// `node scripts/codegen/gen-api.mjs` from a shell where `python`
-// resolves to the project interpreter (e.g. activate `.venv`
-// first, or use a venv-aware shell).
+// Local dev: PATH `python` may resolve to some other environment
+// (e.g. an agent venv) instead of the project venv. To avoid that,
+// callers can run `node scripts/codegen/gen-api.mjs` from a shell
+// where `python` resolves to the project interpreter (e.g. activate
+// `.venv` first, or use a venv-aware shell).
 // Resolve the Python interpreter to use. Strategy:
 //   1. If `.venv/bin/python` (Linux) or `.venv/Scripts/python.exe`
-//      (Windows) exists, use it (project-local venv, the local-dev
-//      convention).
-//   2. Otherwise, fall back to `python` from PATH. CI uses this -- the
-//      actions/setup-python@v5 Python is on PATH and pip installs into
-//      its site-packages; there is no project-local venv in CI.
+//      (Windows) exists, use it (project-local venv).
+//   2. Otherwise, fall back to `python` from PATH.
+//
+// Both CI and local dev normally have the project-local venv: the
+// `frontend types codegen` job installs with `uv sync --extra dev`,
+// which creates `<repo>/.venv` from `uv.lock`. That is deliberate - it
+// is what makes the exported schema come from the LOCKED dependency
+// versions. `pip install -e '.[dev]'` would instead resolve the
+// `fastapi>=0.110` range to whatever is newest at run time and ignore
+// `uv.lock`, so the generated api.ts would depend on WHEN the job ran.
+// The PATH fallback remains for environments with no project venv.
 //
 // The hardcoded `.venv` path is resolved via existsSync so the same
-// wrapper works in both local dev (venv) and CI (system Python) without
-// any environment-variable configuration. This is the explicit
-// resolution per the FU-4 BBF discipline: no 'works on my machine'
-// implicit behavior, the resolution is in code.
+// wrapper works with or without a project-local venv, without any
+// environment-variable configuration. This is the explicit resolution
+// per the FU-4 BBF discipline: no 'works on my machine' implicit
+// behavior, the resolution is in code.
 const _projectVenvPython = process.platform === "win32"
   ? join(repoRoot, ".venv", "Scripts", "python.exe")
   : join(repoRoot, ".venv", "bin", "python");
@@ -79,7 +83,7 @@ const projectPython = _useVenv ? _projectVenvPython : "python";
 if (!_useVenv) {
   console.log(
     "[gen-api] no project venv at " + _projectVenvPython + ";"
-    + " using PATH python (CI-style install)."
+    + " using PATH python."
   );
 }
 runOrDie(projectPython, ["scripts/dev/export_openapi.py"], "export_openapi.py");
