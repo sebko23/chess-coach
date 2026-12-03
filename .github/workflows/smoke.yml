@@ -72,8 +72,27 @@ jobs:
       # Install the chess-coach Python package in editable mode so
  # `from chess_coach.gateway.app import create_app` resolves in the
  # fresh CI venv.
-      - name: Install chess-coach
-        run: pip install -e '.[dev]'
+      #
+      # `uv sync --extra dev` (not `pip install -e '.[dev]'`) so the
+      # schema this job exports comes from the versions in `uv.lock`.
+      # pip resolves `fastapi>=0.110` to the NEWEST matching release at
+      # run time and ignores the lockfile, so the OpenAPI schema - and
+      # therefore the generated `api.ts` - depended on WHEN the job ran.
+      # Measured 2026-12-03: a passing run at 11:17 installed fastapi
+      # 0.165.0; a failing run at 13:44 installed 0.165.1, published
+      # 2026-12-03T13:11:38Z - 33 minutes earlier - and the schema
+      # differed, so the committed api.ts no longer matched. The change
+      # was invisible to every other gate and broke every open PR.
+      # This is the same reasoning the `mypy` and `coverage` jobs already
+      # use for the same reason (avoiding drift between `pip install`,
+      # which resolves to latest compatible, and the lock file).
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "latest"
+
+      - name: Sync deps via uv (uses uv.lock for reproducibility)
+        run: uv sync --extra dev
 
       - name: Set up Node
         uses: actions/setup-node@v6

@@ -1,6 +1,6 @@
 # BBF-Build-and-bundle — produce a real installer from `tauri build`
 
-**Status:** shipped (PR #216, landed `562fda6a67089dd2e134fdea9cbbc4b136e5e684`); the updater's public key was committed in the follow-up PR #218
+**Status:** shipped (PR #216, landed `562fda6a67089dd2e134fdea9cbbc4b136e5e684`); the updater's public key was committed in `7a1d53533ded38de83fede054b2ba34a2a8af3eb`
 **Date:** 2026-12-02
 **Base:** `ce9c9f903705bafa11d83b2312f1082bc95fabfc`
 **Defers:** the `BBF-Build-and-bundle` item in `docs/16_audit/BBF-PHASE-8-1.md` §"What this BBF does NOT do"
@@ -335,8 +335,8 @@ Two mechanics make A1 work today, both from the plugin's own source:
 **The change:**
 
 1. A `plugins.updater` block in `tauri.conf.json` carrying the project's
-   real public key. **The key was committed in the follow-up PR** — see the
-   custody procedure below.
+   real public key. **The key was committed in
+   `7a1d53533ded38de83fede054b2ba34a2a8af3eb`** — see the custody procedure below.
 2. The try/catch that `routes/__root.tsx` lacks. `App.tsx` already wraps its
    `check()` in try/catch → `error("Failed to check for updates: …")`;
    `__root.tsx:117-128` has none, so a failing check is an **unhandled
@@ -483,7 +483,6 @@ variable IS set, the target is `chrome105`, and the build succeeds in ~25s.
   **The re-run has been done** (see the hashes below): the artifacts now on
   disk carry the real key. The placeholder-keyed pair was deleted before
   that rebuild, so only the keyed artifacts exist.
-  committed, so the shipped artifacts carry it.
 
 ## Provenance
 
