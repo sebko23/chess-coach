@@ -53,8 +53,8 @@ Per the brief and session-investigation findings:
   this spec produces), not `chess-coach-backend` as the older minimum-viable
   scoping brief assumed.
 - **BBF-Build-and-bundle:** drop `--no-bundle` from `package.json` so
-  `tauri build` produces an MSI/NSIS installer. **In progress** as
-  `docs/16_audit/BBF-Build-and-bundle.md` (PR #216).
+  `tauri build` produces an MSI/NSIS installer. **Shipped** as
+  `docs/16_audit/BBF-Build-and-bundle.md` (PR #216, landed 2026-12-02).
 - **BBF-Sidecar-smoke:** full end-to-end smoke that includes the Tauri shell.
 - **BBF-Sidecar-distribution-doc:** document what shipped, what didn't
   (Stockfish bundled? Qdrant? Memurai?), next-step options.

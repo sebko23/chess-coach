@@ -1,6 +1,6 @@
 # BBF-Build-and-bundle — produce a real installer from `tauri build`
 
-**Status:** implemented (PR #216); the updater's public key remains a placeholder
+**Status:** shipped (PR #216, landed `562fda6a67089dd2e134fdea9cbbc4b136e5e684`); the updater's public key remains a placeholder
 **Date:** 2026-12-02
 **Base:** `ce9c9f903705bafa11d83b2312f1082bc95fabfc`
 **Defers:** the `BBF-Build-and-bundle` item in `docs/16_audit/BBF-PHASE-8-1.md` §"What this BBF does NOT do"
@@ -168,6 +168,11 @@ Two rules the gate must follow, both learned from the failure:
   four packages and excluded `@tauri-apps/cli`, which is the build TOOL
   rather than an API surface. A naive 1:1 name mapping over the whole
   `@tauri-apps/*` set produces false mismatches.
+
+  (`@tauri-apps/cli` was already an exact pin — `2.10.0` — in the base tree,
+  and this BBF leaves it alone: it has no Rust crate, so there is no minor
+  to compare it against, and the CLI's own check excludes it. The **eleven**
+  pins this BBF adds are the eleven packages that DO have a crate.)
 - **Derive the package set from the lockfile, not from a fixed list.** A
   hardcoded mapping silently ignores a newly added plugin — and still
   reports "OK". The gate now reads the importer entries, so a plugin that
