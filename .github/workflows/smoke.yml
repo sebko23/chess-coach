@@ -106,17 +106,42 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v6
         with:
-          # FU-17: align with apps/desktop/package.json's
-          # packageManager: pnpm@11 pin. Both CI workflows now
-          # resolve to the same pnpm version, so the lockfile
-          # generated locally under pnpm 11 matches what CI
-          # installs. The dual-location pnpm.overrides block
-          # (in this file's apps/desktop/package.json) plus the
-          # pnpm-workspace.yaml `overrides:` block (read by pnpm
-          # 11+) provide defense-in-depth: js-yaml@4.3.1 is pinned
-          # in both locations so the v ulp resolution is robust
-          # regardless of which pnpm major version reads the file.
-          version: 11
+          # Install the EXACT pnpm version apps/desktop/package.json's
+          # "packageManager" declares (pnpm@11.21.0), so both CI workflows
+          # install the same pnpm that produced the lockfile. A bare major
+          # ("version: 11") is a RANGE that pnpm's self-update expands to
+          # the newest 11.x available at run time, so what CI installs
+          # depends on the registry rather than on this repository.
+          #
+          # Pinning it here is explicit rather than incidental. The binary the
+          # action installs and the version that actually RUNS are two
+          # different things: pnpm self-manages to "packageManager" when it
+          # runs inside this directory, so pnpm 10 and pnpm 11 both end up
+          # serving 11.21.0 here regardless of what was installed. pnpm 9
+          # does NOT self-manage (measured 2026-12-04: pnpm@9.15.9 served
+          # 9.15.9 with and without packageManager, while pnpm@10.34.9 and
+          # pnpm@11.29.0 both served 11.21.0 with it). Pinning the installed
+          # binary keeps that true by construction rather than by relying on
+          # self-management, and keeps pnpm 9 off the table -- which matters
+          # because pnpm 9 and pnpm 11 read overrides from DIFFERENT
+          # locations and this repository only carries the pnpm 11 one:
+          #   - pnpm 11 reads overrides ONLY from apps/desktop/pnpm-workspace.yaml.
+          #   - pnpm 9 reads overrides ONLY from the legacy "pnpm.overrides"
+          #     block in package.json, which this repository no longer has
+          #     (removed in FU-17).
+          # So under pnpm 9 no override would apply at all, and the dompurify
+          # floor would be silently dropped. Measured 2026-12-04:
+          # pnpm 9.15.9 ignores a pnpm-workspace.yaml "overrides:" block
+          # (resolved 7.8.6, not the pinned 7.3.2); pnpm 11.21.0 ignores
+          # package.json's "overrides" and "pnpm.overrides" blocks (resolved
+          # 7.8.6) and warns that the "pnpm" field is no longer read.
+          #
+          # On "package_json_file": the action reads packageManager from
+          # that path, and the two inputs must AGREE -- a mismatched pair
+          # fails the job with "Multiple versions of pnpm specified". Adding
+          # it alongside THIS exact version is harmless (they agree); what
+          # is fatal is leaving a bare "11" next to it.
+          version: 11.21.0
 
       - name: Install frontend deps (frozen lockfile)
         working-directory: apps/desktop
@@ -147,7 +172,11 @@ jobs:
       - name: Install pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 11
+          # Same exact version as the other CI job and as
+          # apps/desktop/package.json's "packageManager" (pnpm@11.21.0).
+          # See the other "Install pnpm" step in this file for why the
+          # version must be exact rather than a bare major.
+          version: 11.21.0
 
       - name: Install frontend deps (frozen lockfile)
         working-directory: apps/desktop
