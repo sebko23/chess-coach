@@ -244,19 +244,51 @@ jobs:
         uses: actions/checkout@v6
 
       - name: Install pnpm
-        # Pin pnpm 11 to match the pnpm.overrides resolution that
-        # produced the lockfile. pnpm 9 honors the same
-        # lockfileVersion: '9.0' but its override semantics may
-        # differ from pnpm 11 (this BBF discovered the difference
-        # empirically: with pnpm 11 + overrides, all 16 high/critical
-        # vulns were cleared; with pnpm 9, the overrides may not
-        # propagate to deeply-pinned transitive deps). The action
-        # version is @v6 (current stable; v6.0.9 as of 2026-06-15).
-        # Note: pnpm 11 requires Node 22.13+; the Setup Node step
-        # below pins Node 22 (LTS).
         uses: pnpm/action-setup@v6
         with:
-          version: 11
+          # Install the EXACT pnpm version that apps/desktop/package.json's
+          # "packageManager" declares (pnpm@11.21.0), so this job installs the
+          # same pnpm that produced the lockfile. A bare major ("version: 11")
+          # is a RANGE that pnpm's self-update expands to the newest 11.x
+          # available at run time, so what CI installs would depend on the
+          # registry rather than on this repository.
+          #
+          # Pinning it here is explicit rather than incidental. The binary the
+          # action installs and the version that actually RUNS are two
+          # different things: pnpm self-manages to "packageManager" when it
+          # runs inside a project that declares one, so pnpm 10 and pnpm 11
+          # both end up serving 11.21.0 here regardless of what was
+          # installed. pnpm 9 does NOT self-manage (measured 2026-12-04:
+          # pnpm@9.15.9 served 9.15.9 with and without packageManager, while
+          # pnpm@10.34.9 and pnpm@11.29.0 both served 11.21.0 with it).
+          # Pinning the installed binary keeps that true by construction
+          # rather than by relying on self-management, and keeps pnpm 9 off
+          # the table -- which matters because pnpm 9 and pnpm 11 read
+          # overrides from DIFFERENT locations and this repository only has
+          # the pnpm 11 one:
+          #   - pnpm 11 reads overrides ONLY from apps/desktop/pnpm-workspace.yaml.
+          #   - pnpm 9 reads overrides ONLY from the legacy "pnpm.overrides"
+          #     block in package.json, which this repository no longer has
+          #     (removed in FU-17).
+          # Under pnpm 9 no override would therefore apply at all, and the
+          # dompurify floor this repo depends on would be silently dropped.
+          #
+          # Measured 2026-12-04: pnpm 9.15.9 ignores a pnpm-workspace.yaml
+          # "overrides:" block (resolved 7.8.6, not the pinned 7.3.2); pnpm
+          # 11.21.0 ignores package.json's "overrides" and "pnpm.overrides"
+          # blocks (resolved 7.8.6) and emits
+          # [WARN] The "pnpm" field in package.json is no longer read by pnpm.
+          #
+          # On "package_json_file": the action reads packageManager from
+          # that path, and the two inputs must AGREE -- a mismatched pair
+          # fails the job with "Multiple versions of pnpm specified". Adding
+          # it alongside THIS exact version is harmless (they agree); what
+          # is fatal is leaving a bare "11" next to it.
+          #
+          # The action version is @v6 (current stable; v6.0.9 as of 2026-06-15).
+          # Note: pnpm 11 requires Node 22.13+; the Setup Node step
+          # below pins Node 22 (LTS).
+          version: 11.21.0
 
       - name: Setup Node
         uses: actions/setup-node@v6
