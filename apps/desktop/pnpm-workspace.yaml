@@ -43,7 +43,21 @@ allowBuilds:
 # load-bearing for the v ulp fix.
 overrides:
   nanoid: "^3.3.17"
-  dompurify: "^3.4.16" # PR #123 follow-up: bumped from ^3.4.13 to clear GHSA 1240621 + 1241204 (DOMPurify IN_PLACE XSS, low severity, prod-path via posthog-js>dompurify)
+  # BBF-dompurify-floor-bump: raised ^3.4.16 -> ^3.5.0 to clear the two DOMPurify
+  # SAFE_FOR_TEMPLATES bypass advisories found red on main after PR #219 landed:
+  #   GHSA-qm7q-q8h9-jg8q / CVE-2026-140391, moderate, <3.4.18 (npm 1251466)
+  #   GHSA-hrxw-jjj6-2g2j / CVE-2026-144292, high,     <3.5.0  (npm 1251537)
+  # 3.5.0 is the BINDING floor: the highest per-advisory minimum across every
+  # advisory affecting dompurify. A ^3.4.18 floor would still admit 3.4.18,
+  # which carries the high-severity advisory, leaving `pnpm audit
+  # --audit-level moderate --prod` red.
+  # The override is load-bearing, not decorative: `posthog-js@1.414.0` declares
+  # `dompurify: ^3.4.12`, which admits the 3.4.x line — nine published versions,
+  # seven of them below 3.5.0 and covered by these advisories — and the
+  # committed lockfile resolved 3.4.17, which that range admits. The override's
+  # floor is what makes every 3.4.x release unresolvable; without it, a fresh
+  # resolve could select any of the seven vulnerable versions.
+  dompurify: "^3.5.0"
   js-yaml: "4.3.1"
   # Phase 8 BBF-2 Round 4 amend: 4 pnpm-workspace.yaml overrides to clear
   # the 4 GHSAs surfaced by the security-audit pnpm-audit job on PR #121
