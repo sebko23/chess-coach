@@ -4236,3 +4236,45 @@ The measured facts the earlier paragraph did not state:
 **Linux parity.** The Linux path, its mechanism, and its two proof tests are unchanged; the Linux unit suite is 567 passed / 11 skipped, identical to the pre-B2 baseline.
 
 **Not changed by B2:** FU-20 and the protected FU-22/FU-35/FU-38 pointer values; `pyproject.toml`; `uv.lock`; dependencies; entry points; the build backend; the PyInstaller spec.
+
+---
+
+## Dated correction note — BBF-pnpm-override-prose-correction (2026-12-05)
+
+*This note is appended, not substituted. The ledger entries it refers to are
+preserved verbatim above; they were accurate as written on the date they were
+filed and are historical record.*
+
+This note covers the FU-13 / FU-14 / FU-17 / FU-34 entries in this ledger that
+mention `pnpm.overrides`, `pnpm v10 (CI's version)`, or `pnpm 10.34.5` —
+specifically the lines around **1154-1160** (S3), **1188**, **1388**, **1400**,
+**1451**, **2568**, **2573**, and **4040** (S12). What has changed since they
+were written:
+
+1. **The CI pnpm version.** These entries record CI as "pnpm v10 (CI's
+   version)" / "pnpm 10.34.5". CI now installs **exactly `pnpm@11.21.0`** in
+   both the `smoke` and `security-audit` workflows (pinned by PR #221,
+   commit `867ce562`).
+2. **The legacy block is gone.** The `pnpm.overrides` block in
+   `apps/desktop/package.json` was removed in FU-17 (commit `356f532b`,
+   2026-08-10). pnpm 11 reads overrides only from the `overrides:` block in
+   `apps/desktop/pnpm-workspace.yaml`, and warns that `package.json`'s `pnpm`
+   field is no longer read.
+3. **Where each pnpm major reads overrides from** (measured 2026-12-05 on a
+   direct dep pinned exactly so the override target was excluded from the
+   dep's own range, with a no-override baseline in every run):
+
+   | pnpm | reads `pnpm-workspace.yaml`'s `overrides:` | reads `package.json`'s `pnpm.overrides` |
+   |---|---|---|
+   | 9.x | **no** | yes |
+   | 10.x | yes | yes — **preferred** when both are present |
+   | 11.x | **yes** | no (warns) |
+
+   So the FU-14 entry's claim that "pnpm v10 (CI's version) reads overrides
+   from the legacy `pnpm.overrides` block" was correct **for pnpm 10**, but CI
+   was not on pnpm 10 by then, and pnpm 11 does not read that block at all.
+4. **The consequence that still holds.** The `overrides:` block in
+   `apps/desktop/pnpm-workspace.yaml` is the live mechanism; the entries'
+   resolution shapes (FU-12, FU-14, FU-34) were resolved against it and stand.
+
+Measured evidence and the full gate log: `docs/16_audit/BBF-pnpm-override-prose-correction.md`.
