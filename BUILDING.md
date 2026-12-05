@@ -16,10 +16,20 @@ This is binding architectural requirement **P2** (see `docs/08_security/security
 ### For the desktop GUI (`apps/desktop/`)
 
 - **Node.js** ≥ 20.10 (LTS)
-- **pnpm** ≥ 11.0 (`npm install -g pnpm`). The `.github/workflows/security-audit.yml`
-  pnpm-audit job pins pnpm 11 explicitly; using pnpm 9 or 10 will work
-  for local dev but the audit gate may produce different results
-  (see the "pnpm dep upgrade workflow" section below).
+- **pnpm** `11.21.0` — the exact version `apps/desktop/package.json`'s
+  `packageManager` field declares and both CI workflows install. Use
+  `pnpm@11.21.0` locally (`corepack use pnpm@11.21.0`, or
+  `npm install -g pnpm@11.21.0`) to reproduce CI exactly. `pnpm 9` is
+  **not** usable with this repo: it cannot load
+  `apps/desktop/pnpm-workspace.yaml` at all (that file has no
+  `packages:` field, so pnpm 9 exits with "packages field missing or
+  empty"), and even with that field added it **ignores** the file's
+  `overrides:` block. `pnpm 10` and `pnpm 11` both **honour** it; this
+  repo's `apps/desktop/package.json` has no `pnpm` key, so there is no
+  competing `pnpm.overrides` source for pnpm 10 to prefer. Use
+  `pnpm@11.21.0` anyway — it is the version the lockfile was generated
+  under and the version CI installs. See the "pnpm dep upgrade workflow"
+  section below.
 - **Rust** ≥ 1.77 (`rustup` recommended)
 - **Tauri 2.x system dependencies** (varies by platform — see [tauri.app/start/prerequisites](https://tauri.app/start/prerequisites/))
   - **Windows**: WebView2 (preinstalled on Windows 10 1803+) and the MSVC toolchain (Visual Studio Build Tools 2022 with the "Desktop development with C++" workload)
@@ -79,34 +89,48 @@ during the BBF that cleared the 16 high/critical prod vulns in
 the apps/desktop dep graph. These footguns are pnpm v11 behavior
 gaps that future BBFs attempting dep upgrades will re-encounter.
 
-#### Footgun 1: `pnpm install --lockfile-only` silently skips re-resolution when overrides change
+Two of them have since been **retired** (2026-12-05,
+BBF-pnpm-override-prose-correction) because measurement showed their
+symptoms to be unreachable or their premises never to have existed; their
+tombstones below carry the measured truth. The remaining three are live.
 
-**Symptom:** When `apps/desktop/package.json` has a `pnpm.overrides`
-section but `apps/desktop/pnpm-lock.yaml` already exists, running
-`pnpm install --lockfile-only` reports `Lockfile is up to date,
-resolution step is skipped` and the lockfile keeps the old
-versions. The overrides are silently ignored.
+#### Retired footgun 1 (was: "`pnpm install --lockfile-only` silently skips re-resolution when overrides change")
 
-**Why:** pnpm v11's `--lockfile-only` flag is the documented fast-path
-for CI dep-bump scenarios, but it short-circuits re-resolution when
-the lockfile is consistent with the spec. Overrides are not checked.
+**Retired 2026-12-05 (BBF-pnpm-override-prose-correction).** This footgun
+described a symptom that is **unreachable**, so it is retired rather than
+re-pointed. The original text is preserved in the git history.
 
-**Workaround:** Force a fresh re-resolution by deleting the lockfile
-and node_modules before running `pnpm install --lockfile-only`:
+**What was measured (pnpm 11.21.0, the version this repo pins):** changing
+an override in `apps/desktop/pnpm-workspace.yaml` and re-running
+`pnpm install --lockfile-only` **does** re-resolve — the new version is
+resolved and the lockfile is rewritten. The "resolution step is skipped"
+message is **not** emitted. With an **unchanged** override the install does
+**not** re-resolve, and the lockfile is left byte-identical (that is the
+control that distinguishes the two cases).
 
-```bash
-cd apps/desktop
-rm -rf pnpm-lock.yaml node_modules
-pnpm install --lockfile-only
+**What replaces it:** the modern failure mode is **loud**, not silent. A
+frozen install whose lockfile no longer matches the override configuration
+**fails**:
+
+```
+[ERR_PNPM_LOCKFILE_CONFIG_MISMATCH] Cannot proceed with the frozen installation.
+The current "overrides" configuration doesn't match the value found in the lockfile
 ```
 
-This cost ~10 seconds in our sandbox; the first attempt hung for
-3+ minutes (see Footgun 4). The fresh lockfile honors the overrides.
+(exit code 1; the failed run leaves the lockfile unmodified). So a stale
+lockfile is reported, not silently kept — and the "delete the lockfile and
+node_modules first" workaround is unnecessary.
 
-#### Footgun 2: `pnpm.overrides` doesn't override direct deps with stricter version ranges
+**Where the overrides live:** this repo's overrides are in
+`apps/desktop/pnpm-workspace.yaml` (`overrides:` block). The legacy
+`package.json` `pnpm.overrides` block was removed in FU-17 and is dead code
+under pnpm 11.
 
-**Symptom:** When a direct dep has `"vite": "^8.0.0"` and the override
-says `"vite": "^8.0.16"`, the override doesn't bump vite.
+#### Footgun 2: a workspace override doesn't override direct deps with stricter version ranges
+
+**Symptom:** When a direct dep has `"vite": "^8.0.0"` and the
+`overrides:` block in `apps/desktop/pnpm-workspace.yaml` says
+`"vite": "^8.0.16"`, the override doesn't bump vite.
 
 **Why:** `^8.0.0` already allows `8.0.16+`. The override `^8.0.16`
 is a subset of the direct dep range, so the direct dep is already
@@ -116,25 +140,52 @@ satisfied and the override is moot.
 still allows `8.0.16+` but excludes `8.0.0-8.0.15`). The direct
 dep must move past the override's lower bound.
 
-#### Footgun 3: `pnpm.overrides` doesn't propagate to deeply-pinned transitive deps
+**Measured 2026-12-05 on pnpm 11.21.0** (each cell with a
+no-override control, so the override's effect is distinguishable from
+the dep's own range):
 
-**Symptom:** When an intermediate package has `dependencies: { uuid: "9.0.1" }`
-(exact pin), the override `uuid: ^11.1.1` is ignored. The dep stays
-at the pinned version.
+| Direct dep | Override | Resolved | Control (no override) | Reading |
+|---|---|---|---|---|
+| `^7.0.0` | `^7.2.0` (subset) | **7.8.6** | 7.8.6 | the DIRECT's range wins — the override is moot |
+| `7.5.0` (exact) | `7.3.2` (not a subset) | **7.3.2** | 7.5.0 | the OVERRIDE applies |
+| `7.0.0` (exact) | `7.3.2` (not a subset) | **7.3.2** | 7.0.0 | the OVERRIDE applies |
 
-**Why:** pnpm v11's overrides are processed at the workspace
-level, not at the package level. A hard-pinned transitive dep in an
-intermediate package's own `dependencies` wins over the workspace-level
-override.
+An override that is **not** a subset of the direct dep's range does
+apply — including when the direct dep is pinned exactly. The
+subset case is the only one where the override loses.
 
-**Workaround:** Bump the intermediate package to a version that
-internally uses a newer transitive dep. For example, to bump uuid
-above 11.x, bump `react-mosaic-component` from `^6.x` (which
-exact-pins uuid@9.0.1) to `^7.x` (which uses uuid@^11.1.0).
+#### Retired footgun 3 (was: "`pnpm.overrides` doesn't propagate to deeply-pinned transitive deps")
 
-**Discriminator:** If `pnpm audit` reports the dep, it's not
-effectively overridden. Bump the intermediate package, not the
-override.
+**Retired 2026-12-05 (BBF-pnpm-override-prose-correction).** This footgun
+is retired rather than re-pointed: its **premise never existed** and its
+**outcome is contradicted by measurement**. The original text is preserved in
+the git history.
+
+**The premise never existed.** Every `react-mosaic-component` 6.x release
+declares `uuid: ^9.0.0` — a **range**; the 7.x releases declare
+`^11.1.0` / `^11.1.1`. No release ever declared an exact `uuid: "9.0.1"`
+pin. The only exact-`9.0.1` occurrence in this repository was this footgun's
+own text.
+
+**The outcome is the opposite of what the footgun claimed.** A workspace
+override **beats** an exact pin in an intermediate package:
+
+| Cell | Baseline (no override) | With override | Reading |
+|---|---|---|---|
+| `js-yaml` via `@redocly/openapi-core@1.34.18` (exact-pins `js-yaml: 4.3.0`) | **4.3.0** | **4.3.1** | the OVERRIDE wins |
+| `js-yaml`, override crossing a major (`5.0.0`) | 4.3.0 | **5.0.0** | the OVERRIDE wins |
+
+**This repo's own state agrees.** `@redocly/openapi-core@1.34.18` declares
+`js-yaml: 4.3.0` exactly, yet the committed `apps/desktop/pnpm-lock.yaml`
+resolves **`js-yaml@4.3.1`** via the `overrides:` block in
+`apps/desktop/pnpm-workspace.yaml`, and the lockfile contains **0**
+occurrences of `4.3.0`. That is what the "load-bearing" comment on that
+override means.
+
+**Consequence for future BBFs:** do **not** bump an intermediate package
+in the hope that a transitive dep will then honour an override. The
+override already wins. If `pnpm audit` reports a dep, check the
+`overrides:` block in `apps/desktop/pnpm-workspace.yaml` first.
 
 #### Footgun 4: `pnpm install` (full) may hang in sandbox environments
 
@@ -165,9 +216,9 @@ the `actions/setup-node@v4` step.
 
 | Footgun | Symptom | Workaround |
 |---------|---------|------------|
-| 1. Override ignored with lockfile present | pnpm install --lockfile-only is a no-op | rm pnpm-lock.yaml node_modules first |
+| 1. **Retired 2026-12-05** — a changed override is NOT skipped; `--lockfile-only` re-resolves, and a stale lockfile fails loudly | (none — the symptom was unreachable) | (none needed) |
 | 2. Override subset of direct dep range | Override doesn't bump direct dep | Bump direct dep past override's lower bound |
-| 3. Override ignored for exact-pinned transitive | Override doesn't propagate | Bump intermediate package |
+| 3. **Retired 2026-12-05** — an override DOES beat an exact pin in an intermediate package | (none — the premise never existed) | (none needed) |
 | 4. pnpm install hangs in sandbox | 3+ minutes, no output | Use --lockfile-only |
 | 5. pnpm 11 requires Node 22.13+ | ERR_UNKNOWN_BUILTIN_MODULE: node:sqlite | Use Node 22+ |
 

@@ -30,10 +30,10 @@ allowBuilds:
 # in pnpm v11+, with `[WARN] The "pnpm" field in package.json is
 # no longer read by pnpm`). The top-level `packageManager:
 # pnpm@11.21.0` field in apps/desktop/package.json pins the pnpm
-# version durably for both local dev (via Corepack) and CI (smoke
-# + security-audit workflows are aligned to version: 11). With this
-# pin, the legacy `pnpm.overrides` block in package.json is dead
-# code and was removed in FU-17.
+# version durably for both local dev (via Corepack) and CI (the smoke
+# and security-audit workflows both install exactly pnpm@11.21.0).
+# With this pin, the legacy `pnpm.overrides` block in package.json is
+# dead code and was removed in FU-17.
 #
 # FU-12's nanoid+dompurify worked by accident via parent-package
 # constraints (vite@8.2.1 -> postcss@8.5.26 -> nanoid@^3.3.17;

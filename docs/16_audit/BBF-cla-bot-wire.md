@@ -164,3 +164,23 @@ insert) + the deferred project-owner action items 1-4.
 - The repo does NOT have a custom CLA CI job in
   `.github/workflows/` (the App's check is the gate; no
   duplicate).
+
+---
+
+## Dated correction note — BBF-pnpm-override-prose-correction (2026-12-05)
+
+*Appended, not substituted; the brief above is preserved verbatim.*
+
+The bullet at line 148 above ("The `pnpm-workspace.yaml` / `pnpm.overrides` block (FU-34 +
+FU-37). Out of scope…") was a **scope exclusion** and was correct as written —
+it deferred pnpm advisory work, it did not assert where overrides live. One
+clarification is recorded for future readers (2026-12-05):
+
+- The live override mechanism is the `overrides:` block in
+  `apps/desktop/pnpm-workspace.yaml`. The legacy `pnpm.overrides` block in
+  `apps/desktop/package.json` was removed in FU-17 (commit `356f532b`) and is
+  dead code under pnpm 11, which reads only the workspace file.
+- This note changes nothing about the BBF's scope decision; the pnpm advisory
+  work stayed out of scope, as stated.
+
+Measured evidence: `docs/16_audit/BBF-pnpm-override-prose-correction.md`.

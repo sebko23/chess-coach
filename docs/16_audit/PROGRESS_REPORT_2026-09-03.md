@@ -274,3 +274,37 @@ All claims sourced from byte-reads against `main@4aa2d645` (post-PR #115 merge):
 ## 8. One-line bottom line
 
 **~56% of the v1+v2 plan is in shipped code on `main` today; the product does not yet ship to end-users because Phase 8 packaging has not begun, and Phase 6 OCR ML is external-API-only; the most valuable next PR is FU-34 (1-line `pnpm.overrides` for `@tiptap/core`) which unblocks every future PR's CI, and the most strategically valuable next workstream is the Phase 8 minimum-viable-installer PR-cycle (3–5 BBFs, ~1–2 weeks).**
+
+---
+
+## Dated correction note — BBF-pnpm-override-prose-correction (2026-12-05)
+
+*Appended, not substituted; the report above is preserved verbatim as the
+2026-09-03 snapshot it is.*
+
+Three references in this report need a dated clarification (2026-12-05):
+
+1. **Line 152 (FU-34)** — "add a `pnpm.overrides` entry forcing `@tiptap/core`
+   to `^3.30.4`". The entry was in fact added to the `overrides:` block of
+   **`apps/desktop/pnpm-workspace.yaml`** (PR #117, commit `2c92fda4`,
+   2026-09-04) — the canonical pnpm v11 override location. The
+   `pnpm.overrides` block in `apps/desktop/package.json` was removed in FU-17
+   (commit `356f532b`, 2026-08-10) and is dead code under pnpm 11.
+2. **Line 154 (FU-14)** — "Has `pnpm-workspace.yaml` overrides + `package.json`
+   overrides (defense-in-depth per smoke.yml comments) but not yet fully
+   verified." The `package.json` overrides half of that is no longer present
+   (removed in FU-17), and the `smoke.yml` comments it referred to were
+   corrected by PR #221 (commit `867ce562`, 2026-12-04), which now state
+   that pnpm 9 reads only the legacy block and pnpm 11 reads only the
+   workspace file.
+3. **Line 276 (bottom line)** — "the most valuable next PR is FU-34 (1-line
+   `pnpm.overrides` for `@tiptap/core`)". FU-34 was resolved on 2026-09-04 by
+   PR #117, and the entry landed in `apps/desktop/pnpm-workspace.yaml`.
+
+Where each pnpm major reads overrides from, measured 2026-12-05: pnpm 9 reads
+only `package.json`'s legacy `pnpm.overrides` (which this repo no longer has);
+pnpm 10 reads both and prefers `package.json`; pnpm 11 reads only
+`apps/desktop/pnpm-workspace.yaml`. That is why CI is pinned to exactly
+`pnpm@11.21.0`.
+
+Measured evidence and the full gate log: `docs/16_audit/BBF-pnpm-override-prose-correction.md`.
