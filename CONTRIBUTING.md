@@ -22,7 +22,7 @@ The repo has two runtimes. You'll need both set up:
 - **Backend**: Python 3.11+, `uv` recommended. See `BUILDING.md` §
   "Building the backend" for the full setup, including the
   `CHESS_COACH_DATA_DIR` and `CHESS_COACH_BACKEND_TOKEN` env vars.
-- **Frontend**: Node 20+, pnpm 9+, Rust (for Tauri shell). See
+- **Frontend**: Node 22.13+, pnpm 11.21.0, Rust (for Tauri shell). See
   `BUILDING.md` § "Building the desktop GUI".
 
 If you're new to the project, the first thing to do is `BUILDING.md`

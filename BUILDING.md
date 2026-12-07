@@ -15,7 +15,9 @@ This is binding architectural requirement **P2** (see `docs/08_security/security
 
 ### For the desktop GUI (`apps/desktop/`)
 
-- **Node.js** ≥ 20.10 (LTS)
+- **Node.js** ≥ 22.13 (LTS) — pnpm 11.21.0 declares `engines.node >=22.13`
+  and uses `node:sqlite`, which needs Node 22.13+; Node 20.x fails with
+  `ERR_UNKNOWN_BUILTIN_MODULE` (see "Footgun 5" below).
 - **pnpm** `11.21.0` — the exact version `apps/desktop/package.json`'s
   `packageManager` field declares and both CI workflows install. Use
   `pnpm@11.21.0` locally (`corepack use pnpm@11.21.0`, or
