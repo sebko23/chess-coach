@@ -81,6 +81,12 @@ test runs on the existing `ubuntu-latest` CI matrix.
   runs `cargo build`, `cargo check` or `tauri build`, so the Rust half of a
   bundle change ships unverified by CI as the tree stands. A CI job belongs
   in a follow-up.
+  **Correction (2026-12-08, doc-drift fix-up):** the follow-up this sentence names has
+  landed. The `Rust installer build (both installers)` job in `.github/workflows/smoke.yml`
+  runs on a `windows-latest` runner, builds with the repository's own `pnpm build` script
+  (which runs `tauri build`), and asserts that BOTH installers -- the MSI and the NSIS
+  setup executable -- were produced. The original text above is preserved as the historical
+  statement of what was true when this file was written.
 - **A release frontend build needs the `TAURI_ENV_*` variables.** Running
   `pnpm build-vite` by hand leaves `TAURI_ENV_PLATFORM` unset, which makes
   `vite.config.ts` target `safari13` — and esbuild's minifier cannot

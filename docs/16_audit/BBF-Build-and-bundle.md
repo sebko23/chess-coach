@@ -76,6 +76,15 @@ choice is cost:
 | transitive cost | none | `tauri-utils` 2.8.2→2.9.0, `muda` 0.17→0.19, `tray-icon` 0.21→0.23, `tauri-macros` 2.5.4→2.6.0 |
 | risk surface | JS-side only | the Rust side that ships in the installer — and **the Rust side has no CI coverage** |
 
+**Correction (2026-12-08, doc-drift fix-up):** the risk-surface row above is preserved
+verbatim as the historical statement of what was true when this document was written. The
+follow-up it names has landed: the `Rust installer build (both installers)` job in
+`.github/workflows/smoke.yml` runs on a `windows-latest` runner, builds with the
+repository's own `pnpm build` script (which runs `tauri build`), and asserts that BOTH
+installers — the MSI and the NSIS setup executable — were produced. So the Rust side that
+ships in the installer now has CI coverage, and the risk surface named in that row no
+longer applies to it.
+
 **Part 1 ships three things:**
 
 1. **Eleven exact npm pins, no carets** — one for every package the Tauri
