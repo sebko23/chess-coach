@@ -226,6 +226,23 @@ jobs:
               --commit-body "$COMMIT_BODY"
           fi
 
+      # Job 5b: the pnpm pin guard. The pnpm version is declared in TWO
+      # places -- `apps/desktop/package.json`'s "packageManager" field and
+      # each `pnpm/action-setup` step's `with.version` -- and nothing checked
+      # that the two agreed. A silent one-sided divergence would install a
+      # pnpm that does not match the lockfile's generator.
+      #
+      # This is a STEP in an existing Python job, not a new job: it adds no
+      # toolchain, no queue slot, and no new job surface. The script is
+      # stdlib-only, so it needs no dependency that CI does not already have.
+      #
+      # The script exits non-zero when a step's pin disagrees with
+      # "packageManager", and GitHub Actions fails a `run:` step on a
+      # non-zero exit.
+
+      - name: Verify the pnpm pin matches packageManager
+        run: python scripts/dev/verify_pnpm_pin.py
+
   # Job 6: pnpm-audit. The audit's priority 3 #7 + the priority-3-doc
   # update note: "`pnpm audit` is NOT yet in CI. A future hardening
   # step would add `pnpm audit --audit-level moderate` to
