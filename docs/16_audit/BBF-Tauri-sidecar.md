@@ -278,6 +278,12 @@ are tried in each root.
   `cargo build`, `cargo check`, or `tauri build`. A Rust change therefore ships
   unverified by CI as the tree stands. This BBF was verified locally
   (`cargo check`, `cargo build`, and `cargo test` were all run).
+  **Correction (2026-12-08, doc-drift fix-up):** the follow-up landed. The
+  `Rust installer build (both installers)` job in `.github/workflows/smoke.yml` runs
+  on a `windows-latest` runner, builds with the repository's own `pnpm build` script
+  (which runs `tauri build`), and asserts that BOTH installers -- the MSI and the NSIS
+  setup executable -- were produced. The original text above is preserved as the
+  historical statement of what was true when this document was written.
 - **A Windows `tauri build` (installer) is not verified here.** That requires
   MSVC on a runner and is `BBF-Build-and-bundle`'s gate, not this BBF's.
 - **The GUI's HTTP traffic is unaffected by the Tauri `http:default`
