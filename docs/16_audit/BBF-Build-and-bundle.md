@@ -460,10 +460,23 @@ variable IS set, the target is `chrome105`, and the build succeeds in ~25s.
   `cargo check` or `tauri build`. A Rust change therefore ships unverified by
   CI as the tree stands. Part 1 deliberately fixes the JS side for this
   reason. A CI job belongs in a follow-up.
+  **Correction (2026-12-08, doc-drift fix-up):** the follow-up landed — the
+  `Rust installer build (both installers)` job in `.github/workflows/smoke.yml`
+  runs the repository's own `pnpm build` on a `windows-latest` runner and
+  asserts that BOTH installers (the MSI and the NSIS setup executable) were
+  produced. The original text is preserved above as the historical
+  statement of what was true when this BBF shipped.
 - **The version-axis gate covers the JS side only.** It is wired into CI
   (`tauri npm/crate version axis`), but it compares lockfiles — it does not
   compile the Rust side, so it cannot catch a Rust-side version change the
   npm side does not follow.
+  **Correction (2026-12-08, doc-drift fix-up):** the two statements are now
+  split. The `tauri npm/crate version axis` gate STILL compares lockfiles
+  only — it is unchanged and still cannot catch a Rust-side version change
+  the npm side does not follow. What now covers the Rust side is the
+  separate `Rust installer build (both installers)` job, which compiles and
+  bundles. Both are needed: the first is cheap and catches a version
+  divergence; the second proves the Rust side builds at all.
 - **The installer build is Windows-only.** Verified on the Windows build
   host; the bundler provisions WiX/NSIS itself, so the prerequisites are
   MSVC and the sidecar build.

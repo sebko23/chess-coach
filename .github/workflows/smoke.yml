@@ -952,6 +952,171 @@ jobs:
           python scripts/dev/verify_appcontainer_cleanup.py
 
 
+  # BBF: Rust CI coverage. The Rust side of the desktop app had NO CI
+  # coverage at all: no workflow ran `cargo build`, `cargo check` or
+  # `tauri build`, so a Rust change shipped unverified by CI. The existing
+  # `tauri npm/crate version axis` gate compares LOCKFILES -- it never
+  # compiles the Rust side, so it cannot catch a Rust-side version change
+  # the npm side does not follow.
+  #
+  # This job runs the REPOSITORY'S OWN build script -- `pnpm build`, which
+  # is `build:sidecar && tauri build` -- so it exercises the real bundling
+  # path that PR #216 fixed, not a hand-rolled `cargo check` that would
+  # have been green on the broken base tree. `cargo check` type-checks but
+  # never links, never bundles and never invokes the bundler, so it cannot
+  # prove the installer is produced.
+  #
+  # The assertion is that BOTH installers exist -- the MSI and the NSIS
+  # setup.exe. `bundle.targets` is "all", and on Windows that means both;
+  # a job that asserted only one would stay green if the other regressed.
+  #
+  # The installers are asserted by a TRACKED script, not by inline shell,
+  # so the assertion is testable off-CI and so the "deliberate-failure"
+  # check below can exercise it directly.
+
+  rust-installer-build:
+    name: Rust installer build (both installers)
+    runs-on: windows-latest
+
+    # An explicit bound, so a HANG fails in an hour rather than in the
+    # platform's default six. The build compiles 740 crates from
+    # Cargo.lock (tauri, wry, rusqlite with `bundled`, diesel, reqwest),
+    # then runs a PyInstaller build, then invokes the Tauri bundler -- which
+    # downloads and provisions WiX and NSIS itself. On the 4-core
+    # windows-latest runner that is an ESTIMATE of 25-45 minutes cold, and
+    # the estimate is the reason the bound is generous: a bound set too
+    # tightly would fail a build that is merely slow, and a job with no
+    # bound would burn six hours of runner time on a deadlock.
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.21.0
+
+      - name: Report the Rust toolchain
+        # The repository does NOT pin a Rust toolchain (there is no
+        # rust-toolchain.toml), so the job uses the toolchain the
+        # windows-latest image carries -- Cargo 1.100.1 at the time of
+        # writing.
+        #
+        # Pinning here was considered and REJECTED on measurement: the
+        # highest declared MSRV among the crate's DIRECT dependencies is
+        # 1.82.0 (`zip` 4.6.1), and the runner's toolchain is far newer
+        # than that. A pin to an older series would add a way to FAIL --
+        # on a TRANSITIVE dependency whose MSRV is higher than the direct
+        # dependencies' -- without adding any reproducibility the
+        # repository does not already get from `Cargo.lock`, which pins
+        # every crate's version.
+        #
+        # The toolchain is REPORTED rather than asserted, so a change in
+        # the runner image is visible in the job log instead of silent.
+        run: |
+          rustc --version
+          cargo --version
+
+      - name: Install the frontend dependencies
+        # The lockfile is committed, so the install is frozen: a lockfile
+        # that does not satisfy the manifest fails here rather than
+        # silently resolving to something else.
+        #
+        # `working-directory: apps/desktop` is where the pnpm WORKSPACE
+        # root is -- `pnpm-workspace.yaml` and `pnpm-lock.yaml` both live
+        # there, and the repository has NO root package.json. Installing
+        # from the repo root would not see the workspace at all. This is
+        # the same working directory the existing frontend jobs use.
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+
+      - name: Install the Python build dependency
+        # The sidecar is a PyInstaller build, and PyInstaller is a
+        # BUILD-TIME tool, not a runtime dependency -- it is not in
+        # [project.dependencies] or the dev extras. It is installed here
+        # for the same reason the PyInstaller binary smoke job installs it:
+        # the build must not inherit a runner-side PyInstaller of a
+        # different version.
+        #
+        # PyInstaller goes into the `setup-python` interpreter, which is
+        # what `build-sidecar.mjs` falls through to when the repository's
+        # own `.venv` is absent -- and on a CI checkout there IS no `.venv`,
+        # so the probe reaches `python` on PATH, which is this interpreter.
+        # The probe is asserted below, so the sidecar cannot be silently
+        # SKIPPED (the script skips rather than fails when PyInstaller is
+        # missing, and `tauri build` would then fail on the missing
+        # `externalBin` payload -- a confusing failure rather than a clear
+        # one).
+        run: |
+          python -m pip install --upgrade pip --quiet
+          pip install -e '.[dev]'
+          pip install pyinstaller
+
+      - name: Assert the sidecar's Python has PyInstaller
+        # The gate that makes the sidecar's SKIP path unreachable. The
+        # script logs "SKIPPED" and returns successfully when no
+        # interpreter has PyInstaller, so without this assertion the job
+        # would fail LATER, inside `tauri build`, with an error about a
+        # missing externalBin payload -- which reads like a Rust defect
+        # rather than a missing build tool.
+        run: |
+          python -c "import PyInstaller; print('PyInstaller', PyInstaller.__version__)"
+
+      - name: Assert the installer assertion can fail
+        # THE NON-VACUITY CHECK, and it runs BEFORE the build on purpose.
+        #
+        # A check that has never been seen failing is not yet a check. This
+        # step runs the SAME tracked script against fixture bundle
+        # directories that are missing an installer, and asserts the
+        # script REJECTS them. Without this step, an assertion that
+        # silently stopped looking for the NSIS installer would leave the
+        # job green forever.
+        #
+        # It runs FIRST because it is cheap -- seconds, against synthetic
+        # fixtures -- and it is the only thing that can prove the
+        # assertion SCRIPT works. If the script were broken, running it
+        # after a 40-minute build would waste the whole build before
+        # discovering it.
+        #
+        # Each fixture's contents are asserted before its exit code is
+        # read -- a control that fires for the wrong reason is not a
+        # control.
+        run: python scripts/dev/verify_tauri_installers.py --self-test
+
+      - name: Build the installers
+        # The repository's OWN script: `pnpm build` == `build:sidecar &&
+        # tauri build`. The sidecar must exist before the bundle is
+        # assembled, because `bundle.externalBin` names it, so the order
+        # is the build system's, not this job's.
+        #
+        # `TAURI_ENV_PLATFORM` is set by `tauri build` itself (the frontend
+        # build needs it to pick the right esbuild target), which is why
+        # the build is invoked through the script rather than by running
+        # `vite build` by hand.
+        working-directory: apps/desktop
+        run: pnpm build
+
+      - name: Assert both installers were produced
+        # The tracked script asserts that BOTH installers exist and are
+        # non-trivial, and names the bundle directory it inspected. A
+        # failure here means the Rust side did not produce a shippable
+        # artifact, which is exactly the regression this job exists to
+        # catch.
+        run: python scripts/dev/verify_tauri_installers.py
+
+
   mypy:
     name: mypy strict
     runs-on: ubuntu-latest
