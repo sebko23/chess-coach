@@ -243,6 +243,30 @@ jobs:
       - name: Verify the pnpm pin matches packageManager
         run: python scripts/dev/verify_pnpm_pin.py
 
+      - name: Verify every CI install of the project is lockfile-pinned
+        # The repository has ONE dependency-install contract: the project and
+        # its declared dependencies come from `uv.lock`, via `uv sync --extra
+        # dev`. A `pip install -e '.[dev]'` resolves `fastapi>=0.110` to the
+        # NEWEST matching release at run time and ignores the lockfile, so the
+        # dependency set a job tested against depended on WHEN it ran.
+        #
+        # That drift was MEASURED here: a passing run at 11:17 installed
+        # fastapi 0.165.0 and a failing run at 13:44 installed 0.165.1 --
+        # published 33 minutes earlier -- and the exported OpenAPI schema
+        # differed, so the committed `api.ts` no longer matched. The codegen
+        # job was fixed; the other install sites were left as a latent drift
+        # risk, and this step is what stops the class from returning.
+        #
+        # This is a STEP in an existing Python job, not a new job: it adds no
+        # toolchain, no queue slot, and no new job surface. The script is
+        # stdlib-only, so it needs no dependency that CI does not already have.
+        #
+        # The script exits non-zero when a tracked workflow installs the
+        # project with an unpinned install, and GitHub Actions fails a `run:`
+        # step on a non-zero exit. It prints every site it finds, with the
+        # file and line, so the count is re-derivable from the output.
+        run: python scripts/dev/verify_uv_install_consistency.py
+
   # Job 6: pnpm-audit. The audit's priority 3 #7 + the priority-3-doc
   # update note: "`pnpm audit` is NOT yet in CI. A future hardening
   # step would add `pnpm audit --audit-level moderate` to

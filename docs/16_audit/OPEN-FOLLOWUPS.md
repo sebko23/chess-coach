@@ -4278,3 +4278,91 @@ were written:
    resolution shapes (FU-12, FU-14, FU-34) were resolved against it and stand.
 
 Measured evidence and the full gate log: `docs/16_audit/BBF-pnpm-override-prose-correction.md`.
+
+
+---
+
+## FU-45 — OPEN: the two tracked Dockerfiles install the project with an unpinned install (2026-12-09)
+
+*Found while broadening the uv consistency guard (`scripts/dev/verify_uv_install_consistency.py`,
+PR #229) from a hard-coded file list to a DISCOVERED one. The scope of that
+guard is workflows and scripts, so the Dockerfiles are outside it -- but the
+finding is the same drift class the PR closes in the CI jobs, and it is in the
+PRODUCTION image build, so it is recorded here rather than left in a review
+comment.*
+
+### The two sites
+
+| File:line | Command |
+|---|---|
+| `Dockerfile:93` | `RUN uv pip install --system --no-cache -e .` |
+| `scripts/dev/Dockerfile.fu20-test:39` | `RUN uv pip install --no-cache -e .` |
+
+### Why it is the same drift class, and it was MEASURED
+
+`uv pip install ... -e .` installs the project EDITABLE, and without
+`--no-deps` it resolves the project's declared ranges **afresh**, against
+PyPI, rather than replaying `uv.lock`. Measured on 2026-12-09, with the
+install running against a disposable environment, the packages it selected
+included **every one of these NEWER than the version `uv.lock` pins**:
+
+| Package | installed by the Dockerfile | `uv.lock` pins |
+|---|---|---|
+| `scipy` | 1.18.1 | 1.18.0 |
+| `scikit-learn` | 1.9.1 | 1.9.0 |
+| `tokenizers` | 0.23.3 | 0.22.2 |
+| `torch` | 2.15.0 | 2.13.0 |
+| `transformers` | 5.27.0 | 5.14.1 |
+| `typer` | 0.29.3 | 0.27.0 |
+| `pydantic-settings` | 2.16.4 | 2.14.2 |
+| `huggingface-hub` | 2.6.0 | 1.24.0 |
+
+Over the WHOLE set the install selected, **36 packages are NEWER than the
+version `uv.lock` pins, 22 are the same, and none is older** -- so the
+install does not merely drift, it drifts UPWARD, in the direction that takes
+the newest release.
+
+So the drift this PR closes in the six CI jobs is **also present in the
+production image build**. The production image is the stronger case:
+`Dockerfile:93` uses `--system`, so the install lands in the SYSTEM python,
+and the image's entry point is `CMD ["chess-coach-gateway"]` with **no
+`/app/.venv` on `PATH`** -- so the re-resolved set is what actually ships and
+runs.
+
+`scripts/dev/Dockerfile.fu20-test:39` is the same shape without `--system`: it
+installs into the project venv at `/app/.venv`, which layer 1
+(`uv sync --frozen --no-install-project --extra dev`) had already filled with
+the locked set -- but the editable install then re-resolves the project's
+ranges into that same venv, and `ENV PATH="/app/.venv/bin:${PATH}"` is what
+the test image runs on.
+
+### The fix, measured
+
+`uv sync --frozen --extra dev` replaces the two layers with one and gives the
+locked set AND the editable project AND the console script:
+
+```
+  exit 0
+  Built chess-coach @ file:///...
+  Installed 102 packages
+  fastapi 0.141.1        <- the version uv.lock pins
+  chess_coach from <repo>/chess_coach/__init__.py
+  pytest 9.1.1
+  the venv's Scripts/: chess-coach-gateway.exe, chess-coach.exe
+```
+
+For `Dockerfile`, the entry point must also be reachable, so the fix has to
+put the project venv on `PATH` (or keep `--system` and add `--no-deps` plus
+an explicit frozen sync of the deps into the system python). **That is a
+production-image change and is NOT authorised by the uv consistency sweep**,
+which is why this entry is OPEN rather than fixed.
+
+### Why the guard does not fail on it
+
+`scripts/dev/verify_uv_install_consistency.py` scans the tracked WORKFLOWS and
+the tracked SCRIPTS under `scripts/`. A Dockerfile is neither. Folding the
+Dockerfiles in would make the guard fail on two PRE-EXISTING sites that this
+change is not authorised to fix -- and a guard that fails on a site nobody may
+fix is a guard that gets deleted. The scope, the exclusion and the reason are
+all stated in the guard's own docstring, so the exclusion is auditable rather
+than implicit.

@@ -15,6 +15,16 @@
 **/target/         # Rust / Tauri build outputs
 **/src-tauri/target/
 
+# Python virtual environments
+# `uv sync --extra dev` creates the repository's own `.venv` at the repo
+# root, and the CI jobs that build the backend image use the repo root as
+# the docker build CONTEXT ( `docker build -f Dockerfile .` ). Without this
+# line the whole .venv -- ~35k files, ~1 GiB -- is uploaded to the daemon on
+# every such build, and none of it is used: the Dockerfile COPYs only
+# pyproject.toml, uv.lock, libs/, services/ and apps/.
+**/.venv/
+**/venv/
+
 # Local environment / secrets (.env files, .git, .a0proj)
 .git/
 .a0proj/
