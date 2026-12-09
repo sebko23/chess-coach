@@ -4282,7 +4282,13 @@ Measured evidence and the full gate log: `docs/16_audit/BBF-pnpm-override-prose-
 
 ---
 
-## FU-45 — OPEN: the two tracked Dockerfiles install the project with an unpinned install (2026-12-09)
+## FU-45 — RESOLVED 2026-12-09: the two tracked Dockerfiles installed the project with an unpinned install
+
+**Status:** RESOLVED 2026-12-09. Both sites fixed; the guard's scope widened
+to Dockerfiles, with its matcher extended FIRST and the widened gate shown
+FAILING on a synthetic `RUN uv pip install -e .` line before its exit 0 was
+trusted. The five image-level proofs are listed under "What must be PROVED"
+below, and each is marked by whether it was measured.
 
 *Found while broadening the uv consistency guard (`scripts/dev/verify_uv_install_consistency.py`,
 PR #229) from a hard-coded file list to a DISCOVERED one. The scope of that
@@ -4293,10 +4299,10 @@ comment.*
 
 ### The two sites
 
-| File:line | Command |
-|---|---|
-| `Dockerfile:93` | `RUN uv pip install --system --no-cache -e .` |
-| `scripts/dev/Dockerfile.fu20-test:39` | `RUN uv pip install --no-cache -e .` |
+| File:line | Command (as it WAS) | Command (now) |
+|---|---|---|
+| `Dockerfile:93` | `RUN uv pip install --system --no-cache -e .` | `RUN uv pip install --no-cache --no-deps --python /app/.venv/bin/python -e .` |
+| `scripts/dev/Dockerfile.fu20-test:39` | `RUN uv pip install --no-cache -e .` | `RUN uv pip install --no-cache --no-deps -e .` |
 
 ### Why it is the same drift class, and it was MEASURED
 
@@ -4308,19 +4314,57 @@ included **every one of these NEWER than the version `uv.lock` pins**:
 
 | Package | installed by the Dockerfile | `uv.lock` pins |
 |---|---|---|
-| `scipy` | 1.18.1 | 1.18.0 |
+| `scipy` | 1.18.1 | 1.17.1 |
 | `scikit-learn` | 1.9.1 | 1.9.0 |
 | `tokenizers` | 0.23.3 | 0.22.2 |
 | `torch` | 2.15.0 | 2.13.0 |
 | `transformers` | 5.27.0 | 5.14.1 |
 | `typer` | 0.29.3 | 0.27.0 |
 | `pydantic-settings` | 2.16.4 | 2.14.2 |
-| `huggingface-hub` | 2.6.0 | 1.24.0 |
+| `huggingface-hub` | 2.6.0 | 1.26.0 |
+
+**A correction to two rows of that table (2026-12-09).** `scipy` read
+`1.18.0` and `huggingface-hub` read `1.24.0`; the lock pins `1.17.1` and
+`1.26.0`. MEASURED against `uv.lock`: `scipy` has TWO entries -- `1.17.1`
+for `python_full_version < '3.12'` and `1.18.0` for `>= '3.15'` -- and the
+image runs python 3.11, so `1.17.1` is the entry that applies.
 
 Over the WHOLE set the install selected, **36 packages are NEWER than the
 version `uv.lock` pins, 22 are the same, and none is older** -- so the
 install does not merely drift, it drifts UPWARD, in the direction that takes
 the newest release.
+
+**A correction to that figure (2026-12-09).** The 36/22/0 above was measured
+on a WINDOWS host, with a resolution method that is not stated, and it does
+not reproduce. MEASURED per platform on the image's own platform (linux), with
+`uv pip compile pyproject.toml --no-cache` against the locked set and the
+SAME method on both sides:
+
+| platform | the fresh resolution | the locked set | NEWER | the same | older | not compared |
+|---|---|---|---|---|---|---|
+| **linux** (the image) | 118 | 111 | **69** | 40 | **0** | 9 |
+| windows (the host) | 95 | 89 | **49** | 38 | **0** | 8 |
+
+The accounting closes exactly on both platforms (69+40+0+9 = 118,
+49+38+0+8 = 95). The CLAIM is unchanged and still true -- the drift is
+one-way, no package resolves OLDER -- but the MAGNITUDE is platform-specific
+and method-specific, so a figure quoting the drift must name both. The
+9 packages the linux resolution pulls that the lock does not have at all are
+`cloudpickle`, `httpcore2`, `httpx2`, `kernels`, `lazy-importer`,
+`nvidia-cuda-cccl`, `opentelemetry-api`, `tomlkit`, `truststore`.
+
+Two of those 9 are worth naming, because they are not merely "a newer
+version": **`httpx2` and `httpcore2` are a SECOND HTTP stack**, pulled in by
+the `openai` major bump (`openai 3.x` depends on `httpx2`, and `httpx2` pulls
+`httpcore2`), while the lock's `huggingface-hub` depends on the OTHER
+distribution, `httpx`. So the fresh resolution installs `httpx2` and
+`httpcore2` ALONGSIDE `httpx` -- the project still imports `httpx` and still
+gets it, but the image would ship a second, parallel HTTP stack that nothing
+in the project declares, imports or exercises. Seven of the 69 are MAJOR
+version jumps, including `openai` 2.51.0 -> 3.66.0 and `huggingface-hub`
+1.26.0 -> 2.6.0; MEASURED against `openai 3.66.0`, the project's only
+`openai` import (`from openai import AsyncOpenAI`) still succeeds, so the
+risk is the untested surface rather than a guaranteed break.
 
 So the drift this PR closes in the six CI jobs is **also present in the
 production image build**. The production image is the stronger case:
@@ -4352,17 +4396,112 @@ locked set AND the editable project AND the console script:
 ```
 
 For `Dockerfile`, the entry point must also be reachable, so the fix has to
-put the project venv on `PATH` (or keep `--system` and add `--no-deps` plus
-an explicit frozen sync of the deps into the system python). **That is a
-production-image change and is NOT authorised by the uv consistency sweep**,
-which is why this entry is OPEN rather than fixed.
+put the project venv on `PATH` -- which is what it now does.
 
-### Why the guard does not fail on it
+### The resolution (2026-12-09)
 
-`scripts/dev/verify_uv_install_consistency.py` scans the tracked WORKFLOWS and
-the tracked SCRIPTS under `scripts/`. A Dockerfile is neither. Folding the
-Dockerfiles in would make the guard fail on two PRE-EXISTING sites that this
-change is not authorised to fix -- and a guard that fails on a site nobody may
-fix is a guard that gets deleted. The scope, the exclusion and the reason are
-all stated in the guard's own docstring, so the exclusion is auditable rather
-than implicit.
+**The production image** (`Dockerfile`):
+
+```
+RUN uv sync --frozen --no-install-project --extra dev      # the locked set, unchanged
+...
+RUN uv pip install --no-cache --no-deps --python /app/.venv/bin/python -e .
+ENV PATH="/app/.venv/bin:${PATH}"
+```
+
+**The test image** (`scripts/dev/Dockerfile.fu20-test`): the same install
+shape, `--no-deps` added; its `ENV PATH="/app/.venv/bin:${PATH}"` was already
+there, which is why the two fixes are not symmetric.
+
+Three properties, each MEASURED:
+
+* **No re-resolution.** `uv pip install --no-deps -e .` reports **"Resolved 1
+  package"** -- the project itself and nothing else, so no declared range is
+  resolved against PyPI. Drift IS the re-resolution, so an install that
+  cannot re-resolve cannot be drift.
+* **The entry point resolves.** `uv pip install` DISCOVERS the project
+  environment: MEASURED, `uv pip install -e .` with no `--python` puts the
+  console script in the project `.venv`'s bin and installs nothing into the
+  SYSTEM python. The production image names the venv explicitly
+  (`--python /app/.venv/bin/python`) and puts `/app/.venv/bin` first on
+  `PATH`, so `CMD ["chess-coach-gateway"]` resolves to the venv's script, on
+  the venv's interpreter -- the environment holding the locked set. That is
+  the invariant the old `--system` install broke: the entry point ran against
+  the RE-RESOLVED set.
+* **The versions are the lock's.** A full `uv sync --frozen --extra dev` into
+  a clean environment installs every runtime dependency at the version
+  `uv.lock` pins, and the dev extras (`pytest` 9.1.1) are present -- the
+  dependency set is UNCHANGED, which is deliberate: dropping the dev extras
+  from a production image is a separate decision with its own scope.
+
+### Why the guard now covers them, and how it was proved
+
+`scripts/dev/verify_uv_install_consistency.py` scanned the tracked WORKFLOWS
+and the tracked SCRIPTS under `scripts/`; a Dockerfile was neither, so the
+gate could not see these two sites. The scope now includes every tracked
+Dockerfile (recognised by NAME -- `Dockerfile` or `Dockerfile.<suffix>` --
+because the root `Dockerfile` is neither under `scripts/` nor a shebang
+script, and `scripts/dev/Dockerfile.fu20-test` is under `scripts/` but is
+not a script by extension or shebang).
+
+**The matcher was extended FIRST, and the order matters.** A Dockerfile's exec
+form writes its command as a JSON array -- `RUN ["uv", "pip", "install",
+"-e", "."]` -- and the pattern over the raw text could not match it: the
+token unit `"x",` is ALSO a valid tool token, so a greedy "any number of
+leading tokens" group eats the tool token itself and the pattern can never
+match (MEASURED: the greedy form matched only `["uv", "pip", "install",` and
+then failed on every form). The JSON-array form is therefore matched
+STRUCTURALLY -- the array's tokens are read out and the LIST is matched.
+The shell form was already matched by the pattern, because the
+command-position class includes whitespace, so `pip install` matches after the
+space that follows `uv`; the `RUN` keyword is not needed for it.
+
+**The gate's RULE also changed, because the scope change exposed it.** The
+old rule was effectively "an editable install of the project is forbidden",
+which the fixed images would have FAILED -- the four candidate fixed forms
+were all still flagged. The rule is now the narrower and correct one: **an
+editable install is DRIFT when it RESOLVES the project's declared ranges**,
+so an install carrying `--no-deps` is exempt (it resolves one package, the
+project itself), and the exemption is applied in the JSON path too.
+
+The gate was then shown FAILING on the real input before its exit 0 was
+trusted: on a synthetic `RUN uv pip install -e .` line, on the flagged
+variant, on the JSON-array form and on its no-spaces variant -- each in a
+throwaway git repository, each asserting that the bytes CHANGED before the
+exit code was read -- and passing on the fixed tree and on the lockfile path.
+
+**A harness defect worth recording.** The first run of that suite reported 13
+failures that were all the REAL tree's exit 0: the guard derives its
+repository root from its OWN location (`Path(__file__).resolve().parents[2]`),
+so every control was reading the real repository and never reached its own
+fixture. A negative control that does not reach the gate proves nothing. The
+suite now COPIES the guard into each fixture.
+
+### The blast-radius sweep, and what is deliberately NOT covered
+
+The scope of a fix is not the blast radius of the claim it makes false. The
+tracked tree was swept for the same drift class -- an editable install of
+this project that RESOLVES its declared ranges -- over EVERY tracked file,
+not only the guard's scope. The only remaining matches are **prose in
+documentation**: a Markdown table cell, a code block, a sentence quoting the
+old command.
+
+**One executable site is deliberately not covered, and the reason is
+recorded here because it is otherwise invisible.** `scripts/start_gateway.sh`
+carries an absolute-path install:
+
+```
+/opt/venv/bin/pip install --force-reinstall --no-deps -e . --quiet
+```
+
+It is NOT drift, and the reason is measured rather than asserted: it carries
+`--no-deps`, so it resolves **one** package -- the project itself -- and
+therefore cannot re-resolve any declared range. The `--no-deps` exemption
+applies to it.
+
+**But the guard's pattern does not match that form**, because the pattern
+looks for the install VERB (`pip install`) and this line's verb is preceded
+by an absolute path (`/opt/venv/bin/pip install`), which is not a command
+position the pattern recognises. That is a **matcher gap, not a drift**:
+the site is harmless, and the gap means the guard would not REPORT it if it
+became harmful. It is a known, recorded deferral with its own follow-up.

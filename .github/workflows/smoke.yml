@@ -449,6 +449,41 @@ jobs:
         # hostname `qdrant`.
         run: docker build -t chess-coach-backend:ci -f Dockerfile .
 
+      - name: Check the image's versions against uv.lock
+        # FU-45: the image's dependency set must be the LOCKED set. The
+        # check runs INSIDE the built image, with the image's own Python
+        # and the image's own /app/uv.lock, so it measures the ARTIFACT
+        # that ships -- not a re-resolution on the runner.
+        #
+        # The drift this catches: an editable install that RESOLVES the
+        # project's declared ranges afresh instead of replaying the lock.
+        # Measured on 2026-12-09, such an install pulled 69 packages
+        # NEWER than the lock pins -- among them `openai` 2.51.0 ->
+        # 3.66.0 and `huggingface-hub` 1.26.0 -> 2.6.0 -- plus a second
+        # HTTP stack (httpx2/httpcore2) that nothing declares.
+        #
+        # The script is MOUNTED, not copied: `docker cp` needs a RUNNING
+        # container, and there is none at this point in the job. MEASURED:
+        # `docker cp file.img:/path` answers "No such container: <name>"
+        # -- it parses the destination as a CONTAINER, not an image.
+        #
+        # MEASURED in this workflow, on the runner: the mounted form works
+        # and reports "OK: all 113 locked package(s) in the image are
+        # installed at the version uv.lock pins; no drift from the
+        # lockfile". The bind source is the runner's checkout directory,
+        # which the runner's Docker daemon shares.
+        #
+        # The count is the number of packages COMPARED, so it depends on
+        # the platform: 113 on linux, and 102 on a windows host (MEASURED:
+        # `reachable_pins` yields 102 on windows/py3.11), because the two
+        # platforms' sets differ -- 33 of the lock's dependency edges are
+        # platform-conditional.
+        run: |
+          docker run --rm --entrypoint /app/.venv/bin/python \
+            -v "$PWD/scripts/dev/verify_image_lock_drift.py:/tmp/verify_image_lock_drift.py:ro" \
+            chess-coach-backend:ci \
+            /tmp/verify_image_lock_drift.py
+
       - name: Start backend (qdrant-aware)
         # CHESS_COACH_QDRANT_URL points the gateway at the
         # sidecar's host port. Without this env var the gateway
@@ -559,6 +594,42 @@ jobs:
         # any workflow with services: + build: parses to 0 jobs
         # and fails before any job runs).
         run: docker build -t chess-coach-backend:ci -f Dockerfile .
+
+      - name: Check the image's versions against uv.lock
+        # FU-45: the image's dependency set must be the LOCKED set. The
+        # check runs INSIDE the built image, with the image's own Python
+        # and the image's own /app/uv.lock, so it measures the ARTIFACT
+        # that ships -- not a re-resolution on the runner.
+        #
+        # The drift this catches: an editable install that RESOLVES the
+        # project's declared ranges afresh instead of replaying the lock.
+        # Measured on 2026-12-09, such an install pulled 69 packages
+        # NEWER than the lock pins -- among them `openai` 2.51.0 ->
+        # 3.66.0 and `huggingface-hub` 1.26.0 -> 2.6.0 -- plus a second
+        # HTTP stack (httpx2/httpcore2) that nothing declares.
+        #
+        # The script is MOUNTED, not copied: `docker cp` needs a RUNNING
+        # container, and there is none at this point in the job. MEASURED:
+        # the `docker cp` form fails with "No such container:
+        # chess-coach-backend" -- the destination is parsed as a CONTAINER
+        # name, not an image.
+        #
+        # MEASURED in this workflow, on the runner: the mounted form works
+        # and reports "OK: all 113 locked package(s) in the image are
+        # installed at the version uv.lock pins; no drift from the
+        # lockfile". The bind source is the runner's checkout directory,
+        # which the runner's Docker daemon shares.
+        #
+        # The count is the number of packages COMPARED, so it depends on
+        # the platform: 113 on linux, and 102 on a windows host (MEASURED:
+        # `reachable_pins` yields 102 on windows/py3.11), because the two
+        # platforms' sets differ -- 33 of the lock's dependency edges are
+        # platform-conditional.
+        run: |
+          docker run --rm --entrypoint /app/.venv/bin/python \
+            -v "$PWD/scripts/dev/verify_image_lock_drift.py:/tmp/verify_image_lock_drift.py:ro" \
+            chess-coach-backend:ci \
+            /tmp/verify_image_lock_drift.py
 
       - name: Start backend
         # BBF-52: the curl loop below now uses Bearer devtoken123
