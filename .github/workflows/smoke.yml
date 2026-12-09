@@ -222,20 +222,36 @@ jobs:
         # sneak past this job.
         run: python -m venv /tmp/boot-venv
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "latest"
+
       - name: Install package + test deps
-        # `pip install -e .[dev]` installs the package AND the
-        # declared [project.dependencies] AND the [dev] extras
-        # (pytest, pytest-asyncio, etc.) in one step. The install
-        # will succeed even if a route module uses an undeclared
-        # dep -- that is caught at the import stage in the
-        # "Run boot test" step below, which is the actual signal
-        # we care about. The fresh venv ensures we are not
-        # silently inheriting a transitive install from a previous
-        # job on the same runner.
+        # `uv sync --locked --extra dev` installs the package AND the declared
+        # [project.dependencies] AND the [dev] extras (pytest,
+        # pytest-asyncio, etc.) in one step, at the versions pinned in
+        # `uv.lock`.
+        #
+        # `pip install -e .[dev]` resolved `fastapi>=0.110` to the NEWEST
+        # matching release at run time and ignored the lockfile, so the
+        # dependency set this job tested against depended on WHEN it ran.
+        # `uv sync` reads `uv.lock`, so the set is the one the lockfile
+        # names -- the same reason the `mypy`, `coverage` and codegen jobs
+        # already use it.
+        #
+        # `UV_PROJECT_ENVIRONMENT` points uv at the FRESH venv this job
+        # created, instead of the project-local `.venv` uv would create
+        # by default: this job deliberately never touches the repository's
+        # own `.venv`, so it cannot inherit a transitive install from a
+        # previous job on the same runner. The install will succeed even
+        # if a route module uses an undeclared dep -- that is caught at the
+        # import stage in the "Run boot test" step below, which is the
+        # actual signal we care about.
+        env:
+          UV_PROJECT_ENVIRONMENT: /tmp/boot-venv
         run: |
-          source /tmp/boot-venv/bin/activate
-          pip install --upgrade pip --quiet
-          pip install -e '.[dev]'
+          uv sync --locked --extra dev
 
       - name: Run boot test
         # The boot test from BBF-43 plus BBF-52's persistent-path
@@ -280,17 +296,47 @@ jobs:
         # Fresh venv every run, same discipline as gateway-boot above.
         run: python -m venv /tmp/pyinstaller-venv
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "latest"
+
       - name: Install package + PyInstaller + httpx (test-only)
         # The smoke test imports httpx. PyInstaller is NOT in
         # [project.dependencies] / [project.optional-dependencies.dev]
         # because it's a build-time-only tool, not a runtime dep.
         # Installed fresh here so the build does not inherit any
         # runner-side PyInstaller (different version, different hooks).
+        #
+        # The project and its declared dependencies come from `uv.lock`
+        # via `uv sync` -- the same lockfile the `mypy`, `coverage` and
+        # codegen jobs use -- instead of a `pip install -e` that resolved
+        # `fastapi>=0.110` to whatever was newest at run time.
+        #
+        # `UV_PROJECT_ENVIRONMENT` points uv at the FRESH venv this job
+        # created rather than the project-local `.venv` uv would create
+        # by default, so this job cannot inherit a transitive install from
+        # a previous job on the same runner.
+        #
+        # PyInstaller is a BUILD-TIME tool, not a lockfile member, so it is
+        # installed AFTER the sync -- `uv pip install` into the activated
+        # venv. The order matters: a later `uv sync` would PRUNE it, because
+        # it is not in the lock.
+        #
+        # `uv pip install` is used rather than `pip install` for consistency
+        # with the other jobs: this job's venv was made by `python -m venv`
+        # and so DOES carry its own `pip`, but `uv pip install` installs into
+        # the SAME venv without depending on that.
+        #
+        # httpx needs no separate install: it is a RUNTIME dependency
+        # (`[project.dependencies]`), so `uv sync` already installed it --
+        # and at the version `uv.lock` pins.
+        env:
+          UV_PROJECT_ENVIRONMENT: /tmp/pyinstaller-venv
         run: |
+          uv sync --locked --extra dev
           source /tmp/pyinstaller-venv/bin/activate
-          pip install --upgrade pip --quiet
-          pip install -e '.[dev]'
-          pip install pyinstaller httpx
+          uv pip install pyinstaller
 
       - name: Build binary
         # Run from repo root so the spec's relative `datas` glob
@@ -335,20 +381,32 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "latest"
+
       - name: Install qdrant-smoke deps
         # The integration test (tests/integration/test_kb_qdrant_live.py)
         # imports pytest, pytest-asyncio, httpx, and the chess_coach
-        # package itself. The first three are explicit; the fourth
-        # is installed via `pip install -e .` so we get the package
-        # in editable mode without dragging in the docker build
-        # context (the gateway itself runs in the docker container
-        # built by the smoke job, but the test that hits its
-        # endpoints runs in the runner's Python env against the
+        # package itself. `uv sync --locked --extra dev` supplies all four: httpx is
+        # a runtime dependency, pytest and pytest-asyncio are dev extras,
+        # and the project itself is installed in editable mode -- without
+        # dragging in the docker build context (the gateway itself runs in
+        # the docker container built by the smoke job, but the test that hits
+        # its endpoints runs in the runner's Python env against the
         # gateway's HTTP API -- no need to build the image here).
-        run: |
-          pip install --upgrade pip --quiet
-          pip install -e '.[dev]'
-          pip install 'httpx>=0.27'
+        #
+        # `uv sync --locked --extra dev` takes the versions from `uv.lock`
+        # rather than resolving `fastapi>=0.110` to whatever was newest at
+        # run time, which is what the previous `pip install -e '.[dev]'` did.
+        # `--locked` is what makes that a pin: without it `uv sync` RE-RESOLVES
+        # a lockfile that has fallen behind `pyproject.toml` and rewrites it,
+        # so the job would test against a dependency set nobody committed.
+        # With it, a stale lockfile FAILS the job instead.
+        # httpx is already a declared dependency, so the explicit
+        # `pip install 'httpx>=0.27'` that used to follow is redundant.
+        run: uv sync --locked --extra dev
 
       - name: Start Qdrant sidecar
         # Pin the version for reproducibility. The image exposes
@@ -451,7 +509,7 @@ jobs:
           CHESS_COACH_QDRANT_URL: http://127.0.0.1:6333
           CHESS_COACH_BACKEND_TOKEN: devtoken123
         run: |
-          pytest tests/integration/test_kb_qdrant_live.py \
+          uv run --no-sync python -m pytest tests/integration/test_kb_qdrant_live.py \
             -v --no-header --tb=short
 
       - name: Backend logs on failure
@@ -695,17 +753,23 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "latest"
+
       - name: Install package + test deps
-        # `pip install -e .[dev]` installs the package (so the production
+        # `uv sync --locked --extra dev` installs the package (so the production
         # `chess_coach.pdf_ocr.windows_job` module is the one under test)
-        # AND the dev extras (pytest). There is NO Windows-only dependency
+        # AND the dev extras (pytest), at the versions pinned in `uv.lock`.
+        # The previous `pip install -e '.[dev]'` resolved
+        # `fastapi>=0.110` to whatever was newest at run time and ignored
+        # the lockfile. There is NO Windows-only dependency
         # to install: B2 deliberately uses the standard-library `ctypes`
         # binding to kernel32, so `uv.lock` and the dependency set are
         # unchanged and there is no separate dependency-install proof to
         # satisfy.
-        run: |
-          python -m pip install --upgrade pip --quiet
-          pip install -e '.[dev]'
+        run: uv sync --locked --extra dev
 
       - name: Run the Windows Job Object enforcement tests
         # These are REAL Win32 calls on a REAL Windows runner: no mocked
@@ -717,7 +781,7 @@ jobs:
         # `-p no:randomly` is not used; the suite has no ordering
         # dependency. `--timeout` is not set: the limit tests allocate
         # 512 MiB against a 64 MiB Job limit, which is fast.
-        run: pytest tests/windows/test_windows_job_enforcement.py -v --no-header
+        run: uv run --no-sync python -m pytest tests/windows/test_windows_job_enforcement.py -v --no-header
 
       - name: Verify the Windows production path is importable and wired
         # A smoke check that the PRODUCTION module (not a test copy) is
@@ -726,7 +790,7 @@ jobs:
         # This is the "dependency/install proof" for B2: the ctypes
         # backend must be present in the installed environment.
         run: |
-          python -c "
+          uv run --no-sync python -c "
           from chess_coach.pdf_ocr import windows_job as wj
           from chess_coach.pdf_ocr import subprocess_runner as sr
           assert wj.WINDOWS_JOB_SUPPORTED, 'the Job backend must be active on Windows'
@@ -740,7 +804,7 @@ jobs:
         # The route must reach the Job backend, not `subprocess.Popen`
         # with `preexec_fn` (which CPython rejects on Windows).
         run: |
-          python -c "
+          uv run --no-sync python -c "
           import inspect
           from chess_coach.gateway.routes import pdf_ingest
           src = inspect.getsource(pdf_ingest)
@@ -765,10 +829,17 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "latest"
+
       - name: Install package + test deps
-        run: |
-          python -m pip install --upgrade pip --quiet
-          pip install -e '.[dev]'
+        # `uv sync --locked --extra dev` installs the package and the dev extras
+        # (pytest) at the versions pinned in `uv.lock` -- the previous
+        # `pip install -e '.[dev]'` resolved `fastapi>=0.110` to whatever
+        # was newest at run time and ignored the lockfile.
+        run: uv sync --locked --extra dev
 
       - name: Stage the pinned Poppler outside the user profile
         # The AppContainer token cannot traverse the user profile, so the
@@ -841,14 +912,14 @@ jobs:
         # renamed or moved.
         env:
           CHESS_COACH_APPCONTAINER_STAGING_ROOT: "C:\\ProgramData\\ChessCoachCI"
-        run: pytest tests/windows/test_windows_appcontainer_enforcement.py -v --no-header
+        run: uv run --no-sync python -m pytest tests/windows/test_windows_appcontainer_enforcement.py -v --no-header
 
       - name: Run the Windows AppContainer unit and cleanup tests
         env:
           CHESS_COACH_APPCONTAINER_STAGING_ROOT: "C:\\ProgramData\\ChessCoachCI"
         run: |
-          pytest tests/unit/test_windows_appcontainer.py -v --no-header
-          pytest tests/unit/test_windows_appcontainer_cleanup.py -v --no-header
+          uv run --no-sync python -m pytest tests/unit/test_windows_appcontainer.py -v --no-header
+          uv run --no-sync python -m pytest tests/unit/test_windows_appcontainer_cleanup.py -v --no-header
 
       - name: Verify the Windows PDF route maps the AppContainer taxonomy
         # The route must distinguish a containment SETUP failure (500
@@ -860,7 +931,7 @@ jobs:
         # substring: `ensure_network_isolation_supported()` must raise
         # the 501 refusal with the opt-in off.
         run: |
-          python -c "
+          uv run --no-sync python -c "
           import inspect
           from chess_coach.gateway.routes import pdf_ingest
           src = inspect.getsource(pdf_ingest)
@@ -898,7 +969,7 @@ jobs:
           CHESS_COACH_WINDOWS_APPCONTAINER: "1"
           CHESS_COACH_APPCONTAINER_STAGING_ROOT: "C:\\ProgramData\\ChessCoachCI"
         run: |
-          python -c "
+          uv run --no-sync python -c "
           from chess_coach.pdf_ocr import subprocess_runner as sr
           assert sr.windows_appcontainer_is_enabled() is True, 'the opt-in must be honoured at call time'
           pdf = (b'%PDF-1.4\n'
@@ -949,7 +1020,7 @@ jobs:
         env:
           CHESS_COACH_APPCONTAINER_STAGING_ROOT: "C:\\ProgramData\\ChessCoachCI"
         run: |
-          python scripts/dev/verify_appcontainer_cleanup.py
+          uv run --no-sync python scripts/dev/verify_appcontainer_cleanup.py
 
 
   # BBF: Rust CI coverage. The Rust side of the desktop app had NO CI
@@ -1042,6 +1113,11 @@ jobs:
         working-directory: apps/desktop
         run: pnpm install --frozen-lockfile
 
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "latest"
+
       - name: Install the Python build dependency
         # The sidecar is a PyInstaller build, and PyInstaller is a
         # BUILD-TIME tool, not a runtime dependency -- it is not in
@@ -1050,19 +1126,35 @@ jobs:
         # the build must not inherit a runner-side PyInstaller of a
         # different version.
         #
-        # PyInstaller goes into the `setup-python` interpreter, which is
-        # what `build-sidecar.mjs` falls through to when the repository's
-        # own `.venv` is absent -- and on a CI checkout there IS no `.venv`,
-        # so the probe reaches `python` on PATH, which is this interpreter.
+        # `uv sync --locked --extra dev` installs the project AND its declared
+        # dependencies at the versions pinned in `uv.lock`, rather than a
+        # `pip install -e '.[dev]'` that resolved `fastapi>=0.110` to
+        # whatever was newest at run time. This is the same install the
+        # `mypy`, `coverage` and codegen jobs use.
+        #
+        # `uv sync` creates the repository's own `.venv`, and
+        # `build-sidecar.mjs` probes `<repo>/.venv` FIRST -- before the
+        # `python` on PATH. So PyInstaller has to land in THAT environment.
+        #
+        # MEASURED, with no `VIRTUAL_ENV` set: `uv pip install pyinstaller`
+        # installs into `<repo>/.venv` -- the venv's own interpreter reports
+        # `PyInstaller 6.22.3`, while the interpreter the venv was built FROM
+        # does NOT have it. And a uv-created environment has no `pip` of its
+        # own (`python -m pip` there: "No module named pip"), so `uv pip
+        # install` is also the only form that works here.
+        #
+        # The ORDER matters: PyInstaller is not a lockfile member, so a
+        # LATER `uv sync` would PRUNE it. The sync happens once, here,
+        # and nothing re-syncs before the build.
+        #
         # The probe is asserted below, so the sidecar cannot be silently
         # SKIPPED (the script skips rather than fails when PyInstaller is
         # missing, and `tauri build` would then fail on the missing
         # `externalBin` payload -- a confusing failure rather than a clear
         # one).
         run: |
-          python -m pip install --upgrade pip --quiet
-          pip install -e '.[dev]'
-          pip install pyinstaller
+          uv sync --locked --extra dev
+          uv pip install pyinstaller
 
       - name: Assert the sidecar's Python has PyInstaller
         # The gate that makes the sidecar's SKIP path unreachable. The
@@ -1071,8 +1163,11 @@ jobs:
         # would fail LATER, inside `tauri build`, with an error about a
         # missing externalBin payload -- which reads like a Rust defect
         # rather than a missing build tool.
+        #
+        # The assertion runs in the SAME `.venv` the sidecar's probe
+        # reaches, so a passing assertion means the probe will find it.
         run: |
-          python -c "import PyInstaller; print('PyInstaller', PyInstaller.__version__)"
+          uv run --no-sync python -c "import PyInstaller; print('PyInstaller', PyInstaller.__version__)"
 
       - name: Assert the installer assertion can fail
         # THE NON-VACUITY CHECK, and it runs BEFORE the build on purpose.

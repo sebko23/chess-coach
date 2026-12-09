@@ -118,3 +118,71 @@ commented on the upstream pnpm repository by this BBF; that would require a
 separate explicit directive.
 
 Measured evidence and the full gate log: `docs/16_audit/BBF-pnpm-override-prose-correction.md`.
+
+---
+
+## Dated correction note — the two upstream comments were retracted (2026-12-09)
+
+*This note is appended, not substituted. The table of the three comments posted above,
+the "Footguns NOT filed" list, and the 2026-12-05 correction note are all preserved
+verbatim; they are a record of what was done on 2026-08-01 and are not rewritten here.*
+
+### 1. The two comments were retracted upstream, in place
+
+The 2026-12-05 note recorded that the comments on pnpm issue **#6774** and issue **#6094**
+described symptoms that the repo's own 2026-12-04/05 measurement had shown to be
+**false**, and that this correction was "documented locally only". **They are now
+corrected upstream too**, in a separate comment on each issue, so that nobody reading
+the pnpm threads inherits a false report:
+
+| Issue | Our original comment | The retraction | Live URL |
+|---|---|---|---|
+| pnpm **#6774** | `5152326626` | comment `7545502224`, 2026-12-09T08:46:21Z | https://github.com/pnpm/pnpm/issues/6774#issuecomment-7545502224 |
+| pnpm **#6094** | `5152326477` | comment `7545502657`, 2026-12-09T08:46:22Z | https://github.com/pnpm/pnpm/issues/6094#issuecomment-7545502657 |
+
+Each retraction **quotes the original comment, states what the measurement actually
+showed, and requests no action** -- the original comments are left in place rather than
+deleted, so the correction is visible in the thread. Both issues are already closed, and
+neither retraction asks the maintainers for anything.
+
+### 2. What each retraction says, and the evidence behind it
+
+**#6774 -- the premise never existed.** The original comment claimed
+`react-mosaic-component@6.2.0` declares `dependencies: { uuid: "9.0.1" }` as an **exact
+pin**, and that pnpm silently ignores an override when an intermediate package carries
+one. Re-checked against the npm registry on 2026-12-09, **all five** 6.x releases
+(6.0.0, 6.0.1, 6.1.0, 6.1.1, 6.2.0) declare `uuid: "^9.0.0"` -- a **range**. The
+exact-pin case the comment described never existed. The "discriminator" it proposed also
+fails: measured against `@redocly/openapi-core@1.34.18`'s exact `js-yaml: 4.3.0` pin,
+the **override wins** (none -> 4.3.0, `4.3.1` -> 4.3.1, `5.0.0` -> 5.0.0).
+
+**#6094 -- the symptom cannot occur.** The original comment claimed
+`pnpm install --lockfile-only` **silently** keeps the old versions when a workspace
+override has changed. The 2026-12-04/05 measurement showed the opposite: a changed
+override **does** re-resolve (`Progress: resolved` PRESENT), an unchanged one does not
+(the inverse control, `Progress: resolved` ABSENT), and a stale lockfile against a
+changed configuration is a **LOUD** failure -- rc=1, `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`,
+lockfile left unmodified -- not a silent skip.
+
+**Both retractions also record a mechanism error of ours.** Both original comments were
+filed against `package.json`'s `pnpm.overrides`; pnpm 11 reads overrides **only** from
+`pnpm-workspace.yaml` and warns that the `package.json` `pnpm` field is no longer read.
+That is a different mechanism from the one we were debugging.
+
+### 3. pnpm PR #12741 needs no correction
+
+We never commented on it (0 comments by `sebko23` on the PR). Its fix --
+`feat(install): warn when a declared override matches no dependency` -- was **merged**
+on 2026-11-21, so the suggestion it implemented is now in pnpm.
+
+### 4. The three cited upstream items are all CLOSED (re-checked 2026-12-09)
+
+| Item | State |
+|---|---|
+| pnpm issue **#6094** | `closed` / completed, 2026-09-19 |
+| pnpm PR **#12741** | `closed`, **merged: true**, 2026-11-21 |
+| pnpm issue **#6774** | `closed` / completed, 2026-09-19 |
+
+The "Out of scope" list above ("Filing new issues if the existing ones get closed
+without resolution") is **not** what was done: no NEW issue was filed. The action taken
+was the opposite -- retracting two reports that the evidence no longer supports.
