@@ -61,8 +61,10 @@ re-resolve if `uv.lock` is out of sync with `pyproject.toml`.
 If `uv lock --check` shows a diff, run `uv lock` to refresh the lock
 and commit the updated `uv.lock` alongside your `pyproject.toml`
 changes. The Dockerfile uses `uv sync --frozen --no-install-project
---extra dev && uv pip install --system --no-cache -e .` for the
-same reason.
+--extra dev`, then installs the project editable into that same
+environment with `uv pip install --no-cache --no-deps --python
+/app/.venv/bin/python -e .`, and puts `/app/.venv/bin` first on `PATH`,
+for the same reason.
 
 ### Reproducible installs for the desktop GUI (BBF-fix-pnpm-vulns)
 

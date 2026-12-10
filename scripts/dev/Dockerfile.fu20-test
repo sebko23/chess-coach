@@ -30,13 +30,30 @@ COPY libs/ ./libs/
 COPY services/ ./services/
 COPY apps/ ./apps/
 
-# `uv sync` puts the dev extra -- which is what carries pytest -- in
-# the project venv at /app/.venv, not in the system python. The
-# project itself is installed INTO that venv as well, so a single
-# interpreter has both pytest and the application stack, and the
-# package layout is the installed one rather than a PYTHONPATH
-# approximation.
-RUN uv pip install --no-cache -e .
+# FU-45: install the project EDITABLE into the SAME environment that
+# already holds the locked dependency set, so the image's versions come
+# from `uv.lock` and nothing is re-resolved.
+#
+# The previous line was `uv pip install --no-cache -e .`. Without
+# `--no-deps` that install resolved the project's declared ranges
+# afresh against PyPI instead of replaying the lock. MEASURED
+# (2026-12-09, the image's platform): 69 packages resolved NEWER than
+# the version `uv.lock` pins, 40 the same, and none older -- among them
+# `openai` 2.51.0 -> 3.66.0 and `huggingface-hub` 1.26.0 -> 2.6.0, plus
+# a second HTTP stack (`httpx2`/`httpcore2`) that nothing in the project
+# declares.
+#
+# `--no-deps` is correct HERE precisely because the dependencies are
+# already locked and already installed, in this very venv: the install
+# resolves exactly ONE package -- the project itself, measured ("Resolved
+# 1 package") -- so no range is re-resolved.
+#
+# The PATH line below already puts /app/.venv/bin first, so the console
+# script resolves to the venv's interpreter -- the same environment that
+# holds the locked set. That is why this image's fix and the production
+# image's are not symmetric: the production image had no PATH entry and
+# needed one.
+RUN uv pip install --no-cache --no-deps -e .
 
 ENV PATH="/app/.venv/bin:${PATH}"
 

@@ -82,15 +82,44 @@ COPY libs/ ./libs/
 COPY services/ ./services/
 COPY apps/ ./apps/
 
-# Install the package editable. No `--no-deps` because we want the
-# runtime deps (fastapi, uvicorn, aiosqlite, etc.). The layered
-# split above means this RUN only re-executes on source changes.
-# BBF-sec-03: `--no-install-project` on the sync layer keeps sync
-# from trying to install the editable project twice; this line
-# handles the editable install. The lock is the source of truth
-# (tracked in BBF-sec-03); the build fails loudly when the lock is
-# stale.
-RUN uv pip install --system --no-cache -e .
+# FU-45: install the project EDITABLE into the SAME environment that
+# already holds the locked dependency set, so the image's versions come
+# from `uv.lock` and nothing is re-resolved.
+#
+# The previous line was `uv pip install --system --no-cache -e .`. That
+# install was UNPINNED in the way that matters: without `--no-deps` it
+# resolved the project's declared ranges afresh against PyPI instead of
+# replaying the lock. MEASURED (2026-12-09, the image's platform): 69
+# packages resolved NEWER than the version `uv.lock` pins, 40 the same,
+# and none older -- among them `openai` 2.51.0 -> 3.66.0 and
+# `huggingface-hub` 1.26.0 -> 2.6.0, plus a second HTTP stack
+# (`httpx2`/`httpcore2`) that nothing in the project declares. The image
+# shipped whatever was newest on the day it was built.
+#
+# `--no-deps` is NOT the fix: it would install the project into the
+# SYSTEM python while the locked set stayed in /app/.venv, so the
+# gateway would run with no fastapi and no uvicorn at all.
+#
+# The fix is the lockfile path, twice:
+#   * `uv pip install --no-deps --python /app/.venv/bin/python -e .`
+#     installs the project into the venv that already holds the locked
+#     set, WITHOUT resolving any dependency -- `--no-deps` here is
+#     correct precisely because the dependencies are already locked
+#     and installed, and are NOT re-resolved;
+#   * `/app/.venv/bin` goes FIRST on PATH, so `CMD
+#     ["chess-coach-gateway"]` resolves to the venv's console script,
+#     whose interpreter is the venv's -- the same environment that
+#     holds the locked set. That is the invariant the `--system` install
+#     broke: the entry point used to run against the re-resolved set.
+#
+# `--no-deps` resolves exactly ONE package -- the project itself,
+# measured ("Resolved 1 package") -- so no range is ever re-resolved.
+RUN uv pip install --no-cache --no-deps --python /app/.venv/bin/python -e .
+
+# FU-45: the project environment's bin goes FIRST on PATH, so the
+# console script resolves to the venv's interpreter. The same shape the
+# test image already uses (scripts/dev/Dockerfile.fu20-test).
+ENV PATH="/app/.venv/bin:${PATH}"
 
 # BBF-86.7: build-time corpus selection is coupled to the runtime
 # environment below, so packaged and selected corpora cannot drift by default.
@@ -130,8 +159,11 @@ EXPOSE 18080
 # takes 10 seconds (the default SIGTERM grace period) because
 # uvicorn doesn't get the signal.
 ENTRYPOINT ["/usr/bin/tini", "--"]
-# The entry point script is chess-coach-gateway, installed by
-# `uv pip install -e .` (see [project.scripts] in pyproject.toml).
+# The entry point script is chess-coach-gateway, installed by the
+# editable install above (see [project.scripts] in pyproject.toml).
+# FU-45: it resolves to /app/.venv/bin/chess-coach-gateway, because
+# /app/.venv/bin is first on PATH -- so it runs on the venv's
+# interpreter, in the environment holding the locked dependency set.
 CMD ["chess-coach-gateway"]
 
 # Healthcheck: requires the dev token. `curl` is in the apt deps
