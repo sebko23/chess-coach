@@ -4635,6 +4635,38 @@ regenerates and diffs them, so a model change that is not reflected in a committ
 schema fails the build. The FU-4 codegen pipeline (RESOLVED 2026-08-04) is the
 precedent for a "regenerate and diff" gate in this repository.
 
+
+**Resolution (2026-12-13, FU-54a shipped).** The schemas now exist, are GENERATED, and
+the CI assertion the schemas README specifies now exists. Measured against the tree:
+
+* **9 of the 9** schema files the protocol's Schema Index (spec §15) names are committed
+  under `specs/v1.0/schemas/` -- `job`, `game`, `position`, `engine`, `analyze-request`,
+  `analyze-result`, `narration-result`, `error`, `ws-envelope`.
+* **4 shapes had no model**, which is why 4 schemas could not exist: `job`, `game`,
+  `position` and `ws-envelope`. They are now modelled in
+  `libs/chess_coach/protocol_types/resources.py`, mirroring protocol §4.2, §4.3, §4.4 and
+  §3.3 respectively. The 5 that already had models were generated from them unchanged.
+* **The generator** is `tools/gen/regen_schemas.py` -- the path the models' own docstring
+  already named. It loads the models **by file path** and verifies they resolve under the
+  repo it is checking, because an editable install of `chess_coach` maps the package to
+  whichever tree it was installed from; a gate that read another tree's models would
+  compare two unrelated things and could pass by accident.
+* **The CI assertion** is the `protocol schemas codegen` job in
+  `.github/workflows/smoke.yml`: it runs `--self-test` (proving the check detects a drifted
+  and a missing committed schema) and then `--check` (the regenerate-and-diff assertion),
+  the same shape as the FU-4 codegen job.
+* **The tests** are `tests/unit/test_protocol_schemas.py` -- 11 cases, each paired with
+  the failure it catches, plus the POSITIVE direction, so a guard that rejected everything
+  could not pass.
+
+**A schema with no model could only be hand-written, and the schemas README forbids
+hand-edits.** That is why the models came first, and why the vector fixtures (FU-53) come
+after: they are derived from the same models.
+
+**Still open: FU-53** (the reference test vectors). They are coupled to this item -- the
+vectors are request/response pairs a third party can diff against, generated from the
+same models -- so they are the next step, not this one.
+
 **Not done in this session.** Real work; coupled to FU-53.
 
 ---

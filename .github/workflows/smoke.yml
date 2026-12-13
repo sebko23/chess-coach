@@ -193,6 +193,55 @@ jobs:
   # ran, and it was never registered with Actions. This job closes that gap
   # now that both commands actually pass locally (vitest e2e exclusion +
   # globalThis fetch mock + oxfmt enforcement landed in BBF-104's follow-up).
+
+  # FU-54 (2026-12-13): the protocol's JSON Schemas are GENERATED from the
+  # Pydantic models in libs/chess_coach/protocol_types/ and committed under
+  # specs/v1.0/schemas/ (see specs/v1.0/schemas/README.md, which also forbids
+  # hand-edits and states that "the CI build asserts that the schemas committed
+  # here match the regenerated set").
+  #
+  # That assertion did not exist, so a model change could land without the
+  # published schemas changing -- the published contract would silently drift
+  # from the implementation it claims to describe. This job closes that.
+  #
+  # Same shape as the FU-4 frontend-types-codegen job: regenerate and diff, so
+  # the committed file is proven to match the source, not merely present.
+  protocol-schemas-codegen:
+    name: protocol schemas codegen
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      # `uv sync --extra dev` (not `pip install -e '.[dev]'`) so the schema
+      # this job regenerates comes from the versions in `uv.lock`. The same
+      # reasoning the FU-4 codegen job records: pip resolves `fastapi>=0.110`
+      # to the NEWEST matching release at run time and ignores the lockfile,
+      # so the generated schema - and therefore the committed one - would
+      # depend on WHEN the job ran.
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "latest"
+
+      - name: Sync deps via uv (uses uv.lock for reproducibility)
+        run: uv sync --extra dev
+
+      # The self-test first: it proves the check DETECTS a drifted and a
+      # missing committed schema. A gate that has only ever said "OK" is not
+      # evidence that it can fail.
+      - name: Prove the schema check detects drift
+        run: uv run --no-sync python tools/gen/regen_schemas.py --self-test
+
+      - name: Verify the committed schemas match the models
+        run: uv run --no-sync python tools/gen/regen_schemas.py --check
+
   frontend-lint-test:
     name: frontend lint + test
     runs-on: ubuntu-latest

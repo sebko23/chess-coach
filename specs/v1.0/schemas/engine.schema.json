@@ -1,0 +1,147 @@
+{
+  "$defs": {
+    "EngineCapability": {
+      "additionalProperties": false,
+      "description": "One UCI option exposed by an engine.",
+      "properties": {
+        "default": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "description": "Default value",
+          "title": "Default"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Maximum (spin only)",
+          "title": "Max"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Minimum (spin only)",
+          "title": "Min"
+        },
+        "name": {
+          "description": "UCI option name, e.g. 'Hash'",
+          "title": "Name",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "spin",
+            "check",
+            "combo",
+            "button",
+            "string"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "vars": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Allowed values (combo only)",
+          "title": "Vars"
+        }
+      },
+      "required": [
+        "name",
+        "type",
+        "default"
+      ],
+      "title": "EngineCapability",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/sebko23/chess-coach/main/specs/v1.0/schemas/engine.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Returned by ``GET /engines/{engine_id}``.",
+  "properties": {
+    "capabilities": {
+      "items": {
+        "$ref": "#/$defs/EngineCapability"
+      },
+      "title": "Capabilities",
+      "type": "array"
+    },
+    "engine_id": {
+      "title": "Engine Id",
+      "type": "string"
+    },
+    "memory_mode": {
+      "default": "standard",
+      "enum": [
+        "standard",
+        "lite",
+        "full"
+      ],
+      "title": "Memory Mode",
+      "type": "string"
+    },
+    "name": {
+      "description": "Full engine name",
+      "title": "Name",
+      "type": "string"
+    },
+    "path": {
+      "description": "Absolute path on the Backend host",
+      "title": "Path",
+      "type": "string"
+    },
+    "state": {
+      "enum": [
+        "ready",
+        "busy",
+        "unavailable"
+      ],
+      "title": "State",
+      "type": "string"
+    },
+    "version": {
+      "description": "Version string from the binary",
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "engine_id",
+    "name",
+    "version",
+    "path",
+    "state"
+  ],
+  "title": "engine",
+  "type": "object"
+}

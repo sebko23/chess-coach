@@ -1,0 +1,55 @@
+{
+  "$id": "https://raw.githubusercontent.com/sebko23/chess-coach/main/specs/v1.0/schemas/position.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Protocol \u00a74.4 canonicalized position view.\n\n\u00a74.4 describes the endpoint as returning \"legal moves, side-to-move,\ncastling rights, ECO if known\". ``eco`` is optional because the spec\nqualifies it with \"if known\".",
+  "properties": {
+    "castling_rights": {
+      "default": "-",
+      "description": "Castling availability, in FEN notation.",
+      "title": "Castling Rights",
+      "type": "string"
+    },
+    "eco": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "ECO code, when known.",
+      "title": "Eco"
+    },
+    "fen": {
+      "description": "The canonical FEN of the position.",
+      "title": "Fen",
+      "type": "string"
+    },
+    "legal_moves": {
+      "description": "Legal moves, in UCI form.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Legal Moves",
+      "type": "array"
+    },
+    "side_to_move": {
+      "description": "Side to move.",
+      "enum": [
+        "white",
+        "black"
+      ],
+      "title": "Side To Move",
+      "type": "string"
+    }
+  },
+  "required": [
+    "fen",
+    "side_to_move"
+  ],
+  "title": "position",
+  "type": "object"
+}

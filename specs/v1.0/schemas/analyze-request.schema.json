@@ -1,0 +1,94 @@
+{
+  "$id": "https://raw.githubusercontent.com/sebko23/chess-coach/main/specs/v1.0/schemas/analyze-request.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Body of ``POST /engines/{engine_id}/analyze``.",
+  "properties": {
+    "depth": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Search depth (plies)",
+      "title": "Depth"
+    },
+    "engine_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Engine to use (optional shortcut; normally from URL path)",
+      "title": "Engine Id"
+    },
+    "fen": {
+      "description": "FEN position to analyze",
+      "examples": [
+        "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+      ],
+      "title": "Fen",
+      "type": "string"
+    },
+    "multipv": {
+      "default": 1,
+      "description": "Number of PVs to return",
+      "maximum": 5,
+      "minimum": 1,
+      "title": "Multipv",
+      "type": "integer"
+    },
+    "nodes": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Search node limit",
+      "title": "Nodes"
+    },
+    "options": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "description": "Extra UCI options within engine bounds",
+      "title": "Options",
+      "type": "object"
+    },
+    "stream": {
+      "default": false,
+      "description": "If true, open engine.<job_id> WS topic",
+      "title": "Stream",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "fen"
+  ],
+  "title": "analyze-request",
+  "type": "object"
+}
