@@ -4669,6 +4669,42 @@ same models -- so they are the next step, not this one.
 
 **Not done in this session.** Real work; coupled to FU-53.
 
+**Correction (2026-12-13, FU-54b -- the mechanism, the lint coverage, and the count).**
+Three claims in the resolution above were wrong. Each was re-derived against the tree
+before being carried forward, and the original text above is preserved.
+
+* **The mechanism was described from a hypothesis, not from a measurement.** The
+  resolution says the generator loads by file path because an editable install
+  *"maps the package to whichever tree it was installed from"* -- and the code comment
+  named a **`MetaPathFinder`**. The code installs no finder at all. MEASURED: the
+  editable install registers a **PATH HOOK** on `sys.path` -- the entry
+  `__editable__.chess_coach-<version>.finder.__path_hook__` -- while `sys.meta_path`
+  holds only the standard entries (`_distutils_hack`, `_virtualenv`, the builtins). The
+  hook is consulted for that package name regardless of where a directory sits earlier on
+  the path, which is why prepending `<repo>/libs` or setting `PYTHONPATH` does not
+  redirect it. The code comment and the generator docstring now say that, with the
+  measurement attached.
+* **The lint gates could not see the new file.** The `ruff` job runs
+  `ruff check libs services apps/cli tests scripts` and the `mypy` job runs
+  `uv run mypy libs services apps/cli` -- **`tools/` was in neither scope**, so the new
+  `tools/gen/regen_schemas.py` was invisible to both. Measured on the committed head:
+  **23 ruff findings** (the committed file carried a **mypy strict** error too, which
+  invalidated an earlier claim that it was clean -- the claim had been scoped to the
+  `libs` module alone and was never re-derived against the generator). CI passed because
+  the gates were not looking there. `tools` is now in **both** scopes; the whole of
+  `tools/` is **1** Python file and it is **ruff clean** and **mypy strict clean**.
+  This is the FU-23 defect class -- an unwired gate -- found in the work that was
+  supposed to add wiring.
+* **The count was a file count presented as a model count.** The branch diff against
+  `e90c6c14` shows **one added** module
+  (`libs/chess_coach/protocol_types/resources.py`) and **one modified**
+  (`libs/chess_coach/protocol_types/__init__.py`). The new module defines **5** model
+  classes -- `Job`, `GameMove`, `Game`, `Position`, `WSEnvelope` -- of which **4**
+  (`Job`, `Game`, `Position`, `WSEnvelope`) back the **4** schemas that had no model;
+  `GameMove` is a nested type inside `Game`, not a schema of its own. So: **one added
+  model module holding five classes, four of which give the four previously model-less
+  schemas their source.**
+
 ---
 
 ## FU-55 — the Phase-8 exit criteria that need a signing decision and an updater

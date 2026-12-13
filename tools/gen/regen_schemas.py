@@ -19,8 +19,8 @@ Why the models are imported BY PATH rather than by package name: an editable
 install of ``chess_coach`` resolves to whichever tree it was installed from, so
 ``import chess_coach.protocol_types`` can silently read a DIFFERENT checkout than
 the one being verified. The gate must read the models of the tree it runs in. So
-this script puts ``<repo>/libs`` at the FRONT of ``sys.path`` and asserts that
-the imported module's file lives under the repo it was asked to check.
+this script loads the package BY FILE PATH and asserts that the imported
+module's file lives under the repo it was asked to check.
 
 Exit codes:
     0  the committed schemas match the regenerated set (or --write succeeded)
@@ -30,8 +30,8 @@ Exit codes:
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
-import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -65,10 +65,17 @@ def _load_protocol_package() -> Any:
 
     This is the load-bearing detail of the whole gate.
 
-    An editable install of ``chess_coach`` installs a ``MetaPathFinder`` that
-    maps ``chess_coach.protocol_types`` to whichever tree it was installed
-    from. A ``MetaPathFinder`` is consulted BEFORE ``sys.path``, so neither
-    prepending ``<repo>/libs`` nor setting ``PYTHONPATH`` can redirect it.
+    An editable install of ``chess_coach`` registers a PATH HOOK on
+    ``sys.path`` -- the entry
+    ``__editable__.chess_coach-<version>.finder.__path_hook__`` -- which maps
+    ``chess_coach.protocol_types`` to whichever tree it was installed from.
+    MEASURED, not assumed: the hook is a ``sys.path`` entry, and ``sys.meta_path``
+    holds only the standard finders (``_distutils_hack``, ``_virtualenv``, and
+    the builtins). So it is not a ``MetaPathFinder``, and the reason
+    prepending ``<repo>/libs`` or setting ``PYTHONPATH`` does not redirect it is
+    that the hook is consulted for that package name regardless of where a
+    directory sits earlier on the path.
+
     Measured: with the clone's venv on PATH, ``import chess_coach.protocol_types``
     resolved to the CLONE even with the worktree's ``libs`` first on
     ``sys.path``.
@@ -88,8 +95,8 @@ def _load_protocol_package() -> Any:
     pkg_dir = LIBS_DIR / "chess_coach" / "protocol_types"
     if not pkg_dir.is_dir():
         raise SystemExit(
-            "ERROR: %s does not exist. The schemas are generated from the "
-            "models in that directory." % pkg_dir
+            f"ERROR: {pkg_dir} does not exist. The schemas are generated from the "
+            "models in that directory."
         )
 
     pkg_name = "chess_coach.protocol_types"
@@ -109,16 +116,16 @@ def _load_protocol_package() -> Any:
     # submodule then loads from the wrong tree.
     parent = sys.modules.get("chess_coach")
     if parent is not None:
-        try:
-            setattr(parent, "protocol_types", pkg)
-        except Exception:  # pragma: no cover - a frozen parent is not fatal here
-            pass
+        # A frozen parent is not fatal here: the provenance assertion below
+        # is what actually guarantees the right tree was read.
+        with contextlib.suppress(Exception):
+            vars(parent)["protocol_types"] = pkg
 
     def load(modname: str) -> Any:
-        full = "%s.%s" % (pkg_name, modname)
+        full = f"{pkg_name}.{modname}"
         spec = importlib.util.spec_from_file_location(full, pkg_dir / (modname + ".py"))
         if spec is None or spec.loader is None:
-            raise SystemExit("ERROR: cannot load %s from %s" % (full, pkg_dir))
+            raise SystemExit(f"ERROR: cannot load {full} from {pkg_dir}")
         module = importlib.util.module_from_spec(spec)
         sys.modules[full] = module
         spec.loader.exec_module(module)
@@ -137,12 +144,11 @@ def _assert_models_come_from_this_repo() -> None:
     if REPO_ROOT not in resolved.parents:
         raise SystemExit(
             "ERROR: the imported protocol models are not this repo's:\n"
-            "  resolved to : %s\n"
-            "  expected under: %s\n"
+            f"  resolved to : {resolved}\n"
+            f"  expected under: {REPO_ROOT}\n"
             "The gate would compare this repo's committed schemas against a "
             "DIFFERENT tree's models. Install the package from this checkout "
             "(`uv sync --extra dev`) and re-run."
-            % (resolved, REPO_ROOT)
         )
 
 
@@ -157,14 +163,14 @@ def _load_models() -> dict[str, Any]:
         _load_protocol_package()
     models: dict[str, Any] = {}
     for schema_name, (modname, attr) in SCHEMA_MODELS.items():
-        module = sys.modules["chess_coach.protocol_types.%s" % modname]
+        module = sys.modules[f"chess_coach.protocol_types.{modname}"]
         if not hasattr(module, attr):
             raise SystemExit(
                 "ERROR: the model %r.%r does not exist. The protocol names "
-                "%d schemas and each needs a model to be generated from -- a "
-                "missing model means the schema cannot be produced, and "
-                "hand-writing one is forbidden by the schemas README."
-                % (modname, attr, len(SCHEMA_MODELS))
+                f"{len(SCHEMA_MODELS)} schemas and each needs a model to be generated "
+                f"from -- a missing model means the schema cannot be produced, and "
+                f"hand-writing one is forbidden by the schemas README."
+
             )
         models[schema_name] = getattr(module, attr)
     return models
@@ -182,10 +188,10 @@ def _schema_document(model: Any, schema_name: str) -> dict[str, Any]:
       because the file name is the contract (``narration-result.schema.json``
       for ``NarrationResponse``).
     """
-    doc = model.model_json_schema()
+    doc: dict[str, Any] = model.model_json_schema()
     doc["$id"] = (
         "https://raw.githubusercontent.com/sebko23/chess-coach/"
-        "main/specs/v1.0/schemas/%s.schema.json" % schema_name
+        f"main/specs/v1.0/schemas/{schema_name}.schema.json"
     )
     doc["title"] = schema_name
     doc["$schema"] = "https://json-schema.org/draft/2020-12/schema"
@@ -200,7 +206,7 @@ def render_all() -> dict[str, str]:
     out: dict[str, str] = {}
     for schema_name, model in models.items():
         doc = _schema_document(model, schema_name)
-        out["%s.schema.json" % schema_name] = json.dumps(doc, indent=2, sort_keys=True) + "\n"
+        out[f"{schema_name}.schema.json"] = json.dumps(doc, indent=2, sort_keys=True) + "\n"
     return out
 
 
@@ -212,14 +218,14 @@ def _write_all(rendered: dict[str, str]) -> int:
         if not path.exists() or path.read_text(encoding="utf-8") != content:
             path.write_text(content, encoding="utf-8", newline="\n")
             written += 1
-            print("  wrote %s" % name)
+            print(f"  wrote {name}")
     # A schema file that is no longer produced by the protocol is a leftover:
     # report it rather than deleting it silently.
     for existing in sorted(SCHEMA_DIR.glob("*.schema.json")):
         if existing.name not in rendered:
-            print("  STALE: %s is committed but the protocol does not name it" % existing.name)
+            print(f"  STALE: {existing.name} is committed but the protocol does not name it")
             written += 1
-    print("OK: %d schema(s) under %s (%d written/updated)" % (len(rendered), SCHEMA_DIR, written))
+    print(f"OK: {len(rendered)} schema(s) under {SCHEMA_DIR} ({written} written/updated)")
     return 0
 
 
@@ -229,14 +235,16 @@ def _check_all(rendered: dict[str, str]) -> int:
     for name, content in sorted(rendered.items()):
         path = SCHEMA_DIR / name
         if not path.exists():
-            problems.append("MISSING: %s is not committed" % name)
+            problems.append(f"MISSING: {name} is not committed")
             continue
         actual = path.read_text(encoding="utf-8")
         if actual != content:
-            problems.append("STALE: %s differs from the regenerated schema" % name)
+            problems.append(f"STALE: {name} differs from the regenerated schema")
     for existing in sorted(SCHEMA_DIR.glob("*.schema.json")):
         if existing.name not in rendered:
-            problems.append("STALE: %s is committed but the protocol does not name it" % existing.name)
+            problems.append(
+                f"STALE: {existing.name} is committed but the protocol does not name it"
+            )
     if problems:
         print("ERROR: the committed schemas do not match the models:")
         for p in problems:
@@ -244,9 +252,9 @@ def _check_all(rendered: dict[str, str]) -> int:
         print()
         print("The schemas are GENERATED (see specs/v1.0/schemas/README.md):")
         print("fix the Pydantic model, then regenerate with")
-        print("    python tools/gen/regen_schemas.py")
+        print("    uv run --no-sync python tools/gen/regen_schemas.py")
         return 1
-    print("OK: the committed schemas match the regenerated set (%d files)" % len(rendered))
+    print(f"OK: the committed schemas match the regenerated set ({len(rendered)} files)")
     return 0
 
 
@@ -256,7 +264,6 @@ def _self_test() -> int:
     A gate that has only ever said "OK" is not evidence. This corrupts a copy of
     the committed set in a temp directory and proves --check rejects it.
     """
-    import shutil
     import tempfile
 
     rendered = render_all()
@@ -297,8 +304,11 @@ def _self_test() -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--check", action="store_true",
-                       help="Assert the committed schemas match the regenerated set; exit 1 on any difference.")
+    group.add_argument(
+        "--check",
+        action="store_true",
+        help="Assert the committed schemas match the regenerated set; exit 1 on any difference.",
+    )
     group.add_argument("--write", action="store_true",
                        help="Write the regenerated schemas over the committed set (default).")
     group.add_argument("--self-test", action="store_true",
@@ -319,5 +329,5 @@ if __name__ == "__main__":
     except SystemExit:
         raise
     except Exception as exc:  # pragma: no cover - environment failure
-        print("ERROR: %s: %s" % (type(exc).__name__, exc), file=sys.stderr)
+        print(f"ERROR: {type(exc).__name__}: {exc}", file=sys.stderr)
         sys.exit(2)

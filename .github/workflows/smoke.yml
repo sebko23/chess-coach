@@ -846,7 +846,7 @@ jobs:
         # scripts/ paths are also checked; per
         # [tool.ruff.lint.per-file-ignores] the S (security) and
         # ASYNC rules are silenced for tests/.
-        run: ruff check libs services apps/cli tests scripts
+        run: ruff check libs services apps/cli tests scripts tools
 
   gold-package-artifacts:
     name: gold package clean-install gate
@@ -1441,7 +1441,7 @@ jobs:
         # job establishes mypy at 0 errors as a required CI gate.
         # `uv run` ensures mypy is invoked from the venv created
         # by `uv sync` (avoids exit code 127 = command not found).
-        run: uv run mypy libs services apps/cli --no-incremental
+        run: uv run mypy libs services apps/cli tools --no-incremental
 
   coverage:
     name: pytest-cov baseline
