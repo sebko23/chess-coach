@@ -35,11 +35,11 @@ WHAT IT ASSERTS
 2. ``bundle.externalBin`` in ``tauri.conf.json`` lists that same name.
 3. The Rust consumer derives the ``<name>-<triple>`` form that Tauri expects
    from that same constant -- read from the source, not assumed.
-4. When a bundle directory is available, the sidecar payload is actually
-   present in it, under a name the consumer would find.
+4. When a build has run, the sidecar payload is actually present in the
+   directory Tauri consumes it from, under a name the consumer would find.
 
 Checks 1-3 are STATIC and run everywhere. Check 4 needs a build, so it runs
-only when a bundle directory is given or found.
+only when the build output directory is given or found.
 
 WHY A TRACKED SCRIPT AND NOT INLINE SHELL
 ------------------------------------------
@@ -70,8 +70,11 @@ BUILDER = DESKTOP / "scripts" / "build-sidecar.mjs"
 CONSUMER = DESKTOP / "src-tauri" / "src" / "sidecar.rs"
 TAURI_CONF = DESKTOP / "src-tauri" / "tauri.conf.json"
 
-#: Tauri writes its bundles under this directory, relative to the crate.
-BUNDLE_DIR = DESKTOP / "src-tauri" / "target" / "release" / "bundle"
+#: The Cargo manifest directory. The sidecar builder writes its payload HERE
+#: (`build-sidecar.mjs`: `BIN_DIR` + the target-triple-suffixed name), and
+#: Tauri resolves `bundle.externalBin` against this directory -- so this is
+#: where the payload the bundler CONSUMES lives.
+BIN_DIR = DESKTOP / "src-tauri"
 
 
 def _fail(message: str) -> int:
@@ -187,43 +190,71 @@ def check_contract(
     return problems
 
 
-def check_bundle(bundle_dir: Path, name: str) -> list:
-    """Return a list of problems with a bundle directory's sidecar payload."""
-    if not bundle_dir.is_dir():
+#: Where the sidecar builder writes its payload. The builder's `BIN_DIR` is
+#: `apps/desktop/src-tauri`, and the file it writes is the one TAURI CONSUMES.
+BIN_DIR = DESKTOP / "src-tauri"
+
+#: A payload smaller than this is a stub or a truncated write. The real
+#: PyInstaller one-file gateway is tens of megabytes.
+MIN_PAYLOAD_BYTES = 1_000_000
+
+
+def check_payload(bin_dir: Path, name: str) -> list:
+    """Return a list of problems with the sidecar payload the builder produced.
+
+    This is the file TAURI CONSUMES: `build-sidecar.mjs` writes
+    ``<name>-<target-triple>[.exe]`` into ``apps/desktop/src-tauri``, and
+    Tauri resolves ``bundle.externalBin`` against that directory. If the
+    payload is not there under that name, the bundler has nothing to copy and
+    the packaged app ships without a backend.
+
+    The bundler STRIPS the target triple when it copies the payload into the
+    bundle, so the payload inside the installed app carries the BARE name. The
+    consumer tries both forms (see `sidecar.rs` `sidecar_path`).
+    """
+    if not bin_dir.is_dir():
         return [
-            f"the bundle directory {bundle_dir} does not exist -- "
-            f"`tauri build` did not produce anything to check"
+            f"the Tauri binary directory {bin_dir} does not exist -- "
+            f"`pnpm build:sidecar` did not run, so there is no payload for "
+            f"the bundler to consume"
         ]
+    # a directory with no payload AT ALL is the static-only case, not a
+    # defect: the caller asserts a build ran, so report it there
 
     problems = []
-    # The bundler strips the target triple from the copied payload's name, so
-    # the payload in the bundle is the BARE name. Accept either form: a
-    # payload under the triple-suffixed name is also findable by the
-    # consumer's bare-name branch.
-    found = [
+    # the triple-suffixed form is what the build produces and what Tauri wants
+    triple_form = sorted(
         p
-        for p in bundle_dir.rglob("*")
-        if p.is_file()
-        and (p.name == name or p.name.startswith(name + "-"))
-        and p.name != name + ".txt"
-    ]
+        for p in bin_dir.glob(f"{name}-*")
+        if p.is_file() and p.name != name + ".txt"
+    )
+    bare_form = [p for p in bin_dir.glob(name) if p.is_file()]
 
-    if not found:
+    if not triple_form and not bare_form:
         actual = sorted(
-            p.name for p in bundle_dir.rglob("*") if p.is_file() and p.stat().st_size > 0
+            p.name for p in bin_dir.glob("*") if p.is_file() and p.stat().st_size > 0
         )
         problems.append(
-            f"the sidecar payload {name!r} is not in the bundle: no file under "
-            f"{bundle_dir} carries that name (files present: {actual[:8] or 'none'})"
+            f"the sidecar payload is not in {bin_dir}: no file carries the name "
+            f"{name!r} or {name!r}-<target-triple> (files present: "
+            f"{actual[:8] or 'none'}). The bundler would have nothing to copy, "
+            f"so the packaged app would ship without a backend."
         )
         return problems
 
-    for path in found:
-        if path.stat().st_size == 0:
+    for path in triple_form + bare_form:
+        size = path.stat().st_size
+        if size == 0:
             problems.append(
                 f"the sidecar payload {path.name} is 0 bytes -- a truncated or "
                 f"stub payload is not a sidecar"
             )
+        elif size < MIN_PAYLOAD_BYTES:
+            problems.append(
+                f"the sidecar payload {path.name} is {size} bytes, below the "
+                f"{MIN_PAYLOAD_BYTES}-byte floor -- a stub is not a sidecar"
+            )
+
     return problems
 
 
@@ -289,22 +320,42 @@ def run_self_test(name: str) -> int:
                 "derive the <name>-<triple> form"
             )
 
-        # 4. the bundle check, against a bundle with no payload
-        empty_bundle = root / "bundle"
-        empty_bundle.mkdir()
-        (empty_bundle / "unrelated.txt").write_text("not a sidecar", encoding="utf-8")
-        if not check_bundle(empty_bundle, name):
+        # 4. the payload check, against a directory with no payload
+        empty_dir = root / "empty-bin"
+        empty_dir.mkdir()
+        (empty_dir / "unrelated.txt").write_text("not a sidecar", encoding="utf-8")
+        if not check_payload(empty_dir, name):
             problems.append(
-                "self-test: check_bundle() accepted a bundle with no sidecar payload"
+                "self-test: check_payload() accepted a directory with no sidecar payload"
             )
 
-        # 5. the bundle check, against a ZERO-BYTE payload
-        stub_bundle = root / "stub-bundle"
-        stub_bundle.mkdir()
-        (stub_bundle / name).write_bytes(b"")
-        if not check_bundle(stub_bundle, name):
+        # 5. the payload check, against a ZERO-BYTE payload
+        stub_dir = root / "stub-bin"
+        stub_dir.mkdir()
+        (stub_dir / (name + "-x86_64-pc-windows-msvc.exe")).write_bytes(b"")
+        if not check_payload(stub_dir, name):
             problems.append(
-                "self-test: check_bundle() accepted a 0-byte sidecar payload"
+                "self-test: check_payload() accepted a 0-byte sidecar payload"
+            )
+
+        # 6. the payload check, against a payload that is too small
+        small_dir = root / "small-bin"
+        small_dir.mkdir()
+        (small_dir / (name + "-x86_64-pc-windows-msvc.exe")).write_bytes(b"x" * 16)
+        if not check_payload(small_dir, name):
+            problems.append(
+                "self-test: check_payload() accepted a stub-sized sidecar payload"
+            )
+
+        # 7. the payload check, against a REAL payload (must be ACCEPTED)
+        good_dir = root / "good-bin"
+        good_dir.mkdir()
+        (good_dir / (name + "-x86_64-pc-windows-msvc.exe")).write_bytes(
+            b"x" * (MIN_PAYLOAD_BYTES + 1)
+        )
+        if check_payload(good_dir, name):
+            problems.append(
+                "self-test: check_payload() REJECTED a well-formed sidecar payload"
             )
 
     if problems:
@@ -324,10 +375,13 @@ def main() -> int:
         help="prove the checks can fail, without needing a build",
     )
     parser.add_argument(
-        "--bundle-dir",
+        "--bin-dir",
         type=Path,
         default=None,
-        help=f"the bundle directory to check (default: {BUNDLE_DIR} if it exists)",
+        help=(
+            "the directory the sidecar payload was built into "
+            f"(default: {BIN_DIR} if it exists)"
+        ),
     )
     args = parser.parse_args()
 
@@ -345,28 +399,29 @@ def main() -> int:
             print(f"FAIL: {p}", file=sys.stderr)
         return 1
 
-    bundle_dir = args.bundle_dir
-    if bundle_dir is None:
-        if not BUNDLE_DIR.is_dir():
-            # The static contract is what CI can check without a build; the
-            # payload check needs a bundle, which only a build produces.
-            print(
-                "OK: the sidecar name contract holds "
-                f"(builder, consumer and bundle.externalBin all use {name!r}); "
-                f"no bundle directory at {BUNDLE_DIR}, so the payload check was skipped"
-            )
-            return 0
-        bundle_dir = BUNDLE_DIR
+    if args.bin_dir is None:
+        # The DEFAULT invocation is STATIC: it checks the name contract only.
+        # `apps/desktop/src-tauri/` exists in every checkout (it holds
+        # Cargo.toml, build.rs and src/), so its presence is NOT evidence that
+        # a build ran. Asserting the payload there would fail on any tree
+        # where nothing was built.
+        print(
+            "OK: the sidecar name contract holds "
+            f"(builder, consumer and bundle.externalBin all use {name!r}); "
+            f"the payload check runs only against a built tree "
+            f"(pass --bin-dir)"
+        )
+        return 0
 
-    problems = check_bundle(bundle_dir, name)
+    problems = check_payload(args.bin_dir, name)
     if problems:
         for p in problems:
             print(f"FAIL: {p}", file=sys.stderr)
         return 1
 
     print(
-        f"OK: the sidecar name contract holds and the bundle carries the "
-        f"{name!r} payload"
+        f"OK: the sidecar name contract holds and the build produced the "
+        f"{name!r} payload the bundler consumes"
     )
     return 0
 

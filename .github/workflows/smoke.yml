@@ -1312,25 +1312,37 @@ jobs:
         working-directory: apps/desktop
         run: pnpm build
 
-      - name: Assert the bundle carries the sidecar payload
-        # The installer check above asserts that the MSI and the NSIS setup
-        # executable were PRODUCED. It does not assert that the sidecar
-        # payload the bundler copied is the one the desktop app looks for --
-        # the name is written down twice, in the JS builder and in the Rust
-        # consumer, and a rename on either side would leave this job green.
-        #
-        # The static half of the check (the two names agreeing with
-        # `bundle.externalBin`) is the `sidecar name contract` job; this step
-        # adds the half that needs a bundle: the payload is actually in it.
-        run: python scripts/dev/verify_sidecar_payload.py
-
       - name: Assert both installers were produced
         # The tracked script asserts that BOTH installers exist and are
         # non-trivial, and names the bundle directory it inspected. A
         # failure here means the Rust side did not produce a shippable
         # artifact, which is exactly the regression this job exists to
         # catch.
+        #
+        # This assertion runs BEFORE the sidecar-payload one, so a payload
+        # problem cannot mask an installer problem (a failing step skips the
+        # ones after it).
         run: python scripts/dev/verify_tauri_installers.py
+
+      - name: Assert the sidecar payload the bundler consumed exists
+        # The installer assertion above asserts that the MSI and the NSIS
+        # setup executable were PRODUCED. It does not assert that the
+        # sidecar payload the bundler consumed is the one the desktop app
+        # looks for -- the name is written down twice, in the JS builder and
+        # in the Rust consumer, and a rename on either side would leave this
+        # job green with a packaged app that cannot find its backend.
+        #
+        # The static half of the check (the two names agreeing with
+        # `bundle.externalBin`) is the `sidecar name contract` job; this step
+        # adds the half that needs a build.
+        #
+        # The directory inspected is the Cargo manifest directory, because
+        # that is where `build-sidecar.mjs` writes the payload and where
+        # Tauri resolves `bundle.externalBin` against. The bundler strips the
+        # target triple when it copies the payload into the installed app,
+        # so the payload inside the bundle carries the BARE name -- which is
+        # why the bundle directory is NOT what this step inspects.
+        run: python scripts/dev/verify_sidecar_payload.py --bin-dir apps/desktop/src-tauri
 
 
   mypy:

@@ -128,3 +128,75 @@ def test_the_two_sidecar_names_are_independent_copies() -> None:
     assert 'pub const SIDECAR_BIN_NAME: &str = "chess-coach-gateway"' in consumer, (
         "the Rust consumer no longer names the sidecar the expected way"
     )
+
+
+def test_payload_check_rejects_a_tree_with_no_payload(tmp_path) -> None:
+    """The build-dependent half of the guard bites.
+
+    `--bin-dir` means "a build ran, so the payload must be there". A
+    directory without it is the failure this step exists to catch, and it is
+    what the first CI run of this guard actually reported: the check was
+    looking in the bundle directory, where the payload does not live, and it
+    rejected a build that had succeeded.
+
+    The builder writes the payload into the Cargo manifest directory, and the
+    bundler strips the target triple when it copies it into the installed
+    app -- so the BUNDLE is not where the payload is.
+    """
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "verify_sidecar_payload", SCRIPT_PATH
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    empty = tmp_path / "src-tauri"
+    empty.mkdir()
+    (empty / "Cargo.toml").write_text("[package]\n", encoding="utf-8")
+
+    problems = mod.check_payload(empty, "chess-coach-gateway")
+    assert problems, "check_payload() accepted a build output with no payload"
+    assert "payload" in " ".join(problems).lower()
+
+
+def test_payload_check_accepts_a_real_payload(tmp_path) -> None:
+    """The positive direction: a well-formed payload is ACCEPTED.
+
+    Without this, a guard that rejected everything would pass every negative
+    control above.
+    """
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "verify_sidecar_payload", SCRIPT_PATH
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    built = tmp_path / "src-tauri"
+    built.mkdir()
+    (built / "chess-coach-gateway-x86_64-pc-windows-msvc.exe").write_bytes(
+        b"x" * (mod.MIN_PAYLOAD_BYTES + 1)
+    )
+
+    problems = mod.check_payload(built, "chess-coach-gateway")
+    assert not problems, f"check_payload() rejected a well-formed payload: {problems}"
+
+
+def test_default_invocation_is_static_only() -> None:
+    """The no-argument invocation checks the NAME CONTRACT and nothing else.
+
+    `apps/desktop/src-tauri/` exists in every checkout (it holds
+    `Cargo.toml`, `build.rs` and `src/`), so its presence is not evidence
+    that a build ran. Asserting the payload there would fail on any tree
+    where nothing was built -- which is every tree except the Windows
+    installer's.
+    """
+    code, out = _run()
+    assert code == 0, f"the static check failed on the tree: {out}"
+    assert "name contract holds" in out
+    assert "pass --bin-dir" in out, (
+        "the static invocation must say that the payload check needs a built "
+        "tree, so a reader does not think the payload was verified"
+    )
