@@ -4560,6 +4560,51 @@ that measure against it, and wire a CI job. Two honest constraints to settle fir
 tests, and wiring the job -- rather than a documentation fix, so it is filed rather
 than bundled into the doc-drift pass.
 
+**Resolution (2026-12-13, FU-52a shipped -- on its own branch).** The budgets are now
+codified in a machine-checkable `tests/perf/budgets.yaml` and asserted in CI. The branch
+is `bbf/fu52-perf-budgets` at `539f941`, based on `e90c6c14`; it is **local only** in the
+Auditor's container (no remote-tracking ref), so its durable copy is the host bundle
+`fu52-perf-budgets-539f941.bundle` plus an extracted tree with `SHA256SUMS.txt`.
+
+**Both constraints the entry named, settled by measurement rather than assertion.**
+
+* *"A perf test in CI measures the RUNNER, not the user's machine."* The budget file
+  states this in its own header: the CI job is a **regression gate on the runner's
+  numbers**, not proof the user-facing target is met. `ci_ceiling_ms` is a runner-shaped
+  ceiling, deliberately separate from the user-facing `p95_ms`.
+* *"All ten budgets need the full stack ... A CI job cannot assert all of them cheaply."*
+  The CI-assertable subset was **derived from the tree**, not hand-picked: **2** of the
+  **10** budgets are CI-assertable (`open_pgn_single_game` -- pure Python, measured
+  0.087 ms per open; `profile_snapshot_generation` -- the aggregation path over the
+  production schema). The other **8** each record the measured reason they are not:
+  Stockfish at depth 22 (**no CI workflow installs or pins Stockfish**, and there is no
+  `bench/` harness), a live Qdrant collection, the OCR sandbox / GPU ingest, the built
+  Tauri shell, *"all services"* for the backend cold start (**which is not
+  `create_app()`** -- measuring import plus FastAPI construction under that budget's name
+  would be a different operation), and a live WS session.
+
+**The drift guard, and the defect it closes.** The budget file and the prose table must
+agree, and a test asserts it. MEASURED: mutating `budgets.yaml` **on disk**
+(`p50_ms: 50 -> 51`) makes the suite exit **1** with
+`AssertionError: open_pgn_single_game: p50 51 ms != strategy table 50 ms`; the restored
+file is green again. The file's own parser handles all three units the document uses
+(`ms`, `s`, `min`) -- **30** duration cells, **25** distinct raw strings, **10** rows
+parsed -- because a parser that reads one row out of ten is not a guard. The negative
+control calls the guard and requires it to raise, rather than re-implementing the
+comparison.
+
+**Dependency hygiene.** PyYAML was already in `uv.lock` as a **transitive** dependency but
+was **not declared** in `pyproject.toml`; the `gateway-boot` job explicitly distrusts a
+dependency that works only because of an undeclared transitive install, so it is now
+declared in the dev extras with that reason. The lockfile edit is **exactly the two
+PyYAML edges** and nothing else -- re-resolving with the container's older `uv` churned
+nine nvidia/cuda platform markers that CI's pinned resolver would not produce.
+
+**Merge order.** The stale claim is already corrected in place on
+`bbf/phase8-tail-doc-drift`, so this branch deliberately does **not** edit that region.
+Order: **phase8 first, then rebase this branch**, so the document's correction and the
+machine-checkable form land together.
+
 **Related.** The stale claim itself is corrected in place at
 `docs/09_performance/performance-strategy.md` (2026-12-13 doc-drift fix-up), with the
 original text preserved.
