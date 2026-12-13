@@ -1,0 +1,20 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "error"
+    },
+    {
+      "code": "engine_budget_exceeded",
+      "kind": "error_code"
+    }
+  ],
+  "category": "error",
+  "code": "engine_budget_exceeded",
+  "id": "error-engine-budget-exceeded",
+  "payload": {
+    "error": {}
+  },
+  "schema": "error",
+  "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+}

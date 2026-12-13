@@ -1,0 +1,48 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "ws-envelope"
+    },
+    {
+      "keys": [
+        "id",
+        "ts",
+        "type",
+        "topic"
+      ],
+      "kind": "required_keys"
+    },
+    {
+      "kind": "schema",
+      "schema": "narration-result"
+    }
+  ],
+  "category": "ws",
+  "id": "ws-narration",
+  "payload": {
+    "id": "example",
+    "topic": "example",
+    "ts": "example",
+    "type": "event"
+  },
+  "payload_example": {
+    "fen": "example",
+    "narration": "example",
+    "pv_moves": [
+      "example"
+    ],
+    "score_display": "example"
+  },
+  "payload_schema": "narration-result",
+  "payload_schema_sha256": "c781d5f9953002b4fbbf54ba6c12846e41867537297014078f3aefa49f4a57a1",
+  "schema": "ws-envelope",
+  "schema_sha256": "883e8aae4d02d24cca58f90cd5303e029f8e68fbd85dca5697ea397b6ebf0119",
+  "subscribe_frame": {
+    "correlation_id": "corr-0001",
+    "topic": "narration.<job_id>",
+    "type": "subscribe"
+  },
+  "topic": "narration.{}",
+  "topic_shape": "narration.{}"
+}

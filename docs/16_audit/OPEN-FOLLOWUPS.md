@@ -4602,6 +4602,96 @@ diff against.
 
 **Not done in this session.** Real work, and it is coupled to FU-54.
 
+**Correction (2026-12-13, FU-53a -- the vectors cannot be captured, because the backend
+does not serve the protocol's endpoints).** Before authoring anything, the vector coverage
+was measured against the running app's OWN OpenAPI document. The result reshapes this
+item.
+
+**Measured.** The protocol's §4 names **30** endpoint shapes. The backend's
+`app.openapi()` publishes **34** live endpoint pairs. The intersection is **5**:
+
+| served | | named but not served | |
+|---|---|---|---|
+| `GET` | `/engines` | `GET` | `/protocol` |
+| `GET` | `/engines/{engine_id}` | `GET` | `/health` |
+| `GET` | `/games` | `GET` | `/ready` |
+| `POST` | `/analysis/positions` | `GET` | `/version` |
+| `POST` | `/engines/{engine_id}/analyze` | `GET` | `/jobs`, `/jobs/{job_id}` |
+
+**25 of the protocol's 30 named endpoint shapes are NOT served** -- the whole of
+`/jobs*`, `/positions*`, `/memory*`, `/debug*`, `/kb/search`, `/kb/openings/{eco}`,
+`/narration/move`, `/narration/game-summary`, `POST /games`, `GET /games/{game_id}`,
+`DELETE /games/{game_id}`, `GET /analysis/games/{game_id}`,
+`POST /analysis/games/{game_id}`, `POST /engines/{engine_id}/configure`, and the four
+discovery endpoints. Meanwhile **29 served shapes are not in the protocol at all**
+(`/repertoire/*`, `/profile/*`, `/training/*`, `/import/*`, `/blunders/*`,
+`/players`, `/system/health`, `/system/info`, `/narration/explain`, `/kb/index`,
+`/kb/similar`, ...).
+
+**Why this is the same finding as FU-54's, one layer up.** §14 asks for *"50 sample HTTP
+request / response pairs covering every endpoint"*. A vector that cannot be exercised
+against the reference implementation is not a conformance vector; it is a guess at a
+shape. **A vector suite whose coverage claim is measured against the protocol but whose
+content is captured against the implementation would report a number that describes
+neither.** The honest statement is that the reference backend and the published
+protocol disagree on **which endpoints exist**, and that gap is itself the thing §14's
+vectors are supposed to expose.
+
+**The scope boundary this sets.** The vectors can be authored for what the two sides
+**agree** on -- the **5** shared endpoint shapes, the **5** WS topics (§5), the **9**
+published schemas (§15), the **15** error codes (§10) and the **2** auth modes (§2).
+Everything else is a **backend-implementation gap**, not a vector-authoring task: it
+needs the endpoint implemented (or the protocol amended), and only then does a vector
+become capturable.
+
+**This is a finding, not a blocker.** The vectors are still authorable, and are still
+worth authoring -- for the agreed surface, and as the mechanism that will *detect* the
+remaining disagreement when the backend implements the rest.
+
+**Correction (2026-12-13, FU-53b -- which side is ahead, and the phase-1 scope).**
+The FU-53a note above reports the disagreement as "25 named-but-unserved endpoint
+shapes". That is accurate as a count. Two refinements, both measured, change how the gap
+should be READ -- and therefore what it asks of whom.
+
+**Refinement 1: the two sides are not equally behind.** The backend serves **34** live
+endpoint pairs; the protocol names **30**. Of those, **5** shapes are both served and
+named. So the disagreement runs in BOTH directions, and the larger half runs the other
+way: **29** live shapes are **not named by the protocol at all** --
+`/repertoire/*`, `/training/*`, `/profile/*`, `/import/*`, `/blunders/*`, `/players`,
+`/system/health`, `/system/info`, `/narration/explain`, `/kb/index`, `/kb/similar`. The
+backend is not *missing* 25 endpoints; it has **29 endpoints the protocol does not
+describe**, and is missing 25 the protocol does describe.
+
+**Refinement 2: the protocol says what Phase 1 covers, and the backend's extra
+endpoints are exactly the ones it defers.** §0 scopes the document to *"Phase-1
+functionality of CHESS COACH (engine analysis, grounded LLM narration, game storage,
+position queries, opening explorer, jobs, and health)"* and says *"Later versions (1.1,
+1.2, …) will add endpoints for additional features (vector knowledge base, repertoire
+management, training plans, profile metrics, etc.)"*. The backend's 29 unnamed shapes
+are **repertoire management, training plans, profile metrics, players, and the vector KB
+import/similar endpoints** -- the features §0 names as **v1.1+**.
+
+So the reference backend has **implemented ahead of the published contract**, and the
+contract has not yet been extended to describe it. That is the §9 Minor-version case
+(*"Minor versions add new endpoints ... Existing clients and servers continue to
+interoperate"*) *not yet taken*, and §11's forward-compatibility rules are what make it
+safe. Note also that `/system/health` and `/system/info` are served where the protocol
+names `/health`, `/ready`, `/version` and `/protocol` -- so even the health surface has
+drifted in shape, not only in name.
+
+**This is the finding §14's vectors are for.** §12 defines Backend conformance as
+*"Implements all endpoints in §4 with the documented shapes"* AND *"Passes the reference
+test vectors (§14)"*. A backend serving 29 endpoints the protocol does not describe
+cannot pass a suite that only asserts the documented ones -- not because it is wrong,
+but because the suite does not speak to the extra surface. **The vectors are the
+mechanism that makes the drift visible; the coverage check reports it in CI.**
+
+**Where the correction to the earlier note lands.** The FU-53a count of **25**
+named-but-unserved shapes stands. What was wrong was the framing *"the backend does not
+serve the protocol's endpoints"*, which reads as if the backend were behind. It is
+**ahead on 29 shapes and behind on 25**, and §0 names the 29 as the features the
+contract defers to v1.1+.
+
 ---
 
 ## FU-54 — the protocol's JSON Schemas do not exist, and the README that says so was written as a placeholder

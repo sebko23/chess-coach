@@ -1,0 +1,412 @@
+"""Generate the protocol v1.0 reference test vectors (spec §14).
+
+The vectors are DERIVED, not hand-written, from the same published sources the
+schemas come from:
+
+* the JSON Schemas in ``specs/v1.0/schemas/`` -- the normative payload shapes (§15);
+* the endpoint table in the protocol's §4;
+* the WS topic table in §5;
+* the error-code table in §10.
+
+A hand-written vector would be a second, silent copy of the contract, and it could
+drift from the schemas the way a hand-written schema could. The README that governs
+this directory forbids hand-edits of the schemas for exactly that reason; the same
+reason applies here.
+
+Two things this generator deliberately does NOT do:
+
+* It does not capture live traffic. A captured vector is only meaningful for the
+  implementation that produced it; the point of a reference vector is that a
+  third party can diff their implementation against it.
+* It does not cover endpoints the reference backend does not serve. §14 asks for
+  vectors "covering every endpoint", but the protocol names 30 endpoint shapes and
+  the backend serves 34 live pairs, of which only 5 shapes overlap. A vector for
+  an endpoint that does not exist would be a guess at a shape, and the coverage
+  claim would describe neither the protocol nor the implementation. The gap is
+  reported by the companion check instead of being papered over with invented
+  vectors.
+
+Provenance: every vector carries the schema it was derived from and its digest, so
+a consumer can tell which contract revision it is testing against.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+SPEC = Path("specs/v1.0/chess-coach-protocol-v1.md")
+SCHEMA_DIR = Path("specs/v1.0/schemas")
+OUT_DIR = Path("specs/v1.0/tests")
+VECTORS = OUT_DIR / "vectors.json"
+CASES_DIR = OUT_DIR / "cases"
+
+# The schema each endpoint's payload is described by. Only endpoints whose BOTH
+# sides are named here are covered -- see the coverage note in the module docstring.
+# Keyed by (METHOD, normalised path shape).
+ENDPOINT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
+    # (method, path shape) -> (schema name, role)  role is "request" or "response"
+    ("GET", "/engines"): ("engine", "response"),
+    ("GET", "/engines/{}"): ("engine", "response"),
+    ("GET", "/games"): ("game", "response"),
+    ("POST", "/analysis/positions"): ("analyze-request", "request"),
+    ("POST", "/engines/{}/analyze"): ("analyze-request", "request"),
+}
+
+# The WS topics the protocol names (§5). Each topic's payload is described by the
+# ws-envelope schema; the envelope's own "type" is the frame type.
+WS_TOPICS: dict[str, str] = {
+    # Only the topics whose PAYLOAD has a published schema (§15) carry one. The
+    # protocol publishes nine schemas, and none of them describes the health
+    # snapshot or the log line -- so `system.health` and `system.log.<level>`
+    # get ENVELOPE-ONLY vectors, and that gap is visible in the suite rather
+    # than papered over with an invented shape.
+    "jobs.{}": "job",
+    "engine.{}": "analyze-result",
+    "narration.{}": "narration-result",
+}
+
+# The error codes the protocol names (§10). Every one of them is a valid shape of
+# the error envelope, so each gets a vector.
+ERROR_CODES: list[str] = [
+    "auth_required",
+    "auth_token_rotated",
+    "not_found",
+    "invalid_argument",
+    "engine_not_installed",
+    "engine_busy",
+    "engine_budget_exceeded",
+    "job_not_found",
+    "job_cancelled",
+    "narration_grounding_failed",
+    "llm_budget_exhausted",
+    "llm_provider_unavailable",
+    "rate_limited",
+    "unsupported_protocol_version",
+    "internal_error",
+]
+
+# The auth modes (§2).
+AUTH_MODES: list[str] = ["bearer_token", "local_loopback"]
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _load_schema(name: str) -> dict[str, Any]:
+    doc: dict[str, Any] = json.loads(
+        (SCHEMA_DIR / f"{name}.schema.json").read_text(encoding="utf-8")
+    )
+    return doc
+
+
+def _schema_digest(name: str) -> str:
+    return _sha256(SCHEMA_DIR / f"{name}.schema.json")
+
+
+def _norm_path(path: str) -> str:
+    """Strip the query and the /v1 prefix; collapse path params to {}."""
+    q = path.split("?", 1)[0]
+    if q.startswith("/v1"):
+        q = q[3:]
+    q = re.sub(r"\{[^}]*\}", "{}", q)
+    return q.rstrip("/") or "/"
+
+
+def _parse_spec_tables() -> tuple[list[tuple[str, str]], list[str]]:
+    """Read the endpoint table (§4) and the WS topic table (§5) out of the spec."""
+    text = SPEC.read_text(encoding="utf-8")
+    sec4 = text.split("## 4. REST Endpoints", 1)[1].split("## 5. WebSocket Topics", 1)[0]
+    endpoints: list[tuple[str, str]] = []
+    for line in sec4.splitlines():
+        m = re.match(r"^\|\s*`([A-Z]+)`\s*\|\s*`([^`]+)`", line)
+        if m:
+            endpoints.append((m.group(1), _norm_path(m.group(2))))
+
+    sec5 = text.split("## 5. WebSocket Topics", 1)[1].split("## 6. ", 1)[0]
+    topics: list[str] = []
+    for line in sec5.splitlines():
+        # The topic table writes its parameters with ANGLE brackets
+        # (`jobs.<job_id>`), not braces -- so the pattern has to accept both.
+        m = re.match(r"^\|\s*`([a-z][a-z0-9_.<>{}]*)`\s*\|", line)
+        if m:
+            topics.append(m.group(1))
+    return sorted(set(endpoints)), sorted(set(topics))
+
+
+def _http_case_id(method: str, shape: str) -> str:
+    """A stable, readable id for an HTTP case."""
+    slug = shape.strip("/").replace("/", "-").replace("{}", "by-id") or "root"
+    return f"http-{method.lower()}-{slug}"
+
+
+def _example_from_schema(schema: dict[str, Any], depth: int = 0) -> Any:
+    """A minimal instance that satisfies the schema.
+
+    Deliberately minimal: a vector is a shape to diff against, so the fewer
+    optional fields it carries, the less a third party has to match by accident.
+    """
+    if depth > 6:
+        return None
+    if "const" in schema:
+        return schema["const"]
+    if "enum" in schema:
+        return schema["enum"][0]
+    if "default" in schema:
+        return schema["default"]
+
+    for key in ("anyOf", "oneOf"):
+        if key in schema:
+            return _example_from_schema(schema[key][0], depth + 1)
+
+    stype = schema.get("type")
+    if isinstance(stype, list):
+        stype = stype[0]
+
+    if stype == "object":
+        out: dict[str, Any] = {}
+        props = schema.get("properties") or {}
+        required = schema.get("required") or list(props)
+        for name in required:
+            if name in props:
+                out[name] = _example_from_schema(props[name], depth + 1)
+        return out
+    if stype == "array":
+        items = schema.get("items") or {}
+        return [_example_from_schema(items, depth + 1)]
+    if stype == "string":
+        fmt = schema.get("format")
+        if fmt == "date-time":
+            return "2026-01-01T00:00:00Z"
+        if fmt == "uri":
+            return "https://example.invalid/resource"
+        return "example"
+    if stype == "integer":
+        return schema.get("minimum", 0) if isinstance(schema.get("minimum"), int) else 0
+    if stype == "number":
+        return 0.0
+    if stype == "boolean":
+        return False
+    if stype == "null":
+        return None
+    return {}
+
+
+def _assert_valid(instance: Any, schema: dict[str, Any], label: str) -> None:
+    """Fail closed if the example does not satisfy its own schema.
+
+    Uses the project's own jsonschema dependency if present; otherwise falls back
+    to the structural checks the generator can make itself. Either way the
+    generator refuses to write an example it cannot show is valid.
+    """
+    try:
+        import jsonschema  # type: ignore[import-untyped]
+    except ImportError:
+        jsonschema = None
+
+    if jsonschema is not None:
+        try:
+            jsonschema.validate(instance=instance, schema=schema)
+        except Exception as exc:  # noqa: BLE001 - any failure must fail the build
+            raise SystemExit(
+                f"ERROR: the example for {label} does not satisfy its schema: {exc}"
+            ) from exc
+        return
+
+    # Fallback: the required-key check the generator can always make.
+    if schema.get("type") == "object":
+        missing = [k for k in (schema.get("required") or []) if k not in (instance or {})]
+        if missing:
+            raise SystemExit(f"ERROR: the example for {label} is missing required keys: {missing}")
+
+
+def build() -> dict[str, Any]:
+    """Build the vector suite in memory."""
+    endpoints, spec_topics = _parse_spec_tables()
+
+    cases: list[dict[str, Any]] = []
+
+    # --- HTTP vectors, for the endpoints BOTH sides name ---
+    for (method, shape), (schema_name, role) in sorted(ENDPOINT_SCHEMAS.items()):
+        schema = _load_schema(schema_name)
+        example = _example_from_schema(schema)
+        _assert_valid(example, schema, f"{method} {shape} ({schema_name})")
+        cases.append(
+            {
+                "id": _http_case_id(method, shape),
+                "category": "http",
+                "method": method,
+                "path_shape": shape,
+                "role": role,
+                "schema": schema_name,
+                "schema_sha256": _schema_digest(schema_name),
+                "payload": example,
+                "assertions": [
+                    {"kind": "schema", "schema": schema_name},
+                    {"kind": "required_keys", "keys": schema.get("required") or []},
+                ],
+            }
+        )
+
+    # --- WS vectors, one per topic the protocol names ---
+    for topic in spec_topics:
+        shape = re.sub(r"\.<[^>]+>", ".{}", topic)
+        envelope = _load_schema("ws-envelope")
+        payload_schema_name = WS_TOPICS.get(shape)
+        envelope_example = _example_from_schema(envelope)
+        _assert_valid(envelope_example, envelope, f"ws envelope {topic}")
+        case: dict[str, Any] = {
+            "id": "ws-" + re.sub(r"[^a-z0-9]+", "-", shape).strip("-"),
+            "category": "ws",
+            "topic": shape,
+            "subscribe_frame": {
+                "type": "subscribe",
+                "topic": topic,
+                "correlation_id": "corr-0001",
+            },
+            "schema": "ws-envelope",
+            "schema_sha256": _schema_digest("ws-envelope"),
+            "payload": envelope_example,
+            "assertions": [
+                {"kind": "schema", "schema": "ws-envelope"},
+                {"kind": "required_keys", "keys": envelope.get("required") or []},
+            ],
+        }
+        if payload_schema_name:
+            ps = _load_schema(payload_schema_name)
+            pex = _example_from_schema(ps)
+            _assert_valid(pex, ps, f"ws payload {topic}")
+            case["payload_schema"] = payload_schema_name
+            case["payload_schema_sha256"] = _schema_digest(payload_schema_name)
+            case["payload_example"] = pex
+            case["assertions"].append({"kind": "schema", "schema": payload_schema_name})
+        case["topic_shape"] = shape
+        cases.append(case)
+
+    # --- error vectors, one per code in the protocol's table ---
+    error_schema = _load_schema("error")
+    for code in ERROR_CODES:
+        example = _example_from_schema(error_schema)
+        _assert_valid(example, error_schema, f"error {code}")
+        cases.append(
+            {
+                "id": f"error-{code.replace('_', '-')}",
+                "category": "error",
+                "code": code,
+                "schema": "error",
+                "schema_sha256": _schema_digest("error"),
+                "payload": example,
+                "assertions": [
+                    {"kind": "schema", "schema": "error"},
+                    {"kind": "error_code", "code": code},
+                ],
+            }
+        )
+
+    # --- auth vectors, one per mode in §2 ---
+    for mode in AUTH_MODES:
+        cases.append(
+            {
+                "id": f"auth-{mode.replace('_', '-')}",
+                "category": "auth",
+                "mode": mode,
+                "assertions": [{"kind": "auth_mode", "mode": mode}],
+            }
+        )
+
+    return {
+        "protocol_version": "1.0",
+        "spec": "specs/v1.0/chess-coach-protocol-v1.md",
+        "spec_sha256": _sha256(SPEC),
+        "generated_by": "tools/gen/regen_vectors.py",
+        "coverage": {
+            "http_endpoints_covered": sorted(f"{m} {p}" for (m, p) in ENDPOINT_SCHEMAS),
+            # The SHAPE, not the raw topic text: the shape is what a consumer
+            # matches on, and it is what the coverage check compares against
+            # the protocol's own table.
+            "ws_topics_covered": sorted(
+                re.sub(r"\.<[^>]+>", ".{}", t) for t in spec_topics
+            ),
+            "error_codes_covered": sorted(ERROR_CODES),
+            "auth_modes_covered": sorted(AUTH_MODES),
+        },
+        "cases": cases,
+    }
+
+
+def write() -> int:
+    suite = build()
+    CASES_DIR.mkdir(parents=True, exist_ok=True)
+    for stale in CASES_DIR.glob("*.json"):
+        stale.unlink()
+    for case in suite["cases"]:
+        path = CASES_DIR / f"{case['id']}.json"
+        path.write_text(json.dumps(case, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    VECTORS.write_text(json.dumps(suite, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    n = len(suite["cases"])
+    coverage = suite["coverage"]
+    print(
+        f"OK: {n} vector(s) under {OUT_DIR} "
+        f"({len(coverage['http_endpoints_covered'])} endpoint(s), "
+        f"{len(coverage['ws_topics_covered'])} topic(s), "
+        f"{len(coverage['error_codes_covered'])} error code(s))"
+    )
+    return 0
+
+
+def check() -> int:
+    """Fail if the committed suite differs from the regenerated one."""
+    suite = build()
+    if not VECTORS.exists():
+        print(f"ERROR: {VECTORS} does not exist")
+        return 1
+    actual = json.loads(VECTORS.read_text(encoding="utf-8"))
+    expected = json.dumps(suite, indent=2, sort_keys=True) + "\n"
+    if actual != json.loads(expected):
+        print("ERROR: the committed vectors do not match the regenerated set")
+        print("regenerate with: uv run --no-sync python tools/gen/regen_vectors.py")
+        return 1
+    # every per-case file must match its case in the index
+    for case in suite["cases"]:
+        path = CASES_DIR / f"{case['id']}.json"
+        if not path.exists():
+            print(f"ERROR: the case file {path} is missing")
+            return 1
+        if json.loads(path.read_text(encoding="utf-8")) != case:
+            print(f"ERROR: the case file {path} does not match the index")
+            return 1
+    extra = {p.name for p in CASES_DIR.glob("*.json")} - {f"{c['id']}.json" for c in suite["cases"]}
+    if extra:
+        print(f"ERROR: stale case file(s) in {CASES_DIR}: {sorted(extra)}")
+        return 1
+    print(f"OK: the committed vectors match the regenerated set ({len(suite['cases'])} case(s))")
+    return 0
+
+
+def main() -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--check",
+        action="store_true",
+        help="Assert the committed vectors match the regenerated set.",
+    )
+    group.add_argument(
+        "--write",
+        action="store_true",
+        help="Write the regenerated vectors (default).",
+    )
+    args = parser.parse_args()
+    if args.check:
+        return check()
+    return write()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

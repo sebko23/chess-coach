@@ -1,0 +1,11 @@
+{
+  "assertions": [
+    {
+      "kind": "auth_mode",
+      "mode": "bearer_token"
+    }
+  ],
+  "category": "auth",
+  "id": "auth-bearer-token",
+  "mode": "bearer_token"
+}

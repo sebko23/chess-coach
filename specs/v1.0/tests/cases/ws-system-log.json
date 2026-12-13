@@ -1,0 +1,34 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "ws-envelope"
+    },
+    {
+      "keys": [
+        "id",
+        "ts",
+        "type",
+        "topic"
+      ],
+      "kind": "required_keys"
+    }
+  ],
+  "category": "ws",
+  "id": "ws-system-log",
+  "payload": {
+    "id": "example",
+    "topic": "example",
+    "ts": "example",
+    "type": "event"
+  },
+  "schema": "ws-envelope",
+  "schema_sha256": "883e8aae4d02d24cca58f90cd5303e029f8e68fbd85dca5697ea397b6ebf0119",
+  "subscribe_frame": {
+    "correlation_id": "corr-0001",
+    "topic": "system.log.<level>",
+    "type": "subscribe"
+  },
+  "topic": "system.log.{}",
+  "topic_shape": "system.log.{}"
+}
