@@ -67,6 +67,11 @@ dev = [
     "pytest-cov>=4.1",
     "ruff>=0.4",
     "mypy>=1.10",
+    # FU-52: tests/perf/budgets.yaml is parsed by the perf test. PyYAML was
+    # already in uv.lock as a TRANSITIVE dependency; it is declared here so the
+    # perf test cannot depend on an undeclared transitive install (the
+    # gateway-boot job distrusts exactly that).
+    "pyyaml>=6.0",
 ]
 
 [project.scripts]

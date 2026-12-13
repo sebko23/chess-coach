@@ -1,0 +1,197 @@
+# Performance budgets (FU-52)
+#
+# WHAT THIS FILE IS, AND WHAT A CI ASSERTION OF IT MEANS
+#
+# The numbers below are USER-FACING TARGETS: what the operation should cost on a
+# user's machine. A perf test in CI measures the RUNNER, not the user's machine.
+# So the CI job that asserts against this file is a REGRESSION GATE on the runner's
+# numbers - it catches a change that made the operation dramatically slower than
+# before. It is NOT proof that the user-facing target is met.
+#
+# That distinction is the whole point of this file. The previous claim in
+# docs/09_performance/performance-strategy.md - "Budgets are codified in a
+# `tests/perf/budgets.yaml` and asserted by perf tests in CI" - was a forward
+# reference that never landed: there was no budgets.yaml, no perf test for these
+# budgets, and no perf job in CI. FU-52 filed that.
+#
+# HOW EACH BUDGET IS ASSERTED
+#
+#   ci_assertable: true  - measured by tests/perf/test_perf_budgets.py in CI.
+#                         Cheap and deterministic: no Stockfish, no LLM router,
+#                         no GPU, no live Qdrant, no Tauri shell, no live WS
+#                         engine stream. The ceiling asserted in CI is a
+#                         REGRESSION ceiling for the runner (see `ci_ceiling`),
+#                         deliberately looser than the user-facing p95, because
+#                         a shared runner is slower and noisier than a user's
+#                         machine.
+#
+#   ci_assertable: false - measured locally, not in CI. `local_command` says how.
+#                         The reason is stated per budget; none of these is
+#                         omitted by accident.
+#
+# The `budgets.yaml` file and the table in
+# docs/09_performance/performance-strategy.md MUST agree. A perf test asserts
+# that they do, so the machine-checkable form cannot silently drift from the
+# prose table again.
+#
+# Source table: docs/09_performance/performance-strategy.md (lines 3-16)
+# Filed as: FU-52 (2026-12-13)
+
+version: 1
+source_doc: docs/09_performance/performance-strategy.md
+source_table_heading: "Performance budgets (targets, not floors)"
+
+budgets:
+  - id: open_pgn_single_game
+    operation: "Open a PGN (single game)"
+    p50_ms: 50
+    p95_ms: 200
+    ceiling_ms: 1000
+    ci_assertable: true
+    measured_by: tests/perf/test_perf_budgets.py::test_open_pgn_single_game
+    ci_ceiling_ms: 200
+    reason: >-
+      Pure Python: split the PGN text, read the game with python-chess, walk the
+      mainline. No engine, no network, no service. Deterministic input.
+    local_command: "uv run pytest tests/perf/test_perf_budgets.py -k open_pgn -q"
+
+  - id: position_eval_depth_22
+    operation: "Position eval at depth 22 (Stockfish, 1 thread)"
+    p50_ms: 300
+    p95_ms: 800
+    ceiling_ms: 3000
+    ci_assertable: false
+    measured_by: null
+    ci_ceiling_ms: null
+    reason: >-
+      Needs a Stockfish binary at depth 22. No CI workflow installs or pins
+      Stockfish, and no bench/ harness exists in the tree, so there is nothing to
+      measure against reproducibly.
+    local_command: >-
+      Install Stockfish locally and run a fixed-FEN, fixed-depth benchmark; the
+      numbers belong on the user's own machine.
+
+  - id: full_game_analysis_40_moves
+    operation: "Full-game analysis (40 moves, depth 22 multi-PV 3)"
+    p50_ms: 8000
+    p95_ms: 20000
+    ceiling_ms: 60000
+    ci_assertable: false
+    measured_by: null
+    ci_ceiling_ms: null
+    reason: >-
+      Needs Stockfish at depth 22 with multi-PV 3 for 40 moves. Same missing
+      engine harness as the single-position eval budget.
+    local_command: >-
+      Run the full-game analysis against the local Stockfish; measure on the
+      user's machine.
+
+  - id: semantic_kb_search_top10
+    operation: "Semantic KB search (top-10)"
+    p50_ms: 80
+    p95_ms: 250
+    ceiling_ms: 1000
+    ci_assertable: false
+    measured_by: null
+    ci_ceiling_ms: null
+    reason: >-
+      Needs a live Qdrant collection with the real embedding pipeline. The
+      existing perf test in this directory (test_kb_reembed_roundtrip.py) needs
+      a live Qdrant and a populated SQLite DB, which CI does not provide.
+    local_command: >-
+      Start the local Qdrant stack, populate the positions collection, then run
+      the KB search benchmark against it.
+
+  - id: profile_snapshot_generation
+    operation: "Profile snapshot generation"
+    p50_ms: 200
+    p95_ms: 600
+    ceiling_ms: 2000
+    ci_assertable: true
+    measured_by: tests/perf/test_perf_budgets.py::test_profile_snapshot_generation
+    ci_ceiling_ms: 600
+    reason: >-
+      Pure Python over a fixture SQLite DB: the games/positions/analyses schema is
+      already created by the test fixtures and by the app's own migration
+      (libs/chess_coach/storage/migrate.py). No engine, no LLM, no service.
+    local_command: "uv run pytest tests/perf/test_perf_budgets.py -k profile -q"
+
+  - id: book_ingest_100pg_gpu
+    operation: "Book ingest (100-page PDF, GPU)"
+    p50_ms: 30000
+    p95_ms: 90000
+    ceiling_ms: 300000
+    ci_assertable: false
+    measured_by: null
+    ci_ceiling_ms: null
+    reason: >-
+      Needs GPU PDF ingest (and the OCR sandbox). No CI runner has a GPU path
+      for this, and the measurement would not describe a CPU user's machine.
+    local_command: >-
+      Run the 100-page book ingest on the local GPU machine and record the
+      wall-clock time.
+
+  - id: book_ingest_100pg_cpu
+    operation: "Book ingest (100-page PDF, CPU)"
+    p50_ms: 180000
+    p95_ms: 480000
+    ceiling_ms: 1200000
+    ci_assertable: false
+    measured_by: null
+    ci_ceiling_ms: null
+    reason: >-
+      Needs the full OCR sandbox and a 100-page PDF fixture; the wall-clock cost
+      is dominated by the sandbox and cannot be asserted on a shared runner in
+      a way that says anything about a user's machine.
+    local_command: >-
+      Run the 100-page book ingest on the local machine and record the
+      wall-clock time.
+
+  - id: gui_cold_start
+    operation: "GUI cold start (Tauri shell)"
+    p50_ms: 600
+    p95_ms: 1200
+    ceiling_ms: 2000
+    ci_assertable: false
+    measured_by: null
+    ci_ceiling_ms: null
+    reason: >-
+      Needs the Tauri shell (a built binary), not the Python backend. The Rust
+      installer job builds installers; it does not time a GUI cold start.
+    local_command: >-
+      Time the launch of the locally built Tauri shell until the first
+      interactive frame.
+
+  - id: backend_cold_start_all_services
+    operation: "Backend cold start (all services)"
+    p50_ms: 5000
+    p95_ms: 12000
+    ceiling_ms: 30000
+    ci_assertable: false
+    measured_by: null
+    ci_ceiling_ms: null
+    reason: >-
+      "All services" means Qdrant, the engine pool and the gateway lifespan, not
+      just create_app(). create_app() is import plus FastAPI construction, which
+      is a different operation and must not be measured under this budget's
+      name. CI boots the gateway (gateway-boot job) but does not time a cold
+      start with all services up.
+    local_command: >-
+      Start the full local stack (Qdrant + gateway + engine) and time it to
+      first successful health response.
+
+  - id: ws_message_round_trip
+    operation: "WS message round-trip (engine stream)"
+    p50_ms: 5
+    p95_ms: 25
+    ceiling_ms: 100
+    ci_assertable: false
+    measured_by: null
+    ci_ceiling_ms: null
+    reason: >-
+      Needs a live WS session streaming from the engine pool. No CI job holds a
+      WS connection to a running engine, and the timing is dominated by the
+      engine, not by the transport.
+    local_command: >-
+      Connect a local WS client to the running engine stream and measure the
+      round-trip latency.

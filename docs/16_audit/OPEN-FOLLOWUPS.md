@@ -4653,9 +4653,27 @@ than bundled into the doc-drift pass.
 
 **Resolution (2026-12-13, FU-52a shipped -- on its own branch).** The budgets are now
 codified in a machine-checkable `tests/perf/budgets.yaml` and asserted in CI. The branch
-is `bbf/fu52-perf-budgets` at `539f941`, based on `e90c6c14`; it is **local only** in the
-Auditor's container (no remote-tracking ref), so its durable copy is the host bundle
-`fu52-perf-budgets-539f941.bundle` plus an extracted tree with `SHA256SUMS.txt`.
+is `bbf/fu52-perf-budgets` at `539f941`, based on `e90c6c14`.
+
+**Correction (2026-12-15 -- the durable-copy claim was wrong twice).** This entry said
+the branch was *"**local only** in the Auditor's container (no remote-tracking ref), so
+its durable copy is the host bundle `fu52-perf-budgets-539f941.bundle` plus an extracted
+tree with `SHA256SUMS.txt`"*. Both halves were false:
+
+1. **The branch is NOT local only.** It was pushed and has a remote-tracking ref, and
+   **PR #232 is open on GitHub** with head `539f941`. The durable copy was never the
+   thing the entry described.
+2. **The named bundle does not exist.** MEASURED on the host: a search of
+   `C:\Users\i3\.hermes\scratch\**` and `C:\Users\i3\Downloads\**` for
+   `*fu52*` returns the extracted tree, the `FU52-PERF-BUDGETS-2026-12-13.md` record and
+   its `Downloads` copy -- and **no `.bundle` file at all**.
+
+**What actually IS the durable copy, verified.** The extracted tree
+`C:\Users\i3\.hermes\scratch\chess-coach-fu52-branch` carries
+`SHA256SUMS.txt` with **928 rows**; re-measured against the tree on disk:
+**0 missing, 0 extra, 0 mismatched digests**, and the FU-52 artifacts
+(`tests/perf/budgets.yaml` 7,698 B, `tests/perf/test_perf_budgets.py` 12,640 B) are
+present in it. That tree is the durable copy -- the bundle named above never existed.
 
 **Both constraints the entry named, settled by measurement rather than assertion.**
 
