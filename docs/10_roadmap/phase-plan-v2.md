@@ -243,18 +243,83 @@ Added exit criteria:
 
 ### Phase 1 — additional exit criteria
 
-- [ ] `CONTRIBUTING.md`, `CLA-ICLA.md`, `CLA-CCLA.md` published in repo root.
+- [x] `CONTRIBUTING.md`, `CLA-ICLA.md`, `CLA-CCLA.md` published in repo root.
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked. Verified
+  against the tree at `e90c6c14`: all three files are in the repo root --
+  `CONTRIBUTING.md` (9,551 bytes), `CLA-ICLA.md` (9,082 bytes) and `CLA-CCLA.md`
+  (5,580 bytes). The original unchecked box is preserved in this project's
+  correction convention above.
 - [ ] CLA-bot or `cla-assistant.io` wired into CI as a hard merge gate for the Backend codebase.
-- [ ] `BUILDING.md` published with reproducible GUI build instructions.
-- [ ] `chess-coach-protocol-v1.md` published as protocol v1.0.0 (final, post-counsel-review).
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked and read as
+  "nothing done". Verified against the tree at `e90c6c14`: the IN-REPO scope is
+  complete -- `CONTRIBUTING.md` has a "Contributor License Agreement (CLA)" section
+  pointing contributors at the signing UI, and `docs/16_audit/BBF-cla-bot-wire.md`
+  records the plan, the owner's install instructions and a post-merge verification
+  protocol. The remaining step is the `cla-assistant` GitHub App being INSTALLED on
+  `sebko23/chess-coach`, which `CONTRIBUTING.md` records as a project-owner action
+  requiring org-owner privileges, not a code change. The box therefore stays
+  unchecked, but the reason is now recorded: it is blocked on the owner, not on
+  work.
+- [x] `BUILDING.md` published with reproducible GUI build instructions.
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked. Verified
+  against the tree at `e90c6c14`: `BUILDING.md` exists (21,320 bytes) and carries
+  the reproducible GUI build instructions, including the Windows installer path
+  (`pnpm build` in `apps/desktop/`) and the prerequisites each step needs.
+- [x] `chess-coach-protocol-v1.md` published as protocol v1.0.0 (final, post-counsel-review).
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked. Verified
+  against the tree at `e90c6c14`: the protocol is published at
+  `specs/v1.0/chess-coach-protocol-v1.md` with **Document version 1.0.0** and
+  **Status: STABLE**, "Cleared for publication 2026-05-18 following OSS counsel
+  review (R1 and R2 applied)". It lives under `specs/v1.0/` rather than the repo
+  root; the criterion's substance -- published, v1.0.0, post-counsel-review -- is
+  met, and `specs/v1.0/README.md` is the index for that directory.
 - [ ] JSON Schema documents for every payload (§15 of the protocol) committed under `specs/v1.0/schemas/`.
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked and the
+  reason was unrecorded. Verified against the tree at `e90c6c14`:
+  `specs/v1.0/schemas/` contains only a `README.md`, whose own text says
+  *"Schemas will be authored at Phase 1 once the Pydantic models exist."* There
+  are ZERO `*.schema.json` files. The models it was waiting for now exist
+  (`libs/chess_coach/protocol_types/`), so this is real work that was never
+  picked up, not a criterion that cannot apply. Tracked as FU-54.
 - [ ] Reference test vectors (§14 of the protocol) committed under `specs/v1.0/tests/`.
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked and the
+  reason was unrecorded. Verified against the tree at `e90c6c14`:
+  `specs/v1.0/tests/` contains only a `README.md`; there are no vectors. The
+  protocol itself marks the section as incomplete (§14: "Reference Test Vectors
+  (sketch -- full vectors at v1.0 final)"). Tracked as FU-53.
 
 ### Phase 8 — additional exit criteria
 
 - [ ] P2 verification: GUI built from source on a clean Windows VM using only `BUILDING.md`, installed, and run against the Backend without any difference from our signed build.
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked and the
+  reason was unrecorded. Verified against the tree at `e90c6c14`: this criterion
+  compares against "our signed build", and no signed build exists to compare
+  against -- `bundle.createUpdaterArtifacts` is `false` in
+  `apps/desktop/src-tauri/tauri.conf.json`, so there is no signing key and no
+  signed artifact. The criterion is blocked on a signing decision, not on code.
+  `docs/08_security/security-strategy.md` records the same requirement. Tracked
+  as FU-55.
 - [ ] User-visible documentation of update opt-out and self-hosting paths.
-- [ ] Source-availability obligations for bundled engine binaries (Stockfish) documented and linked in installer notes.
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked and the
+  reason was unrecorded. Verified against the tree at `e90c6c14`: there is no
+  user-facing document covering either path; the only mentions are passing
+  references in `docs/11_repo_structure/repository-structure.md`,
+  `docs/08_security/security-strategy.md` and audit briefs. The opt-out half is
+  currently moot -- with `createUpdaterArtifacts: false` there is no updater to
+  opt out of -- so this is blocked on the same updater/signing decision as the
+  criterion above. Tracked as FU-55.
+- [x] Source-availability obligations for bundled engine binaries (Stockfish) documented and linked in installer notes.
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked. Verified
+  against the tree at `e90c6c14`: the obligations are documented in
+  `BUILDING.md` (the source-availability table, naming every GPL component and
+  how to obtain the corresponding source) and in `LICENSING.md` ("GPL-3.0 §6
+  (Installation Information) compliance"). The installer notes they were to be
+  "linked in" did not exist -- the table pointed at `infra/installer/COMPONENTS.md`,
+  which was absent -- and that file has now been authored. The correction that
+  file carries also records that NO engine binary is bundled: the gateway
+  resolves Stockfish at runtime from `CHESS_COACH_STOCKFISH_PATH` or `PATH`
+  (`services/chess_coach/gateway/app.py:136-140`), and `data/engines/` tracks
+  only a `.gitkeep`.
 
 ---
 

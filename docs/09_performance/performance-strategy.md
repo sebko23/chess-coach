@@ -17,6 +17,17 @@
 
 Budgets are codified in a `tests/perf/budgets.yaml` and asserted by perf tests in CI.
 
+**Correction (2026-12-13, doc-drift fix-up):** the previous text stated, as
+present fact, that the budgets are codified in `tests/perf/budgets.yaml` and
+asserted by perf tests in CI. Verified against the tree at `e90c6c14`: neither
+half is true. `tests/perf/` is an EMPTY directory -- there is no
+`budgets.yaml`, and no perf test or perf job exists in
+`.github/workflows/smoke.yml`. The table above is the only place these budgets
+are recorded today. The original text is preserved above as the historical
+statement of what was true when it was written. Codifying the table into
+`tests/perf/budgets.yaml` and adding a CI job that asserts against it is
+tracked as FU-52.
+
 ## Async + concurrency model
 
 - **FastAPI services**: async I/O end-to-end (asyncpg-style patterns over aiosqlite). CPU-bound work is offloaded to a thread pool or to Celery.

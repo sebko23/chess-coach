@@ -3310,6 +3310,12 @@ vulnerability blocking `main` CI), all resolved by pinning the affected version.
 
 ## FU-45 — the UTF-8 mojibake guard has never run in CI
 
+**Correction (2026-12-13, doc-drift fix-up):** a SECOND entry was filed under this
+same id (`FU-45`) on 2026-12-09 -- *"the two tracked Dockerfiles installed the
+project with an unpinned install"*. It has been renumbered to **FU-51**, so this id
+now names exactly one item. This entry keeps `FU-45` because it was filed first
+(2026-10-25) and cited by that id throughout the intervening period.
+
 **Identified:** 2026-10-25, during a live-tree sweep of the repository after
 PR #179. The guard `scripts/lint-utf8.mjs` had been tracked since BBF-17 but
 was in no CI job, and three tracked documents claimed otherwise.
@@ -4282,7 +4288,20 @@ Measured evidence and the full gate log: `docs/16_audit/BBF-pnpm-override-prose-
 
 ---
 
-## FU-45 — RESOLVED 2026-12-09: the two tracked Dockerfiles installed the project with an unpinned install
+## FU-51 — RESOLVED 2026-12-09: the two tracked Dockerfiles installed the project with an unpinned install
+
+**Correction (2026-12-13, doc-drift fix-up):** this entry was filed with the id
+`FU-45`, which was already taken by *"the UTF-8 mojibake guard has never run in
+CI"* (the earlier entry, above). The ledger therefore carried TWO `## FU-45`
+headings, which makes an id ambiguous: a reference to "FU-45" does not say which
+of the two items it means. Renumbered to **FU-51** -- the next free id -- so every id
+in this ledger names exactly one item.
+
+The old id is retained here so the trail stays discoverable: this item was `FU-45`
+from 2026-12-09 until 2026-12-13, and any document that referenced it as FU-45
+meant THIS item (the UTF-8 guard entry was already resolved on 2026-10-25 and had
+been cited by that id for over a month before this one was filed).
+
 
 **Status:** RESOLVED 2026-12-09. Both sites fixed; the guard's scope widened
 to Dockerfiles, with its matcher extended FIRST and the widened gate shown
@@ -4505,3 +4524,165 @@ by an absolute path (`/opt/venv/bin/pip install`), which is not a command
 position the pattern recognises. That is a **matcher gap, not a drift**:
 the site is harmless, and the gap means the guard would not REPORT it if it
 became harmful. It is a known, recorded deferral with its own follow-up.
+
+
+---
+
+## FU-52 — the performance budgets are recorded in a table but asserted by nothing
+
+**Status:** OPEN. Not blocking. Filed 2026-12-13 by the Phase-8 tail sweep.
+
+**Found while re-deriving the Phase-8 tail against `e90c6c14`.**
+`docs/09_performance/performance-strategy.md:18` stated, as present fact:
+
+> Budgets are codified in a `tests/perf/budgets.yaml` and asserted by perf tests in CI.
+
+**Both halves are false, and the claim was a forward reference that never landed.**
+`tests/perf/` is an EMPTY directory: there is no `budgets.yaml`, and no perf test or
+perf job exists in `.github/workflows/smoke.yml`. The budget table itself
+(`performance-strategy.md:3-16`) is real and specific -- p50/p95/ceiling for ten
+operations -- so the numbers exist; only the machine-checkable form does not.
+
+**What is needed.** Codify the table into `tests/perf/budgets.yaml`, add perf tests
+that measure against it, and wire a CI job. Two honest constraints to settle first:
+
+- A perf test in CI measures the RUNNER, not the user's machine. The budgets are
+  written as user-facing targets (e.g. "Open a PGN (single game) 50 ms p50"), so a
+  CI assertion is a regression gate on the runner's numbers, not a proof the target
+  is met. That distinction has to be stated in the file, or the gate will be read as
+  more than it is.
+- All ten budgets need the full stack (Stockfish at depth 22, the LLM router, GPU
+  PDF ingest). A CI job cannot assert all of them cheaply. The gate should cover the
+  ones that are cheap and deterministic, and the rest should say in the file that
+  they are measured locally.
+
+**Not done in this session.** This is real work -- authoring the file, writing the
+tests, and wiring the job -- rather than a documentation fix, so it is filed rather
+than bundled into the doc-drift pass.
+
+**Related.** The stale claim itself is corrected in place at
+`docs/09_performance/performance-strategy.md` (2026-12-13 doc-drift fix-up), with the
+original text preserved.
+
+---
+
+## FU-53 — the protocol's reference test vectors do not exist, and two documents claim they do
+
+**Status:** OPEN. Not blocking. Filed 2026-12-13 by the Phase-8 tail sweep.
+
+**Found while re-deriving the Phase-8 tail against `e90c6c14`.**
+The Phase-1 exit criterion at `docs/10_roadmap/phase-plan-v2.md:251` reads
+*"Reference test vectors (§14 of the protocol) committed under `specs/v1.0/tests/`"*,
+and the box was unchecked with no reason recorded.
+
+**The vectors do not exist.** `specs/v1.0/tests/` contains only a `README.md`. The
+protocol itself marks the section as incomplete --
+`specs/v1.0/chess-coach-protocol-v1.md:504`:
+
+> ## 14. Reference Test Vectors (sketch -- full vectors at v1.0 final)
+
+So the protocol says the vectors are a sketch, and the exit criterion asks for them as
+final. The criterion is unmet and the doc is honest about it.
+
+**And one document claims the opposite.** `BUILDING.md:413` stated, as present fact:
+
+> A conformance test suite (`specs/v1.0/tests/`) exists to verify that any backend or
+> GUI build complies with the published protocol. Run it after building:
+
+There is no suite to run -- the directory holds a README. The sentence also points
+the reader at a command that has nothing to execute. Corrected in place
+(2026-12-13 doc-drift fix-up), original text preserved.
+
+**What is needed.** Author the vectors: request/response pairs per protocol endpoint,
+plus the conformance assertions a third-party implementation would run against them.
+The natural implementation is to generate them from the Pydantic models in
+`libs/chess_coach/protocol_types/` (the same source the schemas are to be generated
+from -- FU-54), so a vector is a fixture the backend can replay and a third party can
+diff against.
+
+**Not done in this session.** Real work, and it is coupled to FU-54.
+
+---
+
+## FU-54 — the protocol's JSON Schemas do not exist, and the README that says so was written as a placeholder
+
+**Status:** OPEN. Not blocking. Filed 2026-12-13 by the Phase-8 tail sweep.
+
+**Found while re-deriving the Phase-8 tail against `e90c6c14`.**
+The Phase-1 exit criterion at `docs/10_roadmap/phase-plan-v2.md:250` reads
+*"JSON Schema documents for every payload (§15 of the protocol) committed under
+`specs/v1.0/schemas/`"*, and the box was unchecked with no reason recorded.
+
+**There are ZERO `*.schema.json` files.** `specs/v1.0/schemas/README.md` explains the
+intent and ends:
+
+> Schemas will be authored at Phase 1 once the Pydantic models exist.
+
+**That condition is met now.** `libs/chess_coach/protocol_types/` exists. The README
+was a forward reference to a precondition that came true, and the work it deferred was
+never picked up. This is the "doc references a future phase that never landed" shape.
+
+**The README also specifies the mechanism, which is worth keeping.** It states that
+schemas are GENERATED from the Pydantic v2 models at the gateway build step and
+committed here, that hand-edits are not accepted, and that *"the CI build asserts that
+the schemas committed here match the regenerated set."* So the design is already
+decided -- what is missing is the generator, the committed output, and the CI
+assertion.
+
+**What is needed.** Generate `*.schema.json` per documented request/response shape
+from the Pydantic models; commit them under `specs/v1.0/schemas/`; add the CI job that
+regenerates and diffs them, so a model change that is not reflected in a committed
+schema fails the build. The FU-4 codegen pipeline (RESOLVED 2026-08-04) is the
+precedent for a "regenerate and diff" gate in this repository.
+
+**Not done in this session.** Real work; coupled to FU-53.
+
+---
+
+## FU-55 — the Phase-8 exit criteria that need a signing decision and an updater
+
+**Status:** OPEN. Blocked on a decision, not on code. Filed 2026-12-13 by the Phase-8
+tail sweep.
+
+**Found while re-deriving the Phase-8 tail against `e90c6c14`.** Two of the three
+Phase-8 exit criteria (`docs/10_roadmap/phase-plan-v2.md:255-257`) cannot be met by
+writing code, and the boxes said nothing about why.
+
+**Criterion 1 -- P2 verification.** *"GUI built from source on a clean Windows VM using
+only `BUILDING.md`, installed, and run against the Backend without any difference from
+our signed build."* The comparison is against **our signed build**, and no signed build
+exists to compare against: `bundle.createUpdaterArtifacts` is `false` in
+`apps/desktop/src-tauri/tauri.conf.json:43`, so there is no signing key, no signed
+artifact, and nothing to diff a clean-VM build against. `docs/08_security/security-strategy.md:257`
+records the same requirement.
+
+**Criterion 2 -- update opt-out and self-hosting docs.** *"User-visible documentation of
+update opt-out and self-hosting paths."* There is no user-facing document covering
+either path; the only mentions are passing references in
+`docs/11_repo_structure/repository-structure.md`, `docs/08_security/security-strategy.md`
+and audit briefs. The opt-out half is currently moot: with
+`createUpdaterArtifacts: false` there is **no updater to opt out of**.
+
+**Why this is one item and not two.** Both criteria are downstream of the same
+decision: **does CHESS COACH ship an auto-updater, and are release artifacts
+signed?** That decision changes `bundle.createUpdaterArtifacts`, which changes whether
+an updater exists, which determines what "update opt-out" even means, and it changes
+whether there is a signed build, which determines what the P2 criterion compares
+against. Writing the self-hosting documentation is possible today and is tracked
+separately below; the rest is not.
+
+**What is needed.**
+
+1. A decision on the updater: ship one (and sign it), or state that the desktop app
+   updates out-of-band and say so in the user-facing docs.
+2. If an updater ships: `bundle.createUpdaterArtifacts` set to `"v1Compatible"`, an
+   Ed25519 keypair, the public key embedded in the binary, and the opt-out documented
+   for the user. The keypair generation is the project owner's action -- the private
+   half must never leave their host.
+3. Then: the P2 clean-VM verification, which needs a clean Windows VM and a signed
+   build to compare against.
+4. The self-hosting documentation, which is independent of 1-3 and could be written
+   now. It is the one part of this item that is not blocked.
+
+**Not done in this session.** Items 1-3 need a decision and an owner action. Item 4 is
+documentation that is worth doing but does not belong in a doc-drift pass.

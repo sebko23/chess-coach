@@ -50,6 +50,44 @@ jobs:
       - name: Check the Tauri npm/crate version axis
         run: python scripts/dev/check_tauri_version_axis.py
 
+  # The sidecar's file name is written down TWICE -- in the JS builder
+  # (`apps/desktop/scripts/build-sidecar.mjs`) and in the Rust consumer
+  # (`apps/desktop/src-tauri/src/sidecar.rs`) -- and nothing checked that they
+  # agree. `verify_tauri_installers.py` asserts the MSI and the NSIS
+  # installer were produced; it never asserts anything about the sidecar
+  # payload. So a rename on either side left the build green, both
+  # installers present, and the packaged app unable to find its backend.
+  #
+  # This job is STATIC: it reads the two sources and the repository's own
+  # `tauri.conf.json`. It needs no Rust toolchain and no build, so it is
+  # cheap enough to run on every push. The bundle-payload half of the
+  # check runs in the Windows installer job, where a bundle exists.
+  sidecar-name-contract:
+    name: sidecar name contract
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Prove the sidecar name-contract check can fail
+        # THE NON-VACUITY CHECK, and it runs BEFORE the real check on purpose.
+        #
+        # A check that has never been seen failing is not yet a check. This
+        # runs the same tracked script against broken fixtures and asserts it
+        # REJECTS them. Without this step, a script whose checks were
+        # silently broken (a regex that matched nothing, a comparison that
+        # compared a thing to itself) would report success forever.
+        run: python scripts/dev/verify_sidecar_payload.py --self-test
+
+      - name: Check the sidecar name contract
+        run: python scripts/dev/verify_sidecar_payload.py
+
   # FU-4: openapi-typescript codegen CI check. Regenerates the
   # frontend's api.ts from the backend's OpenAPI schema and fails if
   # the committed file is stale. Per the directive: D3 (PR-time
@@ -1273,6 +1311,18 @@ jobs:
         # `vite build` by hand.
         working-directory: apps/desktop
         run: pnpm build
+
+      - name: Assert the bundle carries the sidecar payload
+        # The installer check above asserts that the MSI and the NSIS setup
+        # executable were PRODUCED. It does not assert that the sidecar
+        # payload the bundler copied is the one the desktop app looks for --
+        # the name is written down twice, in the JS builder and in the Rust
+        # consumer, and a rename on either side would leave this job green.
+        #
+        # The static half of the check (the two names agreeing with
+        # `bundle.externalBin`) is the `sidecar name contract` job; this step
+        # adds the half that needs a bundle: the payload is actually in it.
+        run: python scripts/dev/verify_sidecar_payload.py
 
       - name: Assert both installers were produced
         # The tracked script asserts that BOTH installers exist and are
