@@ -2116,6 +2116,53 @@ of those paths is its own future BBF.
 4. Implement + verify against the real data on this dev host (the
    `ebassti_lichess.db3` file is the BBF-84B integration-test fixture —
    migration test should round-trip its content correctly).
+**Correction (2026-12-13, FU-23a -- the deferral gate is still unmet, but the exposure
+is now MEASURED rather than described).** The entry says this is *"OPEN -- DEFERRED UNTIL
+PHASE 8 SHIPS ... explicitly gated on the first release-candidate build of the CHESS
+COACH GUI installer"*. Both halves of that gate were re-derived.
+
+**The gate is NOT met, and the reason is precise.** Phase 8 now **builds** both installers
+in CI (`rust-installer-build`, `windows-latest`, 25 green checks on the current head) --
+but **no workflow publishes a release artifact**: `grep` over `.github/workflows/` finds no
+`upload-artifact`, no `gh release`, and no release job of any kind. A job that builds an
+installer and throws it away is not a **release-candidate build**; an RC is something that
+can be installed by someone other than the person who built it. So the entry's own
+deferral condition remains unmet, and **the deferral stands**.
+
+**What HAS changed is the exposure, and it is now measured on this host.** The identifier
+rename is **already in `main`** -- `apps/desktop/src-tauri/tauri.conf.json:53` reads
+`org.chesscoach.app` at the base commit `e90c6c14`, so this is the state of the mainline,
+not something this branch introduced. `directories.ts` resolves `db/`, `engines/` and
+`puzzles/` under `appDataDir()`, which on Windows is `%APPDATA%`. MEASURED on the
+maintainer's host:
+
+| location | old identifier | new identifier |
+|---|---|---|
+| `%APPDATA%\org.encroissant.app\db` | **5 files, 510.7 MiB** | **absent** |
+| `%APPDATA%\org.encroissant.app\engines` | **96 files, 119.4 MiB** | **absent** |
+| `%APPDATA%\org.encroissant.app\puzzles` | 0 files | **absent** |
+| `%APPDATA%\org.encroissant.app\.window-state.json` | 210 B | **absent** |
+| `%LOCALAPPDATA%\org.encroissant.app` (WebView2 profile) | 10,172 files | `org.chesscoach.app` exists, 161 files |
+
+So **630.1 MiB of real data** -- including `ebassti_lichess.db3` (the BBF-84B
+integration-test fixture named in this entry) and `Ajedrez Data - Correspondence.db3` --
+sits under the old identifier and is **invisible to the app**, which now looks in
+`%APPDATA%\org.chesscoach.app\`. The WebView2 profile in `%LOCALAPPDATA%` did move (the
+new identifier has one), but that is the browser cache, not the user's data.
+
+**Why this does not change the deferral.** The entry's reasons are unchanged and still
+hold: no end-user installs exist anywhere; a proper migration needs a new ADR to amend
+the integration contract's allowlist; and designing migration before an RC exists is
+speculative. What the measurement adds is the **size and shape of the exposure** -- so
+that when an RC ships, the migration's scope is known rather than guessed.
+
+**One detail the bridge above needs.** The bridge's `robocopy` copies the whole old
+directory, which is **correct** for the `%APPDATA%` case -- but the WebView2 profile in
+`%LOCALAPPDATA%` is a **second** location and is **not** covered by it. A migration that
+handles only `%APPDATA%` would move the user's databases and engines and leave the
+browser profile behind, which is the opposite of what "migrate the data forward" implies.
+That is a scope note for whoever designs the migration, not a change to the bridge.
+
 5. Coordinate with the Phase 8 packaging BBF (so the migration runs
    before the first install, not on every install).
 
