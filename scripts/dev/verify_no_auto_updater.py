@@ -52,12 +52,48 @@ FORBIDDEN: tuple[tuple[str, str], ...] = (
     (r'"updater:default"', "the updater capability permission"),
     (r"\bcheckForUpdates\b", "an update-check call site"),
     (r"Menu\.Help\.CheckUpdate", "the update menu entry"),
+    # --- the CAPABILITY, in any implementation ---
+    # The five patterns above name ONE way to ship an updater: the Tauri
+    # plugin. Falsification showed seven other ways slip past them -- a raw
+    # fetch of an update manifest, a command named check_update, a Rust fn
+    # named download_update, a capability 'updater:allow-*', an updater
+    # endpoint in tauri.conf, a releases/latest URL, and the plugin declared
+    # in Cargo.toml. A guard that names an implementation is not a guard on
+    # the absence; these catch the capability whatever it is built from.
+    (r"\bupdater:allow-", "an updater capability permission"),
+    # The separator class is [-_A-Z]? -- a HYPHEN is a separator too
+    # ("update-endpoint"), and the camelCase forms are covered by the
+    # optional capital. A plain "manifest.json" filename is caught by
+    # the manifest rule below, which requires the word "update" in the
+    # same name -- a manifest on its own is not evidence of an updater.
+    # The ACTION-verb form: check/download/fetch/get/load/apply/install followed
+    # directly by update/upgrade, in any case, with the separator being -, _, or
+    # nothing. "check_update", "updateEndpoint" and "downloadUpdate" all match;
+    # TanStack Router's ".update({" and ordinary prose do not -- the scanned roots
+    # contain "update" 25 times today, most of them exactly that.
+    (
+        r"(?i)\b(?:check|download|fetch|get|load|apply|install|query)"
+        r"[-_ ]?(?:for[-_ ]?)?(?:update|upgrade)"
+        r"[-_ ]?(?:manifest|check|url|endpoint|server|artifacts?|binary|installer)?\b",
+        "an update-path call site",
+    ),
+    (r"(?i)\bupdate[-_ ]?endpoint\b", "an updater endpoint"),
+    (r"(?i)\bupdate[-_ ]?server\b", "an updater server"),
+    (r"(?i)\bupdate[-_ ]?manifest\b", "an update-manifest reference"),
+    (r"releases/latest", "a release-download URL"),
 )
 
 SCAN_ROOTS = (
     "apps/desktop/src",
     "apps/desktop/src-tauri/src",
     "apps/desktop/src-tauri/capabilities",
+    # The config and the manifests are where an update path can be
+    # configured without a single line of app code: an endpoint in
+    # tauri.conf.json, the plugin declared in Cargo.toml, the plugin in
+    # package.json. The dependency DECLARATIONS are deliberately allowed
+    # (see the module docstring), so those two files are NOT scanned for
+    # the plugin patterns -- but a config-level update path is.
+    "apps/desktop/src-tauri/tauri.conf.json",
 )
 
 # The protected nested duplicate locale tree (FU-27) and generated trees are
@@ -79,6 +115,15 @@ TAURI_CONF = "apps/desktop/src-tauri/tauri.conf.json"
 def _iter_files(repo: Path):
     for rel_root in SCAN_ROOTS:
         root = repo / rel_root
+        if root.is_file():
+            # A SCAN_ROOTS entry may be a FILE (tauri.conf.json is where an
+            # update endpoint would be configured). Walking only directories
+            # silently skipped it - and the endpoint negative control caught
+            # exactly that: the pattern matched, but the scanner never read the
+            # file. A control that mutates a real file is what found this.
+            if not any(part in EXCLUDE_PARTS for part in root.relative_to(repo).parts):
+                yield root
+            continue
         if not root.is_dir():
             continue
         for path in sorted(root.rglob("*")):
@@ -205,6 +250,58 @@ def self_test(repo: Path) -> int:
         else:
             failures.append(f"fixture has no {POLICY_DOC} to mutate")
 
+        # 4. the CAPABILITY-shaped patterns must each be falsifiable. The first
+        #    three cases all exercise the PLUGIN; these exercise the patterns
+        #    that close the hole found by falsification (seven ways to ship an
+        #    updater that the plugin-only patterns missed). Each control MUTATES A
+        #    REAL FILE, so the whole scan path is exercised - not a regex in
+        #    isolation. A pattern nobody has falsified is a claim, not a guard.
+        capability_cases = (
+            (
+                "apps/desktop/src/App.tsx",
+                "a raw update-manifest fetch",
+                'import { fetchUpdateManifest } from "../utils/updater";',
+            ),
+            (
+                "apps/desktop/src/App.tsx",
+                "an update-check command",
+                'invoke("check_update");',
+            ),
+            (
+                "apps/desktop/src-tauri/src/main.rs",
+                "an update-download function",
+                "fn download_update() {}",
+            ),
+            (
+                "apps/desktop/src-tauri/capabilities/main.json",
+                "an updater capability permission",
+                '"updater:allow-download",',
+            ),
+            (
+                "apps/desktop/src-tauri/tauri.conf.json",
+                "an updater endpoint",
+                '"update-endpoint": "https://example.invalid",',
+            ),
+            (
+                "apps/desktop/src/App.tsx",
+                "a release-download URL",
+                '"https://github.com/sebko23/chess-coach/releases/latest"',
+            ),
+        )
+        for rel, label, injected in capability_cases:
+            path = fixture / rel
+            if not path.is_file():
+                failures.append(f"fixture has no {rel} to mutate for the {label} control")
+                continue
+            original = path.read_text(encoding="utf-8")
+            path.write_text(original + "\n" + injected + "\n", encoding="utf-8")
+            problems = find_violations(fixture)
+            if not problems:
+                failures.append(f"a {label} was NOT rejected")
+            else:
+                print(f"  ok: rejected {label} ({problems[0]})")
+            path.write_text(original, encoding="utf-8")
+
     # the real tree must be clean, or the check is not measuring it
     clean = run_checks(repo)
     if clean:
@@ -218,7 +315,9 @@ def self_test(repo: Path) -> int:
             print(f"  - {failure}")
         return 1
     print("OK: self-test passed - the check rejects a reintroduced surface, a claimed signed")
-    print("    artifact, and an unreconciled policy.")
+    print("    artifact, an unreconciled policy, and every capability-shaped update path")
+    print("    (a raw manifest fetch, an update command, an update download, a capability")
+    print("    permission, an updater endpoint, a release-download URL).")
     return 0
 
 
