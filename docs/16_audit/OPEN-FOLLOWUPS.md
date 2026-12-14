@@ -5217,6 +5217,45 @@ the one unblocked part, and shipping signed updater artifacts or an updater serv
 remains a separate decision with its own policy update.
 ---
 
+**Correction (2026-12-14, FU-55 guard and removal).** The resolution above is right
+about the DECISION; this records four things it does not say, all found by
+falsification and by CI rather than by reading the code.
+
+**(a) The first guard named one IMPLEMENTATION of an updater, not the capability.**
+Its patterns all named the Tauri plugin. Falsifying it showed that seven other ways
+to ship an updater passed it: a raw fetch of an update manifest, a Tauri command
+named `check_update`, a Rust fn named `download_update`, a capability
+`updater:allow-*`, a configured updater endpoint, a `releases/latest` URL, and the
+plugin declared in `Cargo.toml`. The guard now scans for the update **capability** --
+an action verb followed by update/upgrade, in any case, with `-`/`_`/nothing as the
+separator -- so `check_update`, `updateEndpoint` and `downloadUpdate` all match, while
+TanStack Router's `.update({` and ordinary prose do not. The frontend roots contain
+"update" 25 times today, so a broad rule would have been noise; the action-verb form
+is what distinguishes an update path from a word.
+
+**(b) The configured-endpoint check cannot be a PATTERN.** The natural Tauri key is
+`plugins.updater.endpoints` -- the word "update" is in the PARENT path, not in the
+key -- so a rule keyed on "update...endpoint" cannot see it. Measured: with
+`plugins.updater.endpoints` configured, the first guard reported NOTHING. The check
+now reads the config and judges it **semantically**: any non-empty value under
+`plugins.updater.endpoints`, `.endpoint`, `.url`, `.urls`, `.server` or `.servers` is
+a violation. The real tree's `endpoints: []` is correctly not flagged.
+
+**(c) The removal left a Rust COMPILE ERROR, and CI caught it.** Deleting the line
+carrying the plugin registration left the first half of the statement behind -- a
+bare `app.handle()` with no method call. Rust rejects that (*"expected (), found
+&AppHandle"*), and the **Rust installer build failed on it**. The statement's value
+was the `?` on the plugin() call, so there was no `app.handle()` to keep; the fix
+removes the whole statement. This is why the removal is not "delete a line" but
+"delete a statement": a partial edit of a Rust expression is a compile error, and the
+frontend gates cannot see it.
+
+**(d) The removal left three imports unused.** `error` in `apps/desktop/src/App.tsx`
+(the updater's `catch` was its only caller) and `message` and `relaunch` in
+`apps/desktop/src/routes/__root.tsx` (`exit` survives -- the quit action still uses
+it). These are oxlint **warnings**, not errors, so they did not fail CI, but they
+were the removal's own residue; the frontend warning count went **84 -> 81**.
+
 ## FU-56 — §14's reference vectors: the trace linter does not exist
 
 **Status:** OPEN. Not blocking. Filed 2026-12-14 by the FU-53c re-derivation.
