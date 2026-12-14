@@ -43,6 +43,7 @@ import argparse
 import json
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 # (pattern, human label)
@@ -112,7 +113,7 @@ POLICY_MARKER = "FU-55 (2026-12-14)"
 TAURI_CONF = "apps/desktop/src-tauri/tauri.conf.json"
 
 
-def _iter_files(repo: Path):
+def _iter_files(repo: Path) -> Iterator[Path]:
     for rel_root in SCAN_ROOTS:
         root = repo / rel_root
         if root.is_file():
@@ -149,6 +150,40 @@ def find_violations(repo: Path) -> list[str]:
     return violations
 
 
+def check_no_updater_endpoint_configured(repo: Path) -> list[str]:
+    """No updater endpoint may be configured, whatever it is CALLED.
+
+    A pattern rule cannot cover this: the natural key inside
+    ``plugins.updater`` is ``endpoints`` -- the word "update" is in the
+    PARENT path, not in the key -- so a rule keyed on "update...endpoint"
+    misses it. Falsifying a guard whose endpoint control injected a
+    synthetic ``"update-endpoint"`` key found exactly that. So the config is
+    read and judged SEMANTICALLY here.
+    """
+    conf_path = repo / TAURI_CONF
+    if not conf_path.is_file():
+        return [f"{TAURI_CONF}: missing"]
+    try:
+        conf = json.loads(conf_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        return [f"{TAURI_CONF}: unreadable ({exc})"]
+    updater = ((conf.get("plugins") or {}).get("updater") or {})
+    if not isinstance(updater, dict):
+        return []
+    problems: list[str] = []
+    for key in ("endpoints", "endpoint", "url", "urls", "server", "servers"):
+        if key not in updater:
+            continue
+        value = updater[key]
+        if value in (None, [], (), ""):
+            continue
+        problems.append(
+            f"{TAURI_CONF}: plugins.updater.{key} is configured ({value!r}) - "
+            "while updates are out of band there must be no updater endpoint"
+        )
+    return problems
+
+
 def check_no_signed_artifacts_claimed(repo: Path) -> list[str]:
     """While updates are out of band, no signed artifact may be claimed."""
     conf_path = repo / TAURI_CONF
@@ -161,7 +196,8 @@ def check_no_signed_artifacts_claimed(repo: Path) -> list[str]:
     bundle = conf.get("bundle") or {}
     if bundle.get("createUpdaterArtifacts") is not False:
         problems = [
-            f"{TAURI_CONF}: bundle.createUpdaterArtifacts must stay false while updates are out of band"
+            f"{TAURI_CONF}: bundle.createUpdaterArtifacts must stay false "
+            "while updates are out of band"
         ]
         return problems
     return []
@@ -183,6 +219,7 @@ def check_policy_reconciled(repo: Path) -> list[str]:
 
 def run_checks(repo: Path) -> list[str]:
     problems: list[str] = []
+    problems.extend(check_no_updater_endpoint_configured(repo))
     problems.extend(find_violations(repo))
     problems.extend(check_no_signed_artifacts_claimed(repo))
     problems.extend(check_policy_reconciled(repo))
@@ -278,11 +315,6 @@ def self_test(repo: Path) -> int:
                 '"updater:allow-download",',
             ),
             (
-                "apps/desktop/src-tauri/tauri.conf.json",
-                "an updater endpoint",
-                '"update-endpoint": "https://example.invalid",',
-            ),
-            (
                 "apps/desktop/src/App.tsx",
                 "a release-download URL",
                 '"https://github.com/sebko23/chess-coach/releases/latest"',
@@ -302,7 +334,30 @@ def self_test(repo: Path) -> int:
                 print(f"  ok: rejected {label} ({problems[0]})")
             path.write_text(original, encoding="utf-8")
 
-    # the real tree must be clean, or the check is not measuring it
+    # 5. an updater ENDPOINT must be rejected. This one is SEMANTIC: it
+    #    sets the REAL key -- "plugins.updater.endpoints" -- to a non-empty
+    #    value. Appending a second "endpoints" key would make the file
+    #    invalid JSON, and then the check would fail for the wrong reason
+    #    (an unparsable file rather than an uncaught endpoint), which is
+    #    how a control stops testing what it claims to test.
+        conf_path = fixture / TAURI_CONF
+        if conf_path.is_file():
+            original_conf = conf_path.read_text(encoding="utf-8")
+            conf = json.loads(original_conf)
+            conf.setdefault("plugins", {}).setdefault("updater", {})["endpoints"] = [
+                "https://example.invalid/manifest.json"
+            ]
+            conf_path.write_text(json.dumps(conf, indent=2), encoding="utf-8")
+            problems = run_checks(fixture)
+            if not problems:
+                failures.append("a configured updater endpoint was NOT rejected")
+            else:
+                print(f"  ok: rejected a configured updater endpoint ({problems[0]})")
+            conf_path.write_text(original_conf, encoding="utf-8")
+        else:
+            failures.append(f"fixture has no {TAURI_CONF} to mutate for the endpoint control")
+
+        # the real tree must be clean, or the check is not measuring it
     clean = run_checks(repo)
     if clean:
         failures.append(f"the real tree reports problems: {clean[:3]}")
@@ -317,7 +372,7 @@ def self_test(repo: Path) -> int:
     print("OK: self-test passed - the check rejects a reintroduced surface, a claimed signed")
     print("    artifact, an unreconciled policy, and every capability-shaped update path")
     print("    (a raw manifest fetch, an update command, an update download, a capability")
-    print("    permission, an updater endpoint, a release-download URL).")
+    print("    permission, a CONFIGURED updater endpoint, a release-download URL).")
     return 0
 
 
