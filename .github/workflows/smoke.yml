@@ -88,6 +88,36 @@ jobs:
       - name: Check the sidecar name contract
         run: python scripts/dev/verify_sidecar_payload.py
 
+  # FU-55 (2026-12-14): updates are OUT OF BAND (Option A). The desktop app
+  # ships no auto-updater surface at all - no update check, no update menu
+  # entry, no plugin registration, no updater capability - and no signed
+  # artifact is claimed. This job keeps it that way: the self-test first
+  # (a check that has never been seen failing is not yet a check), then the
+  # check itself. The security-strategy reconciliation is part of the check,
+  # so the policy cannot silently stop saying what the code does.
+  no-auto-updater:
+    name: no auto-updater surface
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Prove the no-auto-updater check can fail
+        # THE NON-VACUITY CHECK, and it runs BEFORE the real check on purpose.
+        # It points the same tracked functions at broken fixtures (a
+        # reintroduced updater import, a claimed signed artifact, a removed
+        # policy reconciliation) and asserts they are REJECTED.
+        run: python scripts/dev/verify_no_auto_updater.py --self-test
+
+      - name: Check that no auto-updater surface ships
+        run: python scripts/dev/verify_no_auto_updater.py
+
   # FU-4: openapi-typescript codegen CI check. Regenerates the
   # frontend's api.ts from the backend's OpenAPI schema and fails if
   # the committed file is stale. Per the directive: D3 (PR-time

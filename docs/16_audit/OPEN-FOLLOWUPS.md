@@ -5159,6 +5159,62 @@ exists and is documented in `BUILDING.md` -- `CHESS_COACH_DATA_DIR` is documente
 what is missing is a user-facing document. See
 `/a0/usr/projects/claude_auditor/FU55-SCOPE-BRIEF-2026-12-13.md` for the full
 derivation and the three options with their policy fit.
+
+**Correction (2026-12-14, FU-55 decision: Option A - updates are OUT OF BAND).** The
+owner's decision (2026-12-14) is **Option A**: the desktop app ships **no auto-updater
+at all**, and updates are distributed out of band. This resolves the decision half of
+this entry; the original text above is preserved as the record of what was true before
+it.
+
+**What shipped (measured against the tree).** The updater surface is gone from all
+four places it existed:
+
+| site | removed |
+|---|---|
+| `apps/desktop/src/App.tsx` | the `checkForUpdates` helper, its **startup-sequence call** (it ran on every launch), and the now-unused `ask` / `relaunch` / `check` imports |
+| `apps/desktop/src/routes/__root.tsx` | the `checkForUpdates` callback, the `checkForUpdatesOption` definition, **both** of its menu uses, its deps-array entry, and the `check` import |
+| `apps/desktop/src-tauri/src/main.rs` | the `tauri_plugin_updater` registration |
+| `apps/desktop/src-tauri/capabilities/main.json` | the `updater:default` permission |
+
+Two things are deliberately NOT touched:
+
+* **`ask` stays imported in `__root.tsx`** - the clear-all-saved-data action uses it
+  (line 251). Only the updater's use was removed.
+* **The 32 `Menu.Help.CheckUpdate` locale keys stay.** They live in
+  `apps/desktop/src/translation/translation/`, the nested duplicate tree that FU-27
+  governs, and an unused translation key is a harmless dead entry - the same
+  precedent as the unused `Error.ReportIssue` keys.
+
+The **dependency declarations** also stay (`@tauri-apps/plugin-updater` in
+`apps/desktop/package.json:49`, `tauri-plugin-updater` in
+`apps/desktop/src-tauri/Cargo.toml:64`). Removing them means regenerating
+`pnpm-lock.yaml` and `Cargo.lock` with the **pinned** toolchain (pnpm 11.21.0 per
+`packageManager`), which is not obtainable in this container, and regenerating them with
+a different resolver would churn the locks and break the frozen-lockfile install. An
+unused declaration is dead weight, not a surface: with the plugin unregistered and the
+capability gone, nothing can call it.
+
+**The policy is reconciled, not silently unmet.** `docs/08_security/security-strategy.md`
+now carries a dated `FU-55 (2026-12-14)` block stating that P2 rule 2 (the auto-updater
+must be disablable) and rule 3 (the user must be able to point it at a different
+server) are satisfied **vacuously - no updater ships** - that rule 1 is unaffected, that
+`bundle.createUpdaterArtifacts` stays `false` so no signed artifact is claimed, and that
+shipping an updater is a **separate decision** requiring that section to be updated
+first. The minisign public key stays committed (7a1d535) with its custody procedure: the
+keypair's existence was never the decision.
+
+**The surface cannot silently come back.** `scripts/dev/verify_no_auto_updater.py`
+fails if an updater import, call site, menu entry, plugin registration or capability
+reappears, if `createUpdaterArtifacts` stops being false, or if the dated policy
+reconciliation is removed. Its `--self-test` points the same functions at broken
+fixtures and **proves** they are rejected (a reintroduced import, a claimed signed
+artifact, a removed policy reconciliation), and CI runs it before the check itself.
+
+**What this entry does NOT close.** Criterion 1 (the P2 clean-Windows-VM verification)
+still needs a clean VM and a signed build to compare against - the comparison target
+does not exist while updates are out of band. The self-hosting documentation remains
+the one unblocked part, and shipping signed updater artifacts or an updater server
+remains a separate decision with its own policy update.
 ---
 
 ## FU-56 — §14's reference vectors: the trace linter does not exist

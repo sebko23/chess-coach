@@ -10,7 +10,6 @@ import { error } from "@tauri-apps/plugin-log";
 import { platform } from "@tauri-apps/plugin-os";
 import { exit, relaunch } from "@tauri-apps/plugin-process";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
-import { check } from "@tauri-apps/plugin-updater";
 import { useAtom, useAtomValue } from "jotai";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useHotkeys } from "react-hotkeys-hook";
@@ -115,34 +114,6 @@ function RootLayout() {
     });
   }, [navigate, setActiveTab, setTabs, t]);
 
-  const checkForUpdates = useCallback(async () => {
-    // The updater has no endpoint yet: `plugins.updater.endpoints` is empty,
-    // and `UpdaterBuilder::build()` returns `EmptyEndpoints` BEFORE `check()`
-    // is ever reached. So the call below rejects by design, and the
-    // "No updates available" branch is unreachable while there is no
-    // endpoint. Without this catch the rejection escapes the menu action as
-    // an unhandled promise rejection.
-    try {
-      const update = await check();
-      if (update) {
-        const yes = await ask("Do you want to install the new version now?", {
-          title: "New version available",
-        });
-        if (yes) {
-          await update.downloadAndInstall();
-          await relaunch();
-        }
-      } else {
-        await message("No updates available");
-      }
-    } catch (e) {
-      await message(
-        "Update checking is not available yet: this build has no update server configured.",
-      );
-      await error(`Failed to check for updates: ${e}`);
-    }
-  }, []);
-
   const openSettings = useCallback(async () => {
     navigate({ to: "/settings" });
   }, [navigate]);
@@ -161,12 +132,6 @@ function RootLayout() {
     action: () => setOpened(true),
   };
 
-  const checkForUpdatesOption = {
-    label: t("Menu.Help.CheckUpdate"),
-    id: "check_for_updates",
-    action: checkForUpdates,
-  };
-
   const appMenu: MenuGroup = {
     label: "Application Menu",
     options: [
@@ -177,7 +142,6 @@ function RootLayout() {
         id: aboutOption.id,
         action: aboutOption.action,
       },
-      checkForUpdatesOption,
       { label: "divider" },
       {
         label: t("SideBar.Settings") + "...",
@@ -308,11 +272,11 @@ function RootLayout() {
             },
           },
           { label: "divider" },
-          ...(!isMacOS ? [checkForUpdatesOption, aboutOption] : []),
+          ...(!isMacOS ? [aboutOption] : []),
         ],
       },
     ],
-    [t, checkForUpdates, createNewTab, keyMap, openNewFile],
+    [t, createNewTab, keyMap, openNewFile],
   );
 
   const { data: menu } = useSWRImmutable(["menu", menuActions], () => createMenu(menuActions));
