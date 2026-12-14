@@ -273,7 +273,7 @@ Added exit criteria:
   review (R1 and R2 applied)". It lives under `specs/v1.0/` rather than the repo
   root; the criterion's substance -- published, v1.0.0, post-counsel-review -- is
   met, and `specs/v1.0/README.md` is the index for that directory.
-- [ ] JSON Schema documents for every payload (§15 of the protocol) committed under `specs/v1.0/schemas/`.
+- [x] JSON Schema documents for every payload (§15 of the protocol) committed under `specs/v1.0/schemas/`.
   **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked and the
   reason was unrecorded. Verified against the tree at `e90c6c14`:
   `specs/v1.0/schemas/` contains only a `README.md`, whose own text says
@@ -281,12 +281,36 @@ Added exit criteria:
   are ZERO `*.schema.json` files. The models it was waiting for now exist
   (`libs/chess_coach/protocol_types/`), so this is real work that was never
   picked up, not a criterion that cannot apply. Tracked as FU-54.
+  **Correction (2026-12-14, box checked):** the criterion is now MET, and checked
+  against the tree rather than against the branch that shipped it. MEASURED: the
+  protocol's §15 Schema Index names **9** schema documents, and **9**
+  `*.schema.json` files are committed under `specs/v1.0/schemas/` -- and the two
+  sets are an **EXACT match**, not a superset: `analyze-request`,
+  `analyze-result`, `engine`, `error`, `game`, `job`, `narration-result`,
+  `position`, `ws-envelope`. They are GENERATED from the models and the CI job
+  `protocol schemas codegen` asserts the committed set matches the regenerated
+  set, so a model change cannot land without the published schemas changing.
+  Four of the nine needed models that did not exist and now do; see FU-54.
+  **The box was checked on `bbf/phase8-tail-doc-drift` (PR #231) -- it takes
+  effect on merge.**
 - [ ] Reference test vectors (§14 of the protocol) committed under `specs/v1.0/tests/`.
   **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked and the
   reason was unrecorded. Verified against the tree at `e90c6c14`:
   `specs/v1.0/tests/` contains only a `README.md`; there are no vectors. The
   protocol itself marks the section as incomplete (§14: "Reference Test Vectors
   (sketch -- full vectors at v1.0 final)"). Tracked as FU-53.
+  **Correction (2026-12-14, partially delivered -- the box stays UNCHECKED):** a
+  conformance suite now EXISTS under `specs/v1.0/tests/` (27 generated cases, with
+  the CI job `protocol vectors codegen` asserting them against the schemas), so the
+  "there are no vectors" half is now false. But the criterion names §14, and §14
+  asks for **50** HTTP pairs, **10** WS sessions including unsubscribe, **5**
+  narration jobs, and **a linter that validates a captured trace** against the
+  schemas. MEASURED: **5** HTTP cases, **5** WS cases with subscribe but **no**
+  unsubscribe frame, **0** narration jobs, and a **coverage reporter** where the
+  trace linter belongs. **The box stays unchecked** -- a shipped artifact is not a
+  criterion met; the criterion is compared against the artifact, and here it does
+  not match. The three gaps are filed separately (see the ledger) rather than left
+  implied done.
 
 ### Phase 8 — additional exit criteria
 
