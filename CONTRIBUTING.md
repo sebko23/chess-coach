@@ -56,6 +56,17 @@ informational; PRs do not actually fail the CLA check. See
 `docs/16_audit/BBF-cla-bot-wire.md` for the install instructions
 the owner must run.
 
+**Status (2026-12-14):** the two CLA gists now exist (the owner
+installs the App at
+`https://github.com/apps/cla-assistant/installations/new` and links
+them at `https://cla-assistant.io/`). The gate is NOT active yet: it
+also needs the `CLA` status check added as a required check on
+`main`, which happens **after** the App is observed to post that
+check. The CLA text linked by the gists is still the TEMPLATE --
+it is replaced when counsel review ships. Note that the
+`services/chess_coach/**` path filter above is the App's configured
+behaviour, not a claim about what is currently enforced.
+
 ## Submitting a Pull Request
 
 1. Fork the repo

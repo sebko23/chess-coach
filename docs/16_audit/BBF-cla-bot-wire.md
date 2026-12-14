@@ -44,11 +44,17 @@ the brief + a `CONTRIBUTING.md` link update.
 1. Sebastian installs the `cla-assistant` GitHub App on the
    `sebko23/chess-coach` repo. The App is free for OSS use.
    Installation requires org-owner / repo-admin privileges
-   (outside the agent's tool scope).
+   (outside the agent's tool scope). **Re-derived 2026-12-14: the
+   repo is PERSONAL (`owner.type` = `User`), there is no `sebko23`
+   org, and the blocker is a browser sign-in as `sebko23` -- the App
+   install is not API-permitted for a user token. See the status
+   update below.**
 2. Sebastian creates two public GitHub Gists:
    - `cla-individual.md` — content of `CLA-ICLA.md` (after the
      counsel-reviewed final version is committed).
    - `cla-corporate.md` — content of `CLA-CCLA.md` (same).
+   **DONE 2026-12-14** (the gists exist; they carry the current
+   TEMPLATE text, and must be republished after counsel review).
 3. Sebastian links the Gists to the `sebko23` org via the
    `cla-assistant.io` web UI.
 4. Sebastian configures the path filter in the App settings to
@@ -142,7 +148,11 @@ the brief + a `CONTRIBUTING.md` link update.
 - Branch-protection rule changes. The `cla-assistant` App's
   check is the merge gate in the branch-protection rule; no
   change to the existing `main` branch protection rule is
-  required by this BBF.
+  required by this BBF. **Corrected 2026-12-14: `main` has NO
+  protection at all, so the required status check must be added --
+  but only AFTER the App is installed and observed to post a `CLA`
+  check. Adding it earlier produces a gate nothing satisfies. See
+  the status update below.**
 - Backend test-enforcement (FU-28) wiring. Out of scope; the
   `cla` check is orthogonal to the test glob.
 - The `pnpm-workspace.yaml` / `pnpm.overrides` block (FU-34 +
@@ -184,3 +194,78 @@ clarification is recorded for future readers (2026-12-05):
   work stayed out of scope, as stated.
 
 Measured evidence: `docs/16_audit/BBF-pnpm-override-prose-correction.md`.
+
+**Status update (2026-12-14, re-derived against the tree).** Two of the four
+out-of-repo steps are now DONE, and the reason the other two need the owner is
+**not** the one this brief recorded.
+
+**Step 2 is DONE: the two Gists exist, and their content is byte-identical to
+the committed CLA files.**
+
+| gist | file | content | url |
+|---|---|---|---|
+| `57d644249997ff6a4d53ebdb930a8a72` | `cla-individual.md` | `CLA-ICLA.md`, sha256 `19eef4c66f72b5e7…`, 9,082 bytes | https://gist.github.com/sebko23/57d644249997ff6a4d53ebdb930a8a72 |
+| `ec0e7082fa48edb3f191e052bd0782ce` | `cla-corporate.md` | `CLA-CCLA.md`, sha256 `34feb1bbd8a20a20…`, 5,580 bytes | https://gist.github.com/sebko23/ec0e7082fa48edb3f191e052bd0782ce |
+
+Both are **public** (the vendor requires a readable gist) and each carries
+exactly the file the App's `path-to-document` expects. Verified by comparing the
+gist's content against `GET /repos/sebko23/chess-coach/contents/<file>` --
+identical, byte for byte.
+
+**Steps 1 and 3 remain, and the reason is narrower than "org-owner".**
+
+This brief says the App install "requires org-owner / repo-admin privileges
+(outside the agent's tool scope)". Measured:
+
+- `sebko23/chess-coach` is a **personal** repository -- `owner.type` is `User`,
+  and there is **no** organisation named `sebko23` (`GET /orgs/sebko23` -> 404).
+  So there is no org to be an owner of.
+- The App is **`cla-assistant`**, app id **128106**, owned by the organisation
+  `cla-assistant`. Its permissions are exactly what the gate needs
+  (`statuses: write`, `pull_requests: write`, `gists: write`) and it subscribes
+  to `pull_request`.
+- The App's install is **not reachable by the REST API for a user token**:
+  `POST /repos/sebko23/chess-coach/installations`, `POST /user/installations`
+  and `POST /users/sebko23/installations` all return **404**, while
+  `GET /user/installations` returns **403 "You must authenticate with an access
+  token authorized to a GitHub App"**. Installing an App is a browser flow by
+  design; the token cannot perform it.
+- The browser has **no authenticated GitHub session**, and the install page
+  (`https://github.com/apps/cla-assistant/installations/new`) is a sign-in wall.
+
+So the remaining blocker is **a browser sign-in as `sebko23`**, not an org-owner
+grant. The owner performs it at that URL and selects the repository.
+
+**Step 4 (the path filter) is the App's own dashboard setting** -- it is
+configured on `cla-assistant.io` after sign-in, not in this repository.
+
+**A correction to the brief's "no branch-protection change is required".** The
+App's `CLA` check only *becomes* the merge gate once branch protection requires
+it, and `main` had **no protection at all** (`GET /branches/main/protection` ->
+404 "Branch not protected"; `GET /rulesets` -> `[]`). Creating that requirement
+**before** the App is installed produces a gate nothing satisfies: it was tried,
+and PR #231's `mergeable_state` went `clean` -> `blocked`. It was reverted
+immediately (`DELETE` -> 204; `GET` -> 404 again; PR #231 -> `clean`). The
+correct order is: **install the App, confirm it posts a `CLA` check, and only
+then add the required status check.** The App's own settings are not sufficient
+for this repository, because the repository's protection is what makes the check
+mandatory.
+
+**The CLA files are still TEMPLATE.** `CLA-ICLA.md` carries
+`[PROJECT ENTITY]` and `[JURISDICTION TO BE CHOSEN BY PROJECT OWNER]`;
+`CLA-CCLA.md` carries `[PROJECT ENTITY]` and `[PROJECT EMAIL — TO BE SET]`. The
+gists therefore carry the placeholder text, which is what this brief's step 2
+anticipated ("the Gists linked to the App point at the placeholder text. The
+signing flow works regardless of the text content"). They must be **republished
+from the counsel-reviewed files** once counsel ships, because the App "asks
+users to re-sign the CLA for each new pull request in the event the associated
+Gist & CLA has changed" -- and a gist edit is a revision the App tracks.
+
+**The gate has a real subject.** `GET /repos/sebko23/chess-coach/contributors`
+returns two users: `sebko23` (304 contributions) and **`Rafa-Ross` (33)**. The
+external contributor's commits are on `main` (e.g. `a395d118` fix(deps), `913652c3`
+feat(security) BBF-FU-20-impl-windows -- the **Backend**), so the `services/chess_coach/**`
+path filter is not hypothetical. Note also that `GET /forks` returns **0**: the
+external contributor commits **directly**, so a PR-triggered gate would not have
+fired for those commits -- the protection must be enforced on `main`, not only on
+PRs from forks.

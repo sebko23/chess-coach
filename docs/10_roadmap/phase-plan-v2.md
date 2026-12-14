@@ -260,6 +260,28 @@ Added exit criteria:
   requiring org-owner privileges, not a code change. The box therefore stays
   unchecked, but the reason is now recorded: it is blocked on the owner, not on
   work.
+  **Correction (2026-12-14, CLA gate re-derivation).** Two of the four out-of-repo
+  steps are now DONE, and the blocker is NOT what this correction recorded.
+  **Step 2 (the Gists) is done**: `cla-individual.md`
+  (https://gist.github.com/sebko23/57d644249997ff6a4d53ebdb930a8a72) and
+  `cla-corporate.md`
+  (https://gist.github.com/sebko23/ec0e7082fa48edb3f191e052bd0782ce) exist, are
+  public, and their content is byte-identical to the committed `CLA-ICLA.md` and
+  `CLA-CCLA.md` (sha256 `19eef4c66f72b5e7…` and `34feb1bbd8a20a20…`). They carry
+  the current TEMPLATE text and must be republished once counsel review ships.
+  **The blocker is a browser sign-in, not an org-owner grant**: the repo is
+  PERSONAL (`owner.type` = `User`; there is no `sebko23` org), and the App
+  install is not reachable by the REST API for a user token (all three install
+  endpoints return 404; `GET /user/installations` returns 403 "must
+  authenticate with an access token authorized to a GitHub App"). The owner
+  installs it at `https://github.com/apps/cla-assistant/installations/new` and
+  selects the repository.
+  **One more fact the earlier correction missed**: `main` has NO branch
+  protection at all, so the `CLA` check must be ADDED as a required status
+  check -- but only after the App is installed and observed to post it. Adding
+  it first produced a gate nothing satisfies (PR #231 went `clean` -> `blocked`)
+  and was reverted. See `docs/16_audit/BBF-cla-bot-wire.md` for the measured
+  detail and the order to follow.
 - [x] `BUILDING.md` published with reproducible GUI build instructions.
   **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked. Verified
   against the tree at `e90c6c14`: `BUILDING.md` exists (21,320 bytes) and carries
