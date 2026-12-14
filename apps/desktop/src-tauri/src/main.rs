@@ -242,9 +242,6 @@ fn main() {
             #[cfg(desktop)]
             app.handle().plugin(tauri_plugin_cli::init())?;
 
-            #[cfg(desktop)]
-            app.handle()
-
             log::info!("Finished rust initialization");
 
             Ok(())
