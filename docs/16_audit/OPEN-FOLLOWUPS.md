@@ -374,6 +374,49 @@ paths, and the β half is now closed:
   still wins over engine-only. See FU-11's entry and the `## Resolved`
   section for the evidence.
 
+**Correction (2026-12-13, FU-7a -- the residual scope, measured item by item).** The entry
+lists what remains open as *"a multi-book library, an indexing layer, a combine
+algorithm, a user-identity model, a CLI management surface, backup automation and Phase 8
+packaging support"*. That list is accurate as a statement of intent; this records what
+the tree actually has, measured, so the next session does not re-derive it.
+
+**What the tree HAS, and it works.** The `.bin` surface is **not** absent -- the
+*library* half is. MEASURED:
+
+* **Import** uses the `chess.polyglot` reader (`python-chess`), via the per-call
+  `polyglot_book_path` field on `POST /v1/repertoire/{player}/recommendations` and the
+  server-managed `PUT/GET/DELETE` on `/v1/repertoire/{player}/book`.
+* **Export** is a hand-written writer, `services/chess_coach/repertoire/polyglot_writer.py`
+  (`write_polyglot_book`, `BookEntry`), which states the round-trip contract in its own
+  docstring: a book it writes is readable by `chess.polyglot.open_reader`.
+* **The round-trip is TESTED, not asserted**: `tests/unit/test_polyglot_writer.py`,
+  `tests/integration/test_repertoire_recommendations_polyglot.py` and
+  `tests/integration/test_repertoire_book.py` together pass **25** tests on this tree.
+
+**What is genuinely NOT shipped**, item by item, as the tree stands:
+
+| the entry's item | the tree |
+|---|---|
+| a **multi-book library** | **one** canonical path per player: `_book_path(books, player)` resolves exactly one file, so a player holds ONE book. A library needs a book *name* in the key, not a player. |
+| an **indexing layer** | absent -- there is no per-book index; the stored book is read whole. |
+| a **combine algorithm** | **0** matches for `def combine` / `merge_book` anywhere in `services/` or `libs/`. |
+| a **user-identity model** | **partial**: `validate_player_component` enforces a safe single path component (non-empty ASCII letters/digits/underscore/hyphen, <= 64 chars). That is a *path safety* rule, not an identity model -- there are no book names to own. |
+| a **CLI management surface** | **absent** -- no book command in `apps/cli/`. |
+| **backup automation** | **absent** -- no backup or scheduled-backup function in `services/`. |
+| **Phase 8 packaging support** | **partial**: `polyglot` appears **4** times under `apps/desktop/src`, but there is no packaged-book surface -- the app does not ship or restore books. |
+
+**So the honest shape of the residual is narrower than the list reads.** The `.bin`
+*format* is handled in both directions and round-tripped by tests; what is missing is the
+**library around it** -- many books per player, names, an index, combining, a CLI, and
+backup. That is a **feature build**, not a documentation fix, and the entry's own
+priority reasoning still holds (Phase 3-style, contingent on repertoire becoming a
+priority, no user has asked for it).
+
+**Nothing in this residual is actionable under the standing constraints** -- it is not
+documentation drift, it is unbuilt feature surface. The entry therefore stays **PARTIAL**
+with its α and β halves as they are, and this measurement is recorded so the next
+session starts from the tree rather than from the list.
+
 What remains genuinely open in this entry is the **full `.bin`
 import/export** surface beyond the α-ext shape: a multi-book library,
 an indexing layer, a combine algorithm, a user-identity model, a CLI
