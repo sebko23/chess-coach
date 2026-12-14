@@ -133,7 +133,9 @@ for the design rationale and the 6000-game stress-test results.
 `${CHESS_COACH_DATA_DIR}/runtime/backend.json` to discover the
 backend. The desktop and the backend can be on the same machine
 (simplest) or on different machines sharing `CHESS_COACH_DATA_DIR`
-via an NFS mount or a copy step.
+via an NFS mount or a copy step. See **[`SELF-HOSTING.md`](SELF-HOSTING.md)**
+for the user-facing guide to running it yourself; `BUILDING.md` is the
+developer-facing build guide.
 
 ## Quick start
 

@@ -118,6 +118,32 @@ jobs:
       - name: Check that no auto-updater surface ships
         run: python scripts/dev/verify_no_auto_updater.py
 
+  self-hosting-doc:
+    name: self-hosting doc matches the tree
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Prove the self-hosting doc check can fail
+        # THE NON-VACUITY CHECK, and it runs BEFORE the real check on
+        # purpose. It points the same tracked functions at broken fixtures
+        # (a missing document, a dropped CORS origin, a wrong data-dir
+        # variable, a missing announce-host setting, a wrong default port,
+        # a wrong re-read interval, a tree that ships an updater, and a
+        # reference to a file that does not exist) and asserts they are
+        # REJECTED.
+        run: python scripts/dev/verify_self_hosting_doc.py --self-test
+
+      - name: Check that the self-hosting doc matches the tree
+        run: python scripts/dev/verify_self_hosting_doc.py
+
   # FU-4: openapi-typescript codegen CI check. Regenerates the
   # frontend's api.ts from the backend's OpenAPI schema and fails if
   # the committed file is stale. Per the directive: D3 (PR-time

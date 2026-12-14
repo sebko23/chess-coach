@@ -5256,6 +5256,67 @@ frontend gates cannot see it.
 it). These are oxlint **warnings**, not errors, so they did not fail CI, but they
 were the removal's own residue; the frontend warning count went **84 -> 81**.
 
+**Resolution (2026-12-14, FU-55 item 4 -- the self-hosting documentation).** The
+last open part of this entry is now **written and guarded**.
+
+**The document:** `SELF-HOSTING.md` at the repository root, next to `README.md`
+and `BUILDING.md` -- the user-facing counterpart to the developer-facing
+`BUILDING.md`. It covers the data directory, the connection descriptor, the two
+supported topologies (one machine; backend on another machine), the limits, and
+how updates reach the user.
+
+**Every claim in it was re-derived from the tree before it was written**, and the
+non-obvious ones were measured rather than read:
+
+| claim | how it was established |
+|---|---|
+| the data-dir variable is `CHESS_COACH_DATA_DIR` | `apps/desktop/src-tauri/src/sidecar.rs:32` (`DATA_DIR_ENV`), applied **verbatim** -- an empty value is not "unset", so the two sides cannot diverge |
+| the descriptor is `<data dir>/runtime/backend.json` | `apps/desktop/src-tauri/src/sidecar.rs:41` (`DESCRIPTOR_FILE`) and the Rust `backend_paths` command |
+| the descriptor's fields | `services/chess_coach/gateway/descriptor.py:29-31` (`host`, `port`, `session_token`) plus `protocol_version` and `backend_version` |
+| the token is regenerated per start | `descriptor.py:24` -- 32 bytes, urlsafe-base64 |
+| the desktop re-reads it every 30 s | `apps/desktop/src/state/atoms/coach.ts:219-222` |
+| the gateway binds `0.0.0.0` but announces `127.0.0.1` | `services/chess_coach/gateway/config.py:21` and `__main__.py:100-104` |
+| the announce address is settable | `config.py:51` (`announce_host`); **verified by constructing the settings** with `CHESS_COACH_ANNOUNCE_HOST` set and reading the value back |
+| the default port is 18080 | `config.py:44` |
+| **a remote desktop origin is NOT allowed by CORS** | **MEASURED**, not read: a request carrying `Origin: http://192.168.1.50:1420` against the real `CORSMiddleware` configuration receives **no `Access-Control-Allow-Origin` header**, while `http://localhost:1420` and `tauri://localhost` do |
+
+**Two claims the first draft of the document got wrong, caught before shipping.**
+(1) It said the desktop re-reads the descriptor "when a request is rejected";
+the code does a **30-second poll** and has no 401-triggered re-read. (2) It
+listed the re-read as a `rsync` recovery step that the desktop "fixes by
+re-reading"; the poll is the mechanism, and a stale copy needs the copy step to
+be refreshed. Both were corrected against the tree.
+
+**The guard:** `scripts/dev/verify_self_hosting_doc.py`, wired into CI as the
+`self-hosting-doc` job (the self-test runs BEFORE the check, like the
+sidecar and no-auto-updater jobs). It re-derives the document's claims from the
+tree -- the CORS origins, the descriptor fields, the data-dir variable, the
+announce-host setting, the default port, the re-read interval, the no-updater
+claim, and every repository path the document points a reader at -- and fails
+when any of them has drifted.
+
+Its `--self-test` rejects **8** distinct defects: a missing document, a dropped
+CORS origin, a wrong data-dir variable, a missing announce-host setting, a wrong
+default port, a wrong re-read interval, a tree that ships an updater, and a
+reference to a file that does not exist.
+
+**Two defects the guard found in ITSELF**, both fixed before it was wired in:
+its reference check was treating the RUNTIME paths `backend.json` and
+`runtime/backend.json` as repository paths (they are produced at run time), and
+its interval regex read the `30_` of `30_000` as `0` -- a number from the wrong
+field. The second is the same class as the rest of this cycle: a number read
+from the wrong place is not a measurement.
+
+**What this does NOT close.** The criterion names two paths -- "update opt-out
+AND self-hosting paths". The self-hosting half is now documented. The
+opt-out half has **no user-facing document**, because there is no updater to
+opt out of: with updates out of band (Option A, above), the document's section
+5 explains that no updater ships and that updates arrive out of band. The
+Phase-8 box therefore records the self-hosting half as met and the opt-out half
+as **satisfied vacuously**, with the criterion left UNCHECKED -- a criterion is
+met when its own text is satisfied, and its text asks for documentation of an
+opt-out that does not exist.
+
 ## FU-56 — §14's reference vectors: the trace linter does not exist
 
 **Status:** OPEN. Not blocking. Filed 2026-12-14 by the FU-53c re-derivation.

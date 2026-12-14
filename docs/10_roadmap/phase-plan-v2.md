@@ -332,6 +332,20 @@ Added exit criteria:
   currently moot -- with `createUpdaterArtifacts: false` there is no updater to
   opt out of -- so this is blocked on the same updater/signing decision as the
   criterion above. Tracked as FU-55.
+  **Correction (2026-12-14, FU-55 resolution):** the **self-hosting** half is
+  now documented -- `SELF-HOSTING.md` at the repository root is the user-facing
+  document (data directory, connection descriptor, the two topologies, the
+  limits, and how updates reach the user), and
+  `scripts/dev/verify_self_hosting_doc.py` guards every claim it makes against
+  the tree (CI job `self-hosting-doc`). The **opt-out** half has no
+  user-facing document because there is no updater to opt out of: with
+  updates out of band, section 5 of `SELF-HOSTING.md` states that no updater
+  ships and that updates arrive out of band. The box therefore stays
+  **UNCHECKED**: the criterion asks for documentation of an opt-out that does
+  not exist, and a criterion is met when its own text is satisfied -- the
+  self-hosting path is documented, the opt-out path is satisfied vacuously,
+  and shipping an updater later would require the documentation to be written
+  then.
 - [x] Source-availability obligations for bundled engine binaries (Stockfish) documented and linked in installer notes.
   **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked. Verified
   against the tree at `e90c6c14`: the obligations are documented in
