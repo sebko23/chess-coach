@@ -241,6 +241,24 @@ before.
 6. `main`'s required `license/cla` check is already live, so the updated text
    is enforced from the next PR.
 
+
+### 2026-12-15: the review is DEFERRED by the project owner
+
+The project owner directed that the CLA templates be **put aside for later**.
+The templates therefore remain **TEMPLATE**, the five placeholders remain
+unreplaced, and the two linked gists continue to carry the TEMPLATE text.
+
+**What this means for the gate.** The gate is installed and enforced; the
+instrument it enforces is the TEMPLATE. The signing flow works regardless of
+the text content, and every signer is asked to agree to the template text as it
+stands. **That is a known, accepted interim state** -- the owner has been told
+that the text is unreviewed, and that the App re-asks every signer when the
+gist changes.
+
+**The file is retained, not deleted.** This package is the scoping record: when
+the review happens, the three questions and the measured facts are already
+assembled, and the work is one focused round rather than a re-derivation.
+
 ---
 
 *Prepared from the repository at `2f12ecf` / `32b2d99` and the GitHub API on

@@ -435,3 +435,12 @@ four sub-questions.
 `ADR-0002-cla-policy.md`. **That number is taken** -- `ADR-0002` is
 `error-envelope.md` -- so the next free number is **`ADR-0010`**. The ADR should
 record the *reviewed* outcome, so it belongs after the review, not before.
+
+**The review is DEFERRED by the project owner (2026-12-15).** The owner
+directed that the CLA templates be put aside for later. The templates stay
+TEMPLATE, the five placeholders stay unreplaced, and the linked gists keep
+carrying the TEMPLATE text. The gate is installed and enforced either way;
+what it enforces is the template text, and every signer is asked to agree to
+it as it stands. The scoping package
+`docs/16_audit/CLA-COUNSEL-REVIEW-PACKAGE-2026-12-15.md` is retained as the
+record of what is outstanding when the review happens.

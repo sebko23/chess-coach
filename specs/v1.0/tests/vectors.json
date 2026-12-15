@@ -176,7 +176,17 @@
         "fen": "example",
         "multipv": 1,
         "pvs": [
-          {}
+          {
+            "depth": 1,
+            "moves": [
+              "example"
+            ],
+            "multipv": 1,
+            "score": {
+              "kind": "cp",
+              "value": 0
+            }
+          }
         ],
         "settings_hash": "example",
         "thread_count": 1
@@ -370,7 +380,11 @@
       "code": "auth_required",
       "id": "error-auth-required",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
@@ -390,7 +404,11 @@
       "code": "auth_token_rotated",
       "id": "error-auth-token-rotated",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
@@ -410,7 +428,11 @@
       "code": "not_found",
       "id": "error-not-found",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
@@ -430,7 +452,11 @@
       "code": "invalid_argument",
       "id": "error-invalid-argument",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
@@ -450,7 +476,11 @@
       "code": "engine_not_installed",
       "id": "error-engine-not-installed",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
@@ -470,7 +500,11 @@
       "code": "engine_busy",
       "id": "error-engine-busy",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
@@ -490,7 +524,11 @@
       "code": "engine_budget_exceeded",
       "id": "error-engine-budget-exceeded",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
@@ -510,7 +548,11 @@
       "code": "job_not_found",
       "id": "error-job-not-found",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
@@ -530,7 +572,11 @@
       "code": "job_cancelled",
       "id": "error-job-cancelled",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
@@ -550,7 +596,11 @@
       "code": "narration_grounding_failed",
       "id": "error-narration-grounding-failed",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
@@ -570,7 +620,11 @@
       "code": "llm_budget_exhausted",
       "id": "error-llm-budget-exhausted",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
@@ -590,7 +644,11 @@
       "code": "llm_provider_unavailable",
       "id": "error-llm-provider-unavailable",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
@@ -610,7 +668,11 @@
       "code": "rate_limited",
       "id": "error-rate-limited",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
@@ -630,7 +692,11 @@
       "code": "unsupported_protocol_version",
       "id": "error-unsupported-protocol-version",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
@@ -650,7 +716,11 @@
       "code": "internal_error",
       "id": "error-internal-error",
       "payload": {
-        "error": {}
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
       },
       "schema": "error",
       "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"

@@ -13,7 +13,11 @@
   "code": "auth_token_rotated",
   "id": "error-auth-token-rotated",
   "payload": {
-    "error": {}
+    "error": {
+      "code": "example",
+      "message": "example",
+      "retriable": false
+    }
   },
   "schema": "error",
   "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"

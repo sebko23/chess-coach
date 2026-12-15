@@ -144,14 +144,50 @@ def _http_case_id(method: str, shape: str) -> str:
     return f"http-{method.lower()}-{slug}"
 
 
-def _example_from_schema(schema: dict[str, Any], depth: int = 0) -> Any:
+def _example_from_schema(
+    schema: dict[str, Any],
+    depth: int = 0,
+    root: dict[str, Any] | None = None,
+) -> Any:
     """A minimal instance that satisfies the schema.
 
     Deliberately minimal: a vector is a shape to diff against, so the fewer
     optional fields it carries, the less a third party has to match by accident.
+
+    ``root`` is the document this schema was reached from, and it is REQUIRED
+    for ``$ref`` resolution: a local reference names a ``$defs`` entry of the
+    document that CONTAINS it, so the defs cannot be looked up in the
+    subschema alone.
+
+    FU-56 (2026-12-14): this function did not resolve ``$ref`` at all. A
+    property whose schema is ``{"$ref": "#/$defs/ErrorDetail"}`` has no
+    ``type``, no ``properties`` and no ``required``, so the object branch
+    below produced ``{}`` -- an EMPTY object that violates the referenced
+    schema's own ``required`` list. The generator's fallback validation only
+    checked the TOP-LEVEL required keys, so it passed, and 16 committed
+    vectors shipped instances that do not satisfy the schemas they name.
+
+    That defect was invisible to the drift gate: the gate compares the
+    committed vectors against THIS generator's output, and a broken
+    generator is self-consistent and permanently green. It was found by the
+    trace linter (FU-56), which validates the committed vectors against the
+    SCHEMAS themselves -- an independent source.
     """
+    if root is None:
+        root = schema
     if depth > 6:
         return None
+    if "$ref" in schema:
+        ref = schema["$ref"]
+        if not isinstance(ref, str) or not ref.startswith("#/$defs/"):
+            raise SystemExit(
+                f"ERROR: only local #/$defs/ references are supported, got {ref!r}"
+            )
+        defs = root.get("$defs") or {}
+        name = ref[len("#/$defs/") :]
+        if name not in defs:
+            raise SystemExit(f"ERROR: $ref {ref!r} names a $def that does not exist")
+        return _example_from_schema(defs[name], depth + 1, root)
     if "const" in schema:
         return schema["const"]
     if "enum" in schema:
@@ -161,7 +197,7 @@ def _example_from_schema(schema: dict[str, Any], depth: int = 0) -> Any:
 
     for key in ("anyOf", "oneOf"):
         if key in schema:
-            return _example_from_schema(schema[key][0], depth + 1)
+            return _example_from_schema(schema[key][0], depth + 1, root)
 
     stype = schema.get("type")
     if isinstance(stype, list):
@@ -173,11 +209,11 @@ def _example_from_schema(schema: dict[str, Any], depth: int = 0) -> Any:
         required = schema.get("required") or list(props)
         for name in required:
             if name in props:
-                out[name] = _example_from_schema(props[name], depth + 1)
+                out[name] = _example_from_schema(props[name], depth + 1, root)
         return out
     if stype == "array":
         items = schema.get("items") or {}
-        return [_example_from_schema(items, depth + 1)]
+        return [_example_from_schema(items, depth + 1, root)]
     if stype == "string":
         fmt = schema.get("format")
         if fmt == "date-time":

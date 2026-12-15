@@ -34,7 +34,17 @@
     "fen": "example",
     "multipv": 1,
     "pvs": [
-      {}
+      {
+        "depth": 1,
+        "moves": [
+          "example"
+        ],
+        "multipv": 1,
+        "score": {
+          "kind": "cp",
+          "value": 0
+        }
+      }
     ],
     "settings_hash": "example",
     "thread_count": 1

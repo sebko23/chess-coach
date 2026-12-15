@@ -5319,7 +5319,9 @@ opt-out that does not exist.
 
 ## FU-56 — §14's reference vectors: the trace linter does not exist
 
-**Status:** OPEN. Not blocking. Filed 2026-12-14 by the FU-53c re-derivation.
+**Status:** RESOLVED 2026-12-15. The linter shipped, and it found a real
+defect in the generator that produced the vectors. Filed 2026-12-14 by the
+FU-53c re-derivation.
 
 **Found while re-deriving FU-53's coverage against §14's own numbers.** The protocol's
 §14 asks for **four** things. Three are quantity gaps or model gaps (FU-57, FU-58); this
@@ -5349,6 +5351,58 @@ and asserts they are rejected -- the shape the schema generator already uses.
 
 **Not done in this session.** Filed, not built: it is new feature surface, and the ledger
 records it so the next session starts from the tree.
+
+
+**Resolution (2026-12-15 -- the linter shipped, and it found a real defect).**
+
+**`tools/gen/validate_trace.py` shipped**, wired into CI as the
+`protocol-vectors-codegen` job, with `tests/unit/test_validate_trace.py`
+(8 tests).
+
+**The linter.** It takes a captured trace and validates it against the published
+JSON Schemas, naming the schema and the JSON path that failed.
+
+**No `jsonschema` dependency**, because the project has none: MEASURED —
+`grep -c 'name = "jsonschema"' uv.lock` returns 0, and `pyproject.toml`'s `dev`
+extra carries only pytest, pytest-asyncio, pytest-cov, ruff and mypy. So the
+tool implements the keyword subset the nine committed schemas actually use
+(`type`, `properties`, `required`, `additionalProperties`, `items`, `enum`,
+`minimum`, `maximum`, `minItems`, `anyOf`, `$ref`/`$defs`), and **fails closed**
+on any keyword it does not implement — a linter that silently ignores a
+constraint is worse than one that refuses to run.
+
+**The defect it found.** `tools/gen/regen_vectors.py`'s `_example_from_schema`
+**did not resolve `$ref`**. A property whose schema is
+`{"$ref": "#/$defs/ErrorDetail"}` has no `type`, no `properties` and no
+`required`, so the object branch produced `{}` — an EMPTY object that violates
+the referenced schema's own `required` list.
+
+MEASURED, before the fix: **16 of the 27 committed vectors violated the schema
+they name** — all 15 error vectors shipped `{"error": {}}`, and `ws-engine.json`
+shipped a `pvs` entry missing `multipv`, `score`, `depth` and `moves`.
+
+**Why no gate could see it.** The drift gate compares the committed vectors
+against **the generator's own output**. A broken generator is self-consistent
+and permanently green. And the generator's `_assert_valid` fallback — used
+because `jsonschema` is absent — only checked the **top-level** required keys,
+so `{"error": {}}` passed: `"error"` was present, and the nested requirement was
+invisible to it.
+
+**The fix.** `_example_from_schema` now takes the root document and resolves
+`#/$defs/...` references, failing closed on a reference it cannot resolve.
+The vectors were regenerated: **25 of 27 now validate against the published
+schemas** (the 2 auth vectors declare no schema, so they are SKIPPED and named
+as skipped — never counted as passes).
+
+**The lesson.** The linter is valuable not because it validates traces, but
+because it validates against an **independent source**. Every pre-existing gate
+compared the vectors to the same broken generator. The first gate that
+compared them to the SCHEMAS found sixteen broken vectors on its first run.
+
+**Proof the linter bites.** A committed vector was reverted to its broken form
+(`{"error": {}}`): the linter exited **1** and named the three missing
+properties. Restored: exit **0**, `25 of 27 validate`. The negative control is
+also wired as a unit test, so CI runs it on every change.
 
 ---
 

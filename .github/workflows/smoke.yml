@@ -342,6 +342,28 @@ jobs:
       - name: Measure the protocol/backend agreement the vectors rest on
         run: uv run --no-sync python tools/gen/check_vector_coverage.py
 
+      # FU-56 (2026-12-14): the trace linter validates any captured trace
+      # against the published JSON Schemas. It is the FIRST gate in CI that
+      # checks the committed vectors against the SCHEMAS THEMSELVES, rather
+      # than against the generator that produced them.
+      #
+      # That independence is the whole point. The drift gate compares the
+      # committed vectors against regen_vectors.py's own output, so a broken
+      # generator is self-consistent and permanently green -- and it WAS
+      # broken: _example_from_schema did not resolve $ref, so 16 committed
+      # vectors shipped instances ({"error": {}}) that violate the schemas
+      # they name. No gate could see it, because every gate compared the
+      # vectors to the same broken source.
+      #
+      # The self-test runs FIRST: it proves the linter DETECTS a broken trace
+      # before its green result is trusted. A gate that has only ever said "OK"
+      # is not evidence that it can fail.
+      - name: Prove the trace linter detects a broken trace
+        run: uv run --no-sync python tools/gen/validate_trace.py --self-test
+
+      - name: Validate the committed vectors against the published schemas
+        run: uv run --no-sync python tools/gen/validate_trace.py --trace-dir specs/v1.0/tests/cases
+
   frontend-lint-test:
     name: frontend lint + test
     runs-on: ubuntu-latest
