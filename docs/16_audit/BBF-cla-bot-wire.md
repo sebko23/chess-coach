@@ -376,13 +376,26 @@ Hence the exemption list `sebko23,dependabot[bot],github-actions[bot],
 account**, so the App can and should ask them to sign a real CLA -- exempting
 an identified human contributor would defeat the instrument.
 
-**But those commits are NOT in this PR.** Measured: PR #231 contains 20
-commits -- 9 by `Sebastian Wasielewski <lesson@o2.pl>`, 9 by `Hermes Agent
-<agent@localhost>`, and 2 by `Agent Zero <agent-zero@localhost>` -- and
-**zero** by `Rafa-Ross`. The 9 `Rafa-Ross` commits are **ancestors already on
-`main`** (`GET /repos/sebko23/chess-coach/compare/main...bbf/phase8-tail-doc-drift`
--> `ahead_by: 20`, `behind_by: 0`). The App checks the **PR's** committers,
-so PR #231 is unaffected by their presence.
+**But those commits are NOT in this PR.** Measured from the PR's own
+endpoint (`GET /repos/sebko23/chess-coach/pulls/231/commits`):
+
+- the PR's **identities** are exactly three -- `sebko23`, `Hermes Agent`,
+  and `Agent Zero` -- and **`Rafa-Ross` is not among them**;
+- the two identities that cannot sign are a **closed set of 11 specific
+  SHAs** (9 `Hermes Agent <agent@localhost>`, 2 `Agent Zero
+  <agent-zero@localhost>`), both covered by the exemption list;
+- the `Rafa-Ross` commits are **ancestors already on `main`**, confirmed by
+  `GET /repos/sebko23/chess-coach/compare/main...bbf/phase8-tail-doc-drift`
+  -> `behind_by: 0` (the branch adds commits and removes none).
+
+**The per-identity commit COUNTS are deliberately not stated here.** The
+`sebko23` count grows by one with every commit added to this PR -- including
+the commit that would state the count -- so any such figure is
+self-referential and true only of the commit that carries it. The
+**identity set** and the **unlinked-identity set** are the invariants the
+gate depends on, and both are stated above. (The cross-check that keeps
+those honest: `compare` reports `ahead_by` equal to the PR's commit count --
+21 at this commit -- so the two endpoints agree.)
 
 **The consequence is therefore narrower than it first appeared:** PR #231 will
 **not** go to `pending` asking `Rafa-Ross` to sign. A future PR that
