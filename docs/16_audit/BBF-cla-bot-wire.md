@@ -269,3 +269,123 @@ path filter is not hypothetical. Note also that `GET /forks` returns **0**: the
 external contributor commits **directly**, so a PR-triggered gate would not have
 fired for those commits -- the protection must be enforced on `main`, not only on
 PRs from forks.
+
+
+---
+
+## Dated resolution (2026-12-15): the gate is installed and ENFORCED
+
+*Appended, not substituted; the brief above is preserved verbatim.*
+
+**What changed.** The four out-of-repo owner actions are **DONE**, and the
+gate is **live and enforced** on `main`.
+
+| step | state |
+|---|---|
+| 1 — install the App | **DONE.** `cla-assistant` (app id `128106`), installed on `sebko23/chess-coach`, *Only select repositories* -> that repository alone. |
+| 2 — create the Gists | **DONE 2026-12-14**; individual gist `57d644249997ff6a4d53ebdb930a8a72`, corporate gist `ec0e7082fa48edb3f191e052bd0782ce`. Both public. |
+| 3 — link the Gists | **DONE.** The individual gist is linked to `sebko23/chess-coach`. The App created webhook id `725334849` (active; events `pull_request`, `merge_group`). |
+| 4 — the "path filter" | **NOT A REAL STEP -- see the correction below.** |
+| +  branch protection | **DONE.** `main` requires the status check `license/cla`, bound to app_id `128106`. |
+
+### Correction: the App has NO path filter
+
+The brief's step 4 ("Sebastian configures the path filter in the App settings
+to match `services/chess_coach/**`") **describes a setting that does not
+exist.** This is measured against the vendor's own source, not inferred from
+the UI:
+
+- A search of the vendor's repository for `pathfilter` / `path_filter` /
+  `pathToDocument` returns **nothing**.
+- The App's per-repository model (`src/server/src/documents/repo.js`) holds
+  exactly: `repoId`, `repo`, `owner`, `gist`, `token`, `sharedGist`,
+  `minFileChanges`, `minCodeChanges`, `allowListPattern`,
+  `allowListPatternOrgs`, `privacyPolicy`, `updated_at`. **There is no
+  path field.**
+- The dashboard's own Edit modal (`editLinkedItem.html`) exposes exactly:
+  the CLA gist, *Share the Gist*, *Minimum File Number Changes*, *Minimum
+  Line Number Changes*, the username exemption list, the organisation
+  exemption list, and the privacy-policy URL.
+
+**Consequence.** The check fires on **every** PR, not only Backend PRs.
+The brief's V6 verification step ("open a test PR that touches ONLY
+`apps/desktop/` ... the App does NOT comment ... path filter working") is
+**not satisfiable** and was removed as a verification step.
+
+The only trigger knobs are the two **numeric thresholds**, and they are an
+**OR**: `changed_files >= minFileChanges` **or**
+`additions + deletions >= minCodeChanges`. Configured here as
+`minFileChanges = 0`, so every PR qualifies.
+
+`CONTRIBUTING.md` carried the same false claim ("The CLA check fires only for
+PRs that touch the Backend codebase (`services/chess_coach/**`)"). It is
+corrected in the same commit as this note.
+
+### Correction: `minFileChanges` must be a NUMBER
+
+The brief implied the thresholds could be left unset. They cannot: the API
+schema is `minFileChanges: Joi.number()`, and the service assigns the raw
+form value, so an empty string is rejected with
+`"minFileChanges" must be a number`. `0` is the value that means "every PR".
+
+### Correction: the status context is `license/cla`, not `CLA`
+
+The App posts a **commit status** (`statuses: write`), not a check-run. The
+context is the literal string `license/cla`, and that is what branch
+protection must require. A check-runs query will not show it -- the
+statuses API (`GET /repos/{owner}/{repo}/commits/{ref}/status`) will.
+
+### The corporate CLA cannot be attached to this repository
+
+The App derives the corporate flag from the **organisation** link, not from a
+second gist: `argsToCreate.org_cla = !!item.orgId`. `sebko23` is a personal
+account with no organisation (`GET /orgs/sebko23` -> 404), so there is no
+mechanism by which `CLA-CCLA.md` can be attached to this repository as a
+signable instrument. Additionally, the App renders the **first non-`metadata`
+file** of a gist, so a second file in the same gist is not an alternative
+CLA. **A corporate contributor signs the individual CLA and countersigns
+`CLA-CCLA.md` by the wet-ink route** (`CLA-CCLA.md` §11).
+
+### The exemption list, and why it holds those names
+
+The App asks the **commit authors** to sign, matching on the author's
+GitHub login when the commit is linked to an account, and on the author's
+**name** when it is not (`extractUserFromCommit` ->
+`name: committer.login || committer.name`). The email is never used for
+matching.
+
+The phase-8 branch carries commits under three identities that resolve to
+no GitHub account, so they can never sign:
+
+| identity | linked? | name the App matches on |
+|---|---|---|
+| `Hermes Agent <agent@localhost>` | no | `Hermes Agent` |
+| `Agent Zero <agent-zero@localhost>` | no | `Agent Zero` |
+| `Sebastian Wasielewski <lesson@o2.pl>` | yes -> `sebko23` | `sebko23` |
+
+Hence the exemption list `sebko23,dependabot[bot],github-actions[bot],
+*copilot*,Hermes Agent,Agent Zero`. `Rafa-Ross` is **deliberately absent**:
+their 9 commits on this branch are authored as `Hermes Agent
+<hermes@nousresearch.com>`, which *is* linked to their GitHub account, so
+the App can and should ask them to sign a real CLA.
+
+### Proof the gate is enforced, in both directions
+
+A gate that cannot fail is not a gate. Measured on 2026-12-15:
+
+| observation | result |
+|---|---|
+| a PR whose head had **no** `license/cla` status | `mergeable_state: **blocked**` |
+| the same PR once the App posted the status | `mergeable_state: unstable` (released) |
+| PR #231 (`a2799b9`) and PR #232 (`539f941`) | `mergeable_state: clean` |
+
+Both control PRs and their branches were closed and deleted afterwards.
+
+### What is still open
+
+The linked CLA text is still the **TEMPLATE**. `CLA-ICLA.md` carries
+`[PROJECT ENTITY]` and `[JURISDICTION TO BE CHOSEN BY PROJECT OWNER]`;
+`CLA-CCLA.md` carries `[PROJECT ENTITY]` and `[PROJECT EMAIL — TO BE SET]`.
+Counsel review is outside this BBF. When the reviewed files are committed,
+the two gists must be **updated** (not recreated) so the gist ids stay the
+same; the App then re-asks every signer for the new version.

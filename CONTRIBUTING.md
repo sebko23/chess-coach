@@ -36,12 +36,19 @@ CHESS COACH CLA. We use the [cla-assistant](https://cla-assistant.io)
 bot to track signatures:
 
 - The bot comments on every opened PR with a one-click link to
-  sign the CLA (individual or corporate variant).
+  sign the CLA.
 - Once you sign, the bot updates the PR's CLA status check to
   "success" and your PR is eligible to merge.
-- The CLA check fires only for PRs that touch the Backend
-  codebase (`services/chess_coach/**`). Frontend-only and
-  docs-only PRs are not gated.
+- The status check is named `license/cla`, and it is a **required
+  status check on `main`** -- a PR without it cannot be merged.
+- The check fires on **every** PR. The App has no path filter:
+  it cannot be told to ignore frontend-only or docs-only PRs.
+  The only knobs are numeric thresholds (`Minimum File Number
+  Changes` / `Minimum Line Number Changes`), which are
+  configured to `0` here, so every PR is gated.
+- Contributors whose commits are authored by an identity with no
+  GitHub account cannot sign, and are listed in the App's
+  exemption list instead.
 
 The CLA text is at [`CLA-ICLA.md`](./CLA-ICLA.md) (individual)
 and [`CLA-CCLA.md`](./CLA-CCLA.md) (corporate). Both are derived
@@ -49,23 +56,23 @@ from the Apache Software Foundation CLA template, adapted for the
 chess-coach project's binding architectural requirements (see
 `docs/13_review_response/legal-opinion-integration.md` §C.1).
 
-**Status (BBF-cla-bot-wire):** the `cla-assistant` GitHub App must
-be installed on `sebko23/chess-coach` by the repo owner before the
-gate takes effect. Until the App is installed, this section is
-informational; PRs do not actually fail the CLA check. See
-`docs/16_audit/BBF-cla-bot-wire.md` for the install instructions
-the owner must run.
+**Install and configuration instructions** (for the repo owner) are in
+`docs/16_audit/BBF-cla-bot-wire.md`.
 
-**Status (2026-12-14):** the two CLA gists now exist (the owner
-installs the App at
-`https://github.com/apps/cla-assistant/installations/new` and links
-them at `https://cla-assistant.io/`). The gate is NOT active yet: it
-also needs the `CLA` status check added as a required check on
-`main`, which happens **after** the App is observed to post that
-check. The CLA text linked by the gists is still the TEMPLATE --
-it is replaced when counsel review ships. Note that the
-`services/chess_coach/**` path filter above is the App's configured
-behaviour, not a claim about what is currently enforced.
+**Status (2026-12-15): the gate is LIVE.** Measured, not assumed:
+
+| Fact | Value |
+|---|---|
+| App | `cla-assistant` (id `128106`), installed on `sebko23/chess-coach`, *only that repository* |
+| Webhook | id `725334849`, active, events `pull_request` + `merge_group` |
+| Required check | `license/cla`, bound to app_id `128106`, on `main` |
+| CLA text | the individual gist, `57d644249997ff6a4d53ebdb930a8a72` |
+| Exempt identities | `sebko23`, `dependabot[bot]`, `github-actions[bot]`, `*copilot*`, `Hermes Agent`, `Agent Zero` |
+| Proof the gate bites | a PR whose head had no `license/cla` status was `blocked`; it was released once the status arrived |
+
+The CLA text linked by the gists is still the **TEMPLATE** -- it is
+replaced when counsel review ships, at which point the App re-asks
+every signer for the new version.
 
 ## Submitting a Pull Request
 
