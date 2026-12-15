@@ -5501,6 +5501,33 @@ amended to describe the ones that exist) before a vector for them can be capture
 protocol** (§5's subscribe/unsubscribe semantics), not of any endpoint, so a vector for
 it can be written now -- and it is part of this item rather than of FU-56.
 
+**Resolution (2026-12-15 -- the unblocked half shipped: the unsubscribe frame).**
+
+Every WS case now carries BOTH a `subscribe_frame` and an `unsubscribe_frame`, and
+the `ws-envelope` schema's own `type` enum already lists `unsubscribe`. MEASURED on
+the merged main before this change: **5** cases carried a `subscribe_frame` and
+**0** carried an `unsubscribe_frame`; after it, **5 and 5**.
+
+**The frames were never schema-valid, and nothing noticed.** §3.3 shows every WS
+frame carrying `id`, `ts`, `type` and `topic`, and the schema REQUIRES the first
+four -- but the suite's `subscribe_frame` carried only `type`, `topic` and
+`correlation_id`. The drift gate compares the committed vectors against the
+GENERATOR, not against the schema, so an invalid frame was self-consistent and
+permanently green. The frames now come from ONE helper, so the two cannot drift
+apart, and they are validated against the same `ws-envelope` schema.
+
+**The trace linter now checks them too** (FU-56): a WS case's frames are envelopes
+in their own right, and the linter's payload-binding path never saw them. Proof it
+bites: removing `ts` from an `unsubscribe_frame` makes the linter exit **1** and
+name the missing property; restored, exit **0**. Wired as a unit test with its
+negative control.
+
+**What remains blocked is only the quantity.** The **45** missing HTTP pairs and the
+**5** missing WS sessions still need endpoints and topics the reference backend
+does not serve, which is the contract-versus-implementation question described
+above and is not this ledger's to decide. The entry's *unblocked* half is closed;
+its *quantity* half is unchanged and still OPEN.
+
 **Not done in this session.** Filed, not built: the quantity gap is blocked on
 implementation work that is not this ledger's to decide.
 

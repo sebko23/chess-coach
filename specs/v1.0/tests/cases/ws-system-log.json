@@ -26,9 +26,18 @@
   "schema_sha256": "883e8aae4d02d24cca58f90cd5303e029f8e68fbd85dca5697ea397b6ebf0119",
   "subscribe_frame": {
     "correlation_id": "corr-0001",
+    "id": "00000000-0000-7000-8000-000000000001",
     "topic": "system.log.<level>",
+    "ts": "2026-01-01T00:00:00Z",
     "type": "subscribe"
   },
   "topic": "system.log.{}",
-  "topic_shape": "system.log.{}"
+  "topic_shape": "system.log.{}",
+  "unsubscribe_frame": {
+    "correlation_id": "corr-0001",
+    "id": "00000000-0000-7000-8000-000000000002",
+    "topic": "system.log.<level>",
+    "ts": "2026-01-01T00:00:01Z",
+    "type": "unsubscribe"
+  }
 }

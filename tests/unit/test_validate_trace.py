@@ -73,6 +73,53 @@ def test_the_linters_own_self_test_passes() -> None:
     assert "attacks rejected for the right reason" in result.stdout, result.stdout
 
 
+def test_a_ws_cases_frames_are_validated_against_the_envelope_schema() -> None:
+    """A WS case's subscribe/unsubscribe frames MUST be validated.
+
+    The frames are not the case's payload, so the payload-binding path never
+    sees them -- but they are exactly the shape a consumer parses, and §3.3
+    requires every frame to carry id, ts, type and topic.
+
+    This is not hypothetical: the frames the suite carried omitted ``id`` and
+    ``ts``, so they were never schema-valid, and nothing noticed because the
+    drift gate compares the vectors against the generator rather than against
+    the schema.
+    """
+    case = CASES / "ws-engine.json"
+    original = case.read_text(encoding="utf-8")
+    try:
+        doc = json.loads(original)
+        for key in ("subscribe_frame", "unsubscribe_frame"):
+            frame = doc.get(key)
+            assert frame is not None, f"the case must carry a {key}"
+            assert "ts" in frame, f"{key} must carry the timestamp the schema requires"
+            assert "id" in frame, f"{key} must carry the id the schema requires"
+        result = _run(["tools/gen/validate_trace.py", "--trace", str(case)])
+        assert result.returncode == 0, result.stdout + result.stderr
+    finally:
+        case.write_text(original, encoding="utf-8")
+
+
+def test_a_broken_ws_frame_is_rejected() -> None:
+    """A frame missing a REQUIRED field must FAIL, not be skipped.
+
+    This is the negative control for the assertion above: without it, a
+    linter that silently ignored the frames would look identical to one that
+    checks them.
+    """
+    case = CASES / "ws-engine.json"
+    original = case.read_text(encoding="utf-8")
+    try:
+        doc = json.loads(original)
+        del doc["unsubscribe_frame"]["ts"]
+        case.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+        result = _run(["tools/gen/validate_trace.py", "--trace", str(case)])
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert "ts" in result.stdout, result.stdout
+    finally:
+        case.write_text(original, encoding="utf-8")
+
+
 def test_the_self_test_count_matches_the_rejections_it_printed() -> None:
     """The reported count must EQUAL the number of rejections printed.
 
