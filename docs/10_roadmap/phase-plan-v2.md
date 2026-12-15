@@ -249,7 +249,28 @@ Added exit criteria:
   `CONTRIBUTING.md` (9,551 bytes), `CLA-ICLA.md` (9,082 bytes) and `CLA-CCLA.md`
   (5,580 bytes). The original unchecked box is preserved in this project's
   correction convention above.
-- [ ] CLA-bot or `cla-assistant.io` wired into CI as a hard merge gate for the Backend codebase.
+- [x] CLA-bot or `cla-assistant.io` wired into CI as a hard merge gate for the Backend codebase.
+  **Correction (2026-12-15, the gate is INSTALLED and ENFORCED).** The box is now
+  checked. Measured on 2026-12-15:
+  - the `cla-assistant` App (id `128106`) is installed on `sebko23/chess-coach`,
+    *Only select repositories* -> that repository alone;
+  - the App created webhook `725334849` (active; events `pull_request`,
+    `merge_group`);
+  - `main` REQUIRES the status check `license/cla`, bound to app_id `128106`;
+  - the individual CLA gist is linked to the repository; both gists are public;
+  - **the gate is proved in both directions**: a PR whose head had no
+    `license/cla` status was `mergeable_state: blocked`, and was released once
+    the App posted the status. Both control PRs and their branches were closed
+    and deleted.
+
+  **What remains is the CLA TEXT, not the gate.** The linked text is still the
+  TEMPLATE; `CLA-ICLA.md` carries `[PROJECT ENTITY]` and `[JURISDICTION TO BE
+  CHOSEN BY PROJECT OWNER]`, and `CLA-CCLA.md` carries `[PROJECT ENTITY]` and
+  `[PROJECT EMAIL — TO BE SET]`. The counsel review that resolves those is
+  scoped in `docs/16_audit/CLA-COUNSEL-REVIEW-PACKAGE-2026-12-15.md`; when it
+  lands, the two gists must be **updated** (not recreated) so their ids persist
+  and the App re-asks signers.
+
   **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked and read as
   "nothing done". Verified against the tree at `e90c6c14`: the IN-REPO scope is
   complete -- `CONTRIBUTING.md` has a "Contributor License Agreement (CLA)" section

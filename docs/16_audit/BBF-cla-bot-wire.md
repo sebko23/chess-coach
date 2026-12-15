@@ -421,3 +421,17 @@ The linked CLA text is still the **TEMPLATE**. `CLA-ICLA.md` carries
 Counsel review is outside this BBF. When the reviewed files are committed,
 the two gists must be **updated** (not recreated) so the gist ids stay the
 same; the App then re-asks every signer for the new version.
+
+**The review is now scoped.** `docs/16_audit/CLA-COUNSEL-REVIEW-PACKAGE-2026-12-15.md`
+isolates the three open questions (the jurisdiction, the Project Owner's legal
+designation, and the contact email), records what counsel has **already**
+decided (the template family, the DCO rejection, the broad-sublicensing grant,
+the CI gate, and the GPL-boundary verdict of 2026-05-18), and lists the
+measured facts counsel needs. Two of the three questions are answered by the
+project owner rather than counsel; the third is a jurisdiction choice with
+four sub-questions.
+
+**Also owed:** the ADR that `legal-opinion-integration.md` §C.1 promised as
+`ADR-0002-cla-policy.md`. **That number is taken** -- `ADR-0002` is
+`error-envelope.md` -- so the next free number is **`ADR-0010`**. The ADR should
+record the *reviewed* outcome, so it belongs after the review, not before.
