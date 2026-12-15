@@ -4675,6 +4675,36 @@ tree with `SHA256SUMS.txt`"*. Both halves were false:
 (`tests/perf/budgets.yaml` 7,698 B, `tests/perf/test_perf_budgets.py` 12,640 B) are
 present in it. That tree is the durable copy -- the bundle named above never existed.
 
+**Closure (2026-12-15, after the merge -- the bundle now EXISTS).** The entry's
+durable-copy claim is now true, and the named artefact is on the host:
+
+- `C:\Users\i3\.hermes\scratch\chess-coach-fu52-pre-rebase\` holds the
+  PRE-REBASE tree (928 files) with a `SHA256SUMS.txt` of **928 rows**, re-measured
+  against the tree on disk: **0 missing, 0 extra, 0 mismatched digests**;
+- `fu52-perf-budgets-539f941.bundle` (8,201,605 B) sits beside it, and **PROVES
+  itself restorable**: fetched into a scratch repository it yields head
+  `539f9419a4b4ef33fe183e15fe55410d47e357cd` with tree
+  `f991a363027a77d8ee7e423b04711d64828ae4fa`, matching the pre-rebase tree exactly.
+
+**Why this needed doing.** The rebase rewrote the branch's commit, so the
+pre-rebase commit lost the remote branch that reached it. **Three tiers of
+retention now hold it, and they are independent:**
+
+| tier | what holds it | survives |
+|---|---|---|
+| remote | GitHub's pull-request ref for PR #232 | a branch deletion |
+| container | two local remote-tracking refs (`pr232` and `pr232-pre-rebase`) | a branch deletion, but NOT a container wipe |
+| host | the bundle and the 928-file extracted tree | a branch deletion AND a container wipe |
+
+The HOST tier is why the bundle was made: the container's object store is the
+VOLATILE layer, so a container wipe would have taken the commit with it. The
+bundle puts the pre-rebase commit on the host, where it outlives both.
+
+The merged branch was deleted afterwards (`DELETE
+`/git/refs/heads/bbf/fu52-perf-budgets` -> 204). The remote's only branch is now
+`main`; the two PR refs (`refs/pull/231/head`, `refs/pull/232/head`) retain the
+reviewed heads `1601610` and `7489542` respectively.
+
 **Both constraints the entry named, settled by measurement rather than assertion.**
 
 * *"A perf test in CI measures the RUNNER, not the user's machine."* The budget file
