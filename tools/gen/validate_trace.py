@@ -454,6 +454,11 @@ def _self_test() -> int:
         ),
     ]
 
+    # The count of REJECTIONS, not the count of cases. Every rejection path
+    # increments it, so the summary can never disagree with the lines printed
+    # above it.
+    rejected = 0
+
     for name, trace, keyword in attacks:
         errors, _ = validate_trace(trace, name)
         if not errors:
@@ -465,6 +470,7 @@ def _self_test() -> int:
                 f"targets (expected {keyword!r}; got {errors[0]!r})"
             )
             continue
+        rejected += 1
         print(f"  rejected: {name}")
 
     # A schema using an UNSUPPORTED keyword must be rejected, not partially
@@ -476,6 +482,7 @@ def _self_test() -> int:
     try:
         _check_keywords(unsupported, "probe")
     except UnsupportedSchema:
+        rejected += 1
         print("  rejected: a schema using an unsupported keyword")
     else:
         failures.append("a schema with an unsupported keyword was accepted")
@@ -495,7 +502,7 @@ def _self_test() -> int:
             print(f"SELF-TEST FAILED: {message}")
         return 1
     print(
-        f"self-test: {len(attacks)} distinct attacks rejected for the right reason, "
+        f"self-test: {rejected} distinct attacks rejected for the right reason, "
         f"the valid trace accepted, 1 schema-less trace skipped"
     )
     return 0

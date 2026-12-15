@@ -5404,6 +5404,27 @@ compared them to the SCHEMAS found sixteen broken vectors on its first run.
 properties. Restored: exit **0**, `25 of 27 validate`. The negative control is
 also wired as a unit test, so CI runs it on every change.
 
+**Correction (2026-12-15, after independent verification -- the self-test
+count was wrong).** The linter's `--self-test` printed **8** rejections but
+REPORTED **7**: the summary used `len(attacks)`, the length of the attack
+list, while the unsupported-keyword check sits outside that list and is
+rejected by a different code path (`_check_keywords`, not `validate_trace`).
+The count is now DERIVED from a counter every rejection path increments, so
+it cannot disagree with the lines printed above it.
+
+**A verdict that names a number different from the evidence it printed is
+worse than no number at all.** The new assertion
+`test_the_self_test_count_matches_the_rejections_it_printed` pins the reported
+count to the printed count: reverting the summary to `len(attacks)` fails it
+with `assert 7 == 8`.
+
+**The historical defect was independently reproduced** by applying the current
+linter to the parent commit's vectors, extracted from git objects with no
+worktree change: **16 of 27 violated the schema they named** -- the same 15
+error vectors and `ws-engine.json`. The reproduction is unconfounded: **all
+nine schema blob IDs are identical** between the parent and the fix, and
+exactly the 16 vector case files changed.
+
 ---
 
 ## FU-57 — §14's reference vectors: the HTTP and WS quantities are not met

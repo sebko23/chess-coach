@@ -73,6 +73,40 @@ def test_the_linters_own_self_test_passes() -> None:
     assert "attacks rejected for the right reason" in result.stdout, result.stdout
 
 
+def test_the_self_test_count_matches_the_rejections_it_printed() -> None:
+    """The reported count must EQUAL the number of rejections printed.
+
+    A verdict that names a number different from the evidence it printed is
+    worse than no number at all: the reader has no way to tell which is
+    right, and the green result becomes unearned.
+
+    This assertion exists because the count WAS wrong. The summary reported
+    ``len(attacks)`` -- the number of entries in the attack LIST -- while the
+    unsupported-keyword check sat outside that list and was rejected by a
+    DIFFERENT code path (``_check_keywords``, not ``validate_trace``). So the
+    tool printed 8 rejections and reported 7.
+
+    The count is now derived from a counter every rejection path increments,
+    and this test pins the two against each other so they cannot drift again.
+    """
+    result = _run(["tools/gen/validate_trace.py", "--self-test"])
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    printed = result.stdout.count("  rejected:")
+    reported = 0
+    for line in result.stdout.splitlines():
+        if "distinct attacks rejected" in line:
+            reported = int(line.split()[1])
+            break
+
+    assert reported > 0, result.stdout
+    assert reported == printed, (
+        f"the self-test reported {reported} attack(s) but printed {printed} "
+        f"rejection(s): the count must be derived from the rejections\n"
+        f"{result.stdout}"
+    )
+
+
 # ------------------------------------------------------- the linter bites
 
 
