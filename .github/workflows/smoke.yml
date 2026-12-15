@@ -942,6 +942,45 @@ jobs:
   # 0.4.x release at run time, which may surface new rules
   # introduced between the local-dev install and the CI run;
   # this is intentional (the ratchet tightens as ruff evolves).
+  # FU-52 (2026-12-13): the performance budgets are now a machine-checkable
+  # form (tests/perf/budgets.yaml) with a drift guard against the prose table
+  # in docs/09_performance/performance-strategy.md.
+  #
+  # WHAT THIS JOB IS: a REGRESSION GATE on the RUNNER's numbers. The budgets are
+  # user-facing targets; a CI assertion cannot prove a user's machine meets them,
+  # and the budget file says so in the same words. What this catches is a change
+  # that made the operation dramatically slower than it was.
+  #
+  # Only the two budgets marked ci_assertable are measured here (PGN open, profile
+  # aggregation); the other eight need Stockfish, the LLM router, a GPU, a live
+  # Qdrant, the Tauri shell or a live engine stream, and each records its local
+  # command in the budget file.
+  perf-budgets:
+    name: perf budgets (regression gate)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          # The same version the Dockerfile pins, so the lockfile's resolution
+          # semantics are the ones this job's `uv sync --locked` sees.
+          version: "0.11.28"
+
+      - name: Install package + test deps from the lockfile
+        run: uv sync --locked --extra dev
+
+      - name: Assert the performance budgets
+        run: uv run --no-sync python -m pytest tests/perf/test_perf_budgets.py -q
+
   ruff:
     name: ruff lint
     runs-on: ubuntu-latest
