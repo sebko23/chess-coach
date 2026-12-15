@@ -264,11 +264,16 @@ Gist & CLA has changed" -- and a gist edit is a revision the App tracks.
 **The gate has a real subject.** `GET /repos/sebko23/chess-coach/contributors`
 returns two users: `sebko23` (304 contributions) and **`Rafa-Ross` (33)**. The
 external contributor's commits are on `main` (e.g. `a395d118` fix(deps), `913652c3`
-feat(security) BBF-FU-20-impl-windows -- the **Backend**), so the `services/chess_coach/**`
-path filter is not hypothetical. Note also that `GET /forks` returns **0**: the
+feat(security) BBF-FU-20-impl-windows -- the **Backend**), so the gate is not
+hypothetical. Note also that `GET /forks` returns **0**: the
 external contributor commits **directly**, so a PR-triggered gate would not have
 fired for those commits -- the protection must be enforced on `main`, not only on
 PRs from forks.
+
+*(Corrected 2026-12-15: the original text said the `services/chess_coach/**`
+path filter "is not hypothetical". The App has no path filter at all -- see
+the dated resolution below -- so every PR is gated and the point is stronger
+than the original claim, not weaker.)*
 
 
 ---
@@ -364,10 +369,24 @@ no GitHub account, so they can never sign:
 | `Sebastian Wasielewski <lesson@o2.pl>` | yes -> `sebko23` | `sebko23` |
 
 Hence the exemption list `sebko23,dependabot[bot],github-actions[bot],
-*copilot*,Hermes Agent,Agent Zero`. `Rafa-Ross` is **deliberately absent**:
-their 9 commits on this branch are authored as `Hermes Agent
-<hermes@nousresearch.com>`, which *is* linked to their GitHub account, so
-the App can and should ask them to sign a real CLA.
+*copilot*,Hermes Agent,Agent Zero`.
+
+`Rafa-Ross` is **deliberately absent** from it. Their 9 commits authored as
+`Hermes Agent <hermes@nousresearch.com>` **are linked to their GitHub
+account**, so the App can and should ask them to sign a real CLA -- exempting
+an identified human contributor would defeat the instrument.
+
+**But those commits are NOT in this PR.** Measured: PR #231 contains 20
+commits -- 9 by `Sebastian Wasielewski <lesson@o2.pl>`, 9 by `Hermes Agent
+<agent@localhost>`, and 2 by `Agent Zero <agent-zero@localhost>` -- and
+**zero** by `Rafa-Ross`. The 9 `Rafa-Ross` commits are **ancestors already on
+`main`** (`GET /repos/sebko23/chess-coach/compare/main...bbf/phase8-tail-doc-drift`
+-> `ahead_by: 20`, `behind_by: 0`). The App checks the **PR's** committers,
+so PR #231 is unaffected by their presence.
+
+**The consequence is therefore narrower than it first appeared:** PR #231 will
+**not** go to `pending` asking `Rafa-Ross` to sign. A future PR that
+*contains* one of their commits will.
 
 ### Proof the gate is enforced, in both directions
 
