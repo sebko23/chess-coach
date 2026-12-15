@@ -1,0 +1,24 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "error"
+    },
+    {
+      "code": "rate_limited",
+      "kind": "error_code"
+    }
+  ],
+  "category": "error",
+  "code": "rate_limited",
+  "id": "error-rate-limited",
+  "payload": {
+    "error": {
+      "code": "example",
+      "message": "example",
+      "retriable": false
+    }
+  },
+  "schema": "error",
+  "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+}

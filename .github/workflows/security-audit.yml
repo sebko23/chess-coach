@@ -152,6 +152,14 @@ jobs:
         # Pull the commit body via `git log` and pipe to the script.
         # The script exits 0 if all references are valid, 1 if any
         # are stale. The runner surfaces the stale-reference report.
+        #
+        # NOTE the step below. `verify_commit_refs.py` strips inline code
+        # spans (backticks) BEFORE matching, so a reference written inside
+        # backticks is INVISIBLE to it: on a body carrying 10 references it
+        # reported "All 1 reference(s) verified". That is a true statement
+        # about ONE of them, and quoting it as evidence for the whole set is
+        # wrong. `check_pr_refs.py` counts what the body really carries and
+        # checks the ones the verifier cannot see.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -160,12 +168,25 @@ jobs:
             # record per BBF-sec-04's R5 fix).
             PR_BODY=$(gh pr view "${{ github.event.pull_request.number }}" --json body --jq .body)
             COMMIT_BODY=$(git log -1 --format="%B" HEAD)
+            printf '%s' "$PR_BODY" > /tmp/pr-body.md
             python scripts/dev/verify_commit_refs.py --commit-body "$COMMIT_BODY" --pr-body "$PR_BODY"
           else
             # On push to main, only the commit body is available.
             COMMIT_BODY=$(git log -1 --format="%B" HEAD)
+            printf '%s' "$COMMIT_BODY" > /tmp/pr-body.md
             python scripts/dev/verify_commit_refs.py --commit-body "$COMMIT_BODY"
           fi
+
+      - name: Check every reference the verifier cannot see
+        # The step above only sees references that are NOT inside backticks.
+        # This one counts what the body actually carries and checks EVERY
+        # reference against the tree -- the visible ones and the hidden ones --
+        # so a body whose references are all backticked is not reported as
+        # verified when nothing was checked.
+        #
+        # It also PRINTS the split ("the repo verifier can SEE: N"), so the
+        # partial coverage is visible in the log rather than implied.
+        run: python scripts/dev/check_pr_refs.py --body /tmp/pr-body.md --repo-root .
 
   # Job 5: bbf-flip-rules-verify. Enforces the mechanical subset of
   # docs/16_audit/BBF-FLIP-PROCESS-RULES.md: every SHA cited in the

@@ -50,6 +50,100 @@ jobs:
       - name: Check the Tauri npm/crate version axis
         run: python scripts/dev/check_tauri_version_axis.py
 
+  # The sidecar's file name is written down TWICE -- in the JS builder
+  # (`apps/desktop/scripts/build-sidecar.mjs`) and in the Rust consumer
+  # (`apps/desktop/src-tauri/src/sidecar.rs`) -- and nothing checked that they
+  # agree. `verify_tauri_installers.py` asserts the MSI and the NSIS
+  # installer were produced; it never asserts anything about the sidecar
+  # payload. So a rename on either side left the build green, both
+  # installers present, and the packaged app unable to find its backend.
+  #
+  # This job is STATIC: it reads the two sources and the repository's own
+  # `tauri.conf.json`. It needs no Rust toolchain and no build, so it is
+  # cheap enough to run on every push. The bundle-payload half of the
+  # check runs in the Windows installer job, where a bundle exists.
+  sidecar-name-contract:
+    name: sidecar name contract
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Prove the sidecar name-contract check can fail
+        # THE NON-VACUITY CHECK, and it runs BEFORE the real check on purpose.
+        #
+        # A check that has never been seen failing is not yet a check. This
+        # runs the same tracked script against broken fixtures and asserts it
+        # REJECTS them. Without this step, a script whose checks were
+        # silently broken (a regex that matched nothing, a comparison that
+        # compared a thing to itself) would report success forever.
+        run: python scripts/dev/verify_sidecar_payload.py --self-test
+
+      - name: Check the sidecar name contract
+        run: python scripts/dev/verify_sidecar_payload.py
+
+  # FU-55 (2026-12-14): updates are OUT OF BAND (Option A). The desktop app
+  # ships no auto-updater surface at all - no update check, no update menu
+  # entry, no plugin registration, no updater capability - and no signed
+  # artifact is claimed. This job keeps it that way: the self-test first
+  # (a check that has never been seen failing is not yet a check), then the
+  # check itself. The security-strategy reconciliation is part of the check,
+  # so the policy cannot silently stop saying what the code does.
+  no-auto-updater:
+    name: no auto-updater surface
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Prove the no-auto-updater check can fail
+        # THE NON-VACUITY CHECK, and it runs BEFORE the real check on purpose.
+        # It points the same tracked functions at broken fixtures (a
+        # reintroduced updater import, a claimed signed artifact, a removed
+        # policy reconciliation) and asserts they are REJECTED.
+        run: python scripts/dev/verify_no_auto_updater.py --self-test
+
+      - name: Check that no auto-updater surface ships
+        run: python scripts/dev/verify_no_auto_updater.py
+
+  self-hosting-doc:
+    name: self-hosting doc matches the tree
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Prove the self-hosting doc check can fail
+        # THE NON-VACUITY CHECK, and it runs BEFORE the real check on
+        # purpose. It points the same tracked functions at broken fixtures
+        # (a missing document, a dropped CORS origin, a wrong data-dir
+        # variable, a missing announce-host setting, a wrong default port,
+        # a wrong re-read interval, a tree that ships an updater, and a
+        # reference to a file that does not exist) and asserts they are
+        # REJECTED.
+        run: python scripts/dev/verify_self_hosting_doc.py --self-test
+
+      - name: Check that the self-hosting doc matches the tree
+        run: python scripts/dev/verify_self_hosting_doc.py
+
   # FU-4: openapi-typescript codegen CI check. Regenerates the
   # frontend's api.ts from the backend's OpenAPI schema and fails if
   # the committed file is stale. Per the directive: D3 (PR-time
@@ -155,6 +249,121 @@ jobs:
   # ran, and it was never registered with Actions. This job closes that gap
   # now that both commands actually pass locally (vitest e2e exclusion +
   # globalThis fetch mock + oxfmt enforcement landed in BBF-104's follow-up).
+
+  # FU-54 (2026-12-13): the protocol's JSON Schemas are GENERATED from the
+  # Pydantic models in libs/chess_coach/protocol_types/ and committed under
+  # specs/v1.0/schemas/ (see specs/v1.0/schemas/README.md, which also forbids
+  # hand-edits and states that "the CI build asserts that the schemas committed
+  # here match the regenerated set").
+  #
+  # That assertion did not exist, so a model change could land without the
+  # published schemas changing -- the published contract would silently drift
+  # from the implementation it claims to describe. This job closes that.
+  #
+  # Same shape as the FU-4 frontend-types-codegen job: regenerate and diff, so
+  # the committed file is proven to match the source, not merely present.
+  protocol-schemas-codegen:
+    name: protocol schemas codegen
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      # `uv sync --extra dev` (not `pip install -e '.[dev]'`) so the schema
+      # this job regenerates comes from the versions in `uv.lock`. The same
+      # reasoning the FU-4 codegen job records: pip resolves `fastapi>=0.110`
+      # to the NEWEST matching release at run time and ignores the lockfile,
+      # so the generated schema - and therefore the committed one - would
+      # depend on WHEN the job ran.
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "latest"
+
+      - name: Sync deps via uv (uses uv.lock for reproducibility)
+        run: uv sync --extra dev
+
+      # The self-test first: it proves the check DETECTS a drifted and a
+      # missing committed schema. A gate that has only ever said "OK" is not
+      # evidence that it can fail.
+      - name: Prove the schema check detects drift
+        run: uv run --no-sync python tools/gen/regen_schemas.py --self-test
+
+      - name: Verify the committed schemas match the models
+        run: uv run --no-sync python tools/gen/regen_schemas.py --check
+
+  # FU-53 (2026-12-13): the protocol's reference test vectors (§14) are
+  # GENERATED from the published JSON Schemas and the protocol's own §4/§5/§10
+  # tables, and committed under specs/v1.0/tests/ (see
+  # specs/v1.0/tests/README.md, which forbids hand-edits for the same reason
+  # the schemas README gives: a hand-written vector would be a second, silent
+  # copy of the contract).
+  #
+  # Same shape as the schema codegen job above: regenerate and diff, so the
+  # committed vector is proven to match its source, not merely present.
+  protocol-vectors-codegen:
+    name: protocol vectors codegen
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "latest"
+
+      - name: Sync deps via uv (uses uv.lock for reproducibility)
+        run: uv sync --extra dev
+
+      # The vectors are derived from the schemas, so a schema change that is
+      # not reflected in the committed vectors must fail the build.
+      - name: Verify the committed vectors match the schemas and the spec
+        run: uv run --no-sync python tools/gen/regen_vectors.py --check
+
+      # The coverage check reads the protocol's OWN tables and the backend's
+      # OWN OpenAPI document as two independent sources, and reports where
+      # they disagree. It FAILS when a served-and-named endpoint has no
+      # vector, or when a topic has no vector; it REPORTS the
+      # named-but-unserved gap, because that is a backend-implementation task
+      # rather than a vector-authoring one.
+      - name: Measure the protocol/backend agreement the vectors rest on
+        run: uv run --no-sync python tools/gen/check_vector_coverage.py
+
+      # FU-56 (2026-12-14): the trace linter validates any captured trace
+      # against the published JSON Schemas. It is the FIRST gate in CI that
+      # checks the committed vectors against the SCHEMAS THEMSELVES, rather
+      # than against the generator that produced them.
+      #
+      # That independence is the whole point. The drift gate compares the
+      # committed vectors against regen_vectors.py's own output, so a broken
+      # generator is self-consistent and permanently green -- and it WAS
+      # broken: _example_from_schema did not resolve $ref, so 16 committed
+      # vectors shipped instances ({"error": {}}) that violate the schemas
+      # they name. No gate could see it, because every gate compared the
+      # vectors to the same broken source.
+      #
+      # The self-test runs FIRST: it proves the linter DETECTS a broken trace
+      # before its green result is trusted. A gate that has only ever said "OK"
+      # is not evidence that it can fail.
+      - name: Prove the trace linter detects a broken trace
+        run: uv run --no-sync python tools/gen/validate_trace.py --self-test
+
+      - name: Validate the committed vectors against the published schemas
+        run: uv run --no-sync python tools/gen/validate_trace.py --trace-dir specs/v1.0/tests/cases
+
   frontend-lint-test:
     name: frontend lint + test
     runs-on: ubuntu-latest
@@ -759,7 +968,7 @@ jobs:
         # scripts/ paths are also checked; per
         # [tool.ruff.lint.per-file-ignores] the S (security) and
         # ASYNC rules are silenced for tests/.
-        run: ruff check libs services apps/cli tests scripts
+        run: ruff check libs services apps/cli tests scripts tools
 
   gold-package-artifacts:
     name: gold package clean-install gate
@@ -1280,7 +1489,31 @@ jobs:
         # failure here means the Rust side did not produce a shippable
         # artifact, which is exactly the regression this job exists to
         # catch.
+        #
+        # This assertion runs BEFORE the sidecar-payload one, so a payload
+        # problem cannot mask an installer problem (a failing step skips the
+        # ones after it).
         run: python scripts/dev/verify_tauri_installers.py
+
+      - name: Assert the sidecar payload the bundler consumed exists
+        # The installer assertion above asserts that the MSI and the NSIS
+        # setup executable were PRODUCED. It does not assert that the
+        # sidecar payload the bundler consumed is the one the desktop app
+        # looks for -- the name is written down twice, in the JS builder and
+        # in the Rust consumer, and a rename on either side would leave this
+        # job green with a packaged app that cannot find its backend.
+        #
+        # The static half of the check (the two names agreeing with
+        # `bundle.externalBin`) is the `sidecar name contract` job; this step
+        # adds the half that needs a build.
+        #
+        # The directory inspected is the Cargo manifest directory, because
+        # that is where `build-sidecar.mjs` writes the payload and where
+        # Tauri resolves `bundle.externalBin` against. The bundler strips the
+        # target triple when it copies the payload into the installed app,
+        # so the payload inside the bundle carries the BARE name -- which is
+        # why the bundle directory is NOT what this step inspects.
+        run: python scripts/dev/verify_sidecar_payload.py --bin-dir apps/desktop/src-tauri
 
 
   mypy:
@@ -1330,7 +1563,7 @@ jobs:
         # job establishes mypy at 0 errors as a required CI gate.
         # `uv run` ensures mypy is invoked from the venv created
         # by `uv sync` (avoids exit code 127 = command not found).
-        run: uv run mypy libs services apps/cli --no-incremental
+        run: uv run mypy libs services apps/cli tools --no-incremental
 
   coverage:
     name: pytest-cov baseline

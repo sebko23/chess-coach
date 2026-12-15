@@ -1,0 +1,99 @@
+{
+  "$id": "https://raw.githubusercontent.com/sebko23/chess-coach/main/specs/v1.0/schemas/job.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Protocol \u00a74.2 job shape.\n\nThe spec's shape::\n\n    {\n      \"job_id\": \"<uuid7>\",\n      \"kind\": \"engine.analyze_game\" | \"narration.generate\" | \"book.ingest\" | ...,\n      \"status\": \"queued\" | \"running\" | \"completed\" | \"failed\" | \"cancelled\",\n      \"created_at\": \"...\",\n      \"started_at\": \"...|null\",\n      \"completed_at\": \"...|null\",\n      \"progress\": 0.0,\n      \"result\": { ... | null },\n      \"error\": { ... | null }\n    }",
+  "properties": {
+    "completed_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Completion timestamp; null until terminal.",
+      "title": "Completed At"
+    },
+    "created_at": {
+      "description": "Creation timestamp (ISO 8601).",
+      "title": "Created At",
+      "type": "string"
+    },
+    "error": {
+      "anyOf": [
+        {},
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Error detail; null unless failed.",
+      "title": "Error"
+    },
+    "job_id": {
+      "description": "UUIDv7 job identifier.",
+      "title": "Job Id",
+      "type": "string"
+    },
+    "kind": {
+      "description": "Job kind, e.g. 'engine.analyze_game'.",
+      "title": "Kind",
+      "type": "string"
+    },
+    "progress": {
+      "default": 0.0,
+      "description": "Progress in [0, 1].",
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Progress",
+      "type": "number"
+    },
+    "result": {
+      "anyOf": [
+        {},
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Job result; null unless completed.",
+      "title": "Result"
+    },
+    "started_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Start timestamp; null while queued.",
+      "title": "Started At"
+    },
+    "status": {
+      "description": "Job lifecycle state.",
+      "enum": [
+        "queued",
+        "running",
+        "completed",
+        "failed",
+        "cancelled"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "job_id",
+    "kind",
+    "status",
+    "created_at"
+  ],
+  "title": "job",
+  "type": "object"
+}

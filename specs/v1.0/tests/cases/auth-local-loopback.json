@@ -1,0 +1,11 @@
+{
+  "assertions": [
+    {
+      "kind": "auth_mode",
+      "mode": "local_loopback"
+    }
+  ],
+  "category": "auth",
+  "id": "auth-local-loopback",
+  "mode": "local_loopback"
+}

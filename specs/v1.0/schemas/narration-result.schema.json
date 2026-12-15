@@ -1,0 +1,85 @@
+{
+  "$id": "https://raw.githubusercontent.com/sebko23/chess-coach/main/specs/v1.0/schemas/narration-result.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Response from POST /v1/narration/explain.\n\nContains the validated narration text and a compact analysis summary\n(not the raw AnalysisResult dump \u2014 the frontend gets what it needs).",
+  "properties": {
+    "best_move": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Best move in UCI notation (e.g. 'e2e4'). Populated only when narration is engine-backed; None for template/LLM-only paths.",
+      "title": "Best Move"
+    },
+    "corpus_entry_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The v2 narrative corpus entry (NG-v2-NNNN) whose narrative_explanation grounded this narration. None when no FEN match in the corpus.",
+      "title": "Corpus Entry Id"
+    },
+    "depth_reached": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Max engine depth reached. Populated only when narration is engine-backed; None for template/LLM-only paths.",
+      "title": "Depth Reached"
+    },
+    "fen": {
+      "description": "Position that was analysed",
+      "title": "Fen",
+      "type": "string"
+    },
+    "narration": {
+      "description": "Grounded coaching narration",
+      "title": "Narration",
+      "type": "string"
+    },
+    "pv_moves": {
+      "description": "Top PV line moves in UCI notation (e.g. [\"e2e4\", \"e7e5\"])",
+      "items": {
+        "type": "string"
+      },
+      "title": "Pv Moves",
+      "type": "array"
+    },
+    "pv_moves_san": {
+      "description": "Top PV line moves in SAN notation (e.g. [\"e4\", \"e5\", \"Nf3\"]), human-display-only. Authoritative on the wire is pv_moves (UCI); SAN here is never authoritative (specs/v1.0/chess-coach-protocol-v1.md:42). Length matches pv_moves 1:1.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Pv Moves San",
+      "type": "array"
+    },
+    "score_display": {
+      "description": "Human-readable score, e.g. '+0.38' or 'mate in 2'",
+      "title": "Score Display",
+      "type": "string"
+    }
+  },
+  "required": [
+    "fen",
+    "narration",
+    "score_display",
+    "pv_moves"
+  ],
+  "title": "narration-result",
+  "type": "object"
+}

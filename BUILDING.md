@@ -412,6 +412,17 @@ If you received a binary distribution of CHESS COACH and the corresponding sourc
 
 A conformance test suite (`specs/v1.0/tests/`) exists to verify that any backend or GUI build complies with the published protocol. Run it after building:
 
+**Correction (2026-12-13, doc-drift fix-up):** the previous text stated, as
+present fact, that a conformance test suite exists at `specs/v1.0/tests/` and
+that it verifies protocol compliance. Verified against the tree at `e90c6c14`:
+`specs/v1.0/tests/` contains only a `README.md` -- there are NO reference test
+vectors, and the protocol itself marks the section as a sketch
+(`specs/v1.0/chess-coach-protocol-v1.md` §14: "Reference Test Vectors (sketch
+-- full vectors at v1.0 final)"). There is therefore no suite to run, and the
+command below has nothing to execute. The original text is preserved above as
+the historical statement of what was true when it was written. Authoring the
+vectors is tracked as FU-53.
+
 ```bash
 python -m chess_coach.testkit.run_conformance --target backend --base-url http://127.0.0.1:8765
 ```

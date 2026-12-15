@@ -1,0 +1,792 @@
+{
+  "cases": [
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "engine"
+        },
+        {
+          "keys": [
+            "engine_id",
+            "name",
+            "version",
+            "path",
+            "state"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-get-engines",
+      "method": "GET",
+      "path_shape": "/engines",
+      "payload": {
+        "engine_id": "example",
+        "name": "example",
+        "path": "example",
+        "state": "ready",
+        "version": "example"
+      },
+      "role": "response",
+      "schema": "engine",
+      "schema_sha256": "c5487fcc33182d0208a7de34791f6f2d0e9a3cf981ed99170f42b2300d08a9ef"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "engine"
+        },
+        {
+          "keys": [
+            "engine_id",
+            "name",
+            "version",
+            "path",
+            "state"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-get-engines-by-id",
+      "method": "GET",
+      "path_shape": "/engines/{}",
+      "payload": {
+        "engine_id": "example",
+        "name": "example",
+        "path": "example",
+        "state": "ready",
+        "version": "example"
+      },
+      "role": "response",
+      "schema": "engine",
+      "schema_sha256": "c5487fcc33182d0208a7de34791f6f2d0e9a3cf981ed99170f42b2300d08a9ef"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "game"
+        },
+        {
+          "keys": [
+            "id",
+            "pgn",
+            "created_at"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-get-games",
+      "method": "GET",
+      "path_shape": "/games",
+      "payload": {
+        "created_at": "example",
+        "id": "example",
+        "pgn": "example"
+      },
+      "role": "response",
+      "schema": "game",
+      "schema_sha256": "4bf667083f22fb06b617fc8064d7d788adfdd53ffad28ea56f01db12ae367b81"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "analyze-request"
+        },
+        {
+          "keys": [
+            "fen"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-post-analysis-positions",
+      "method": "POST",
+      "path_shape": "/analysis/positions",
+      "payload": {
+        "fen": "example"
+      },
+      "role": "request",
+      "schema": "analyze-request",
+      "schema_sha256": "bc5981671bb2d3332dd1a671206839d727e48b9519e27c2da2948044dc7ec420"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "analyze-request"
+        },
+        {
+          "keys": [
+            "fen"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-post-engines-by-id-analyze",
+      "method": "POST",
+      "path_shape": "/engines/{}/analyze",
+      "payload": {
+        "fen": "example"
+      },
+      "role": "request",
+      "schema": "analyze-request",
+      "schema_sha256": "bc5981671bb2d3332dd1a671206839d727e48b9519e27c2da2948044dc7ec420"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "ws-envelope"
+        },
+        {
+          "keys": [
+            "id",
+            "ts",
+            "type",
+            "topic"
+          ],
+          "kind": "required_keys"
+        },
+        {
+          "kind": "schema",
+          "schema": "analyze-result"
+        }
+      ],
+      "category": "ws",
+      "id": "ws-engine",
+      "payload": {
+        "id": "example",
+        "topic": "example",
+        "ts": "example",
+        "type": "event"
+      },
+      "payload_example": {
+        "cpu_arch": "example",
+        "depth_reached": 1,
+        "engine_id": "example",
+        "engine_version": "example",
+        "fen": "example",
+        "multipv": 1,
+        "pvs": [
+          {
+            "depth": 1,
+            "moves": [
+              "example"
+            ],
+            "multipv": 1,
+            "score": {
+              "kind": "cp",
+              "value": 0
+            }
+          }
+        ],
+        "settings_hash": "example",
+        "thread_count": 1
+      },
+      "payload_schema": "analyze-result",
+      "payload_schema_sha256": "131184eed1fd83dab52b7c9fcb627081f3740fd50b7d2fdfcda84de8e669927d",
+      "schema": "ws-envelope",
+      "schema_sha256": "883e8aae4d02d24cca58f90cd5303e029f8e68fbd85dca5697ea397b6ebf0119",
+      "subscribe_frame": {
+        "correlation_id": "corr-0001",
+        "topic": "engine.<job_id>",
+        "type": "subscribe"
+      },
+      "topic": "engine.{}",
+      "topic_shape": "engine.{}"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "ws-envelope"
+        },
+        {
+          "keys": [
+            "id",
+            "ts",
+            "type",
+            "topic"
+          ],
+          "kind": "required_keys"
+        },
+        {
+          "kind": "schema",
+          "schema": "job"
+        }
+      ],
+      "category": "ws",
+      "id": "ws-jobs",
+      "payload": {
+        "id": "example",
+        "topic": "example",
+        "ts": "example",
+        "type": "event"
+      },
+      "payload_example": {
+        "created_at": "example",
+        "job_id": "example",
+        "kind": "example",
+        "status": "queued"
+      },
+      "payload_schema": "job",
+      "payload_schema_sha256": "022677606d46d30016daf31f3ab32be9e3bed1cbc3ad0e8df2fc9730d0130f36",
+      "schema": "ws-envelope",
+      "schema_sha256": "883e8aae4d02d24cca58f90cd5303e029f8e68fbd85dca5697ea397b6ebf0119",
+      "subscribe_frame": {
+        "correlation_id": "corr-0001",
+        "topic": "jobs.<job_id>",
+        "type": "subscribe"
+      },
+      "topic": "jobs.{}",
+      "topic_shape": "jobs.{}"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "ws-envelope"
+        },
+        {
+          "keys": [
+            "id",
+            "ts",
+            "type",
+            "topic"
+          ],
+          "kind": "required_keys"
+        },
+        {
+          "kind": "schema",
+          "schema": "narration-result"
+        }
+      ],
+      "category": "ws",
+      "id": "ws-narration",
+      "payload": {
+        "id": "example",
+        "topic": "example",
+        "ts": "example",
+        "type": "event"
+      },
+      "payload_example": {
+        "fen": "example",
+        "narration": "example",
+        "pv_moves": [
+          "example"
+        ],
+        "score_display": "example"
+      },
+      "payload_schema": "narration-result",
+      "payload_schema_sha256": "c781d5f9953002b4fbbf54ba6c12846e41867537297014078f3aefa49f4a57a1",
+      "schema": "ws-envelope",
+      "schema_sha256": "883e8aae4d02d24cca58f90cd5303e029f8e68fbd85dca5697ea397b6ebf0119",
+      "subscribe_frame": {
+        "correlation_id": "corr-0001",
+        "topic": "narration.<job_id>",
+        "type": "subscribe"
+      },
+      "topic": "narration.{}",
+      "topic_shape": "narration.{}"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "ws-envelope"
+        },
+        {
+          "keys": [
+            "id",
+            "ts",
+            "type",
+            "topic"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "ws",
+      "id": "ws-system-health",
+      "payload": {
+        "id": "example",
+        "topic": "example",
+        "ts": "example",
+        "type": "event"
+      },
+      "schema": "ws-envelope",
+      "schema_sha256": "883e8aae4d02d24cca58f90cd5303e029f8e68fbd85dca5697ea397b6ebf0119",
+      "subscribe_frame": {
+        "correlation_id": "corr-0001",
+        "topic": "system.health",
+        "type": "subscribe"
+      },
+      "topic": "system.health",
+      "topic_shape": "system.health"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "ws-envelope"
+        },
+        {
+          "keys": [
+            "id",
+            "ts",
+            "type",
+            "topic"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "ws",
+      "id": "ws-system-log",
+      "payload": {
+        "id": "example",
+        "topic": "example",
+        "ts": "example",
+        "type": "event"
+      },
+      "schema": "ws-envelope",
+      "schema_sha256": "883e8aae4d02d24cca58f90cd5303e029f8e68fbd85dca5697ea397b6ebf0119",
+      "subscribe_frame": {
+        "correlation_id": "corr-0001",
+        "topic": "system.log.<level>",
+        "type": "subscribe"
+      },
+      "topic": "system.log.{}",
+      "topic_shape": "system.log.{}"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "auth_required",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "auth_required",
+      "id": "error-auth-required",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "auth_token_rotated",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "auth_token_rotated",
+      "id": "error-auth-token-rotated",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "not_found",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "not_found",
+      "id": "error-not-found",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "invalid_argument",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "invalid_argument",
+      "id": "error-invalid-argument",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "engine_not_installed",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "engine_not_installed",
+      "id": "error-engine-not-installed",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "engine_busy",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "engine_busy",
+      "id": "error-engine-busy",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "engine_budget_exceeded",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "engine_budget_exceeded",
+      "id": "error-engine-budget-exceeded",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "job_not_found",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "job_not_found",
+      "id": "error-job-not-found",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "job_cancelled",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "job_cancelled",
+      "id": "error-job-cancelled",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "narration_grounding_failed",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "narration_grounding_failed",
+      "id": "error-narration-grounding-failed",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "llm_budget_exhausted",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "llm_budget_exhausted",
+      "id": "error-llm-budget-exhausted",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "llm_provider_unavailable",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "llm_provider_unavailable",
+      "id": "error-llm-provider-unavailable",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "rate_limited",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "rate_limited",
+      "id": "error-rate-limited",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "unsupported_protocol_version",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "unsupported_protocol_version",
+      "id": "error-unsupported-protocol-version",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "internal_error",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "internal_error",
+      "id": "error-internal-error",
+      "payload": {
+        "error": {
+          "code": "example",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "auth_mode",
+          "mode": "bearer_token"
+        }
+      ],
+      "category": "auth",
+      "id": "auth-bearer-token",
+      "mode": "bearer_token"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "auth_mode",
+          "mode": "local_loopback"
+        }
+      ],
+      "category": "auth",
+      "id": "auth-local-loopback",
+      "mode": "local_loopback"
+    }
+  ],
+  "coverage": {
+    "auth_modes_covered": [
+      "bearer_token",
+      "local_loopback"
+    ],
+    "error_codes_covered": [
+      "auth_required",
+      "auth_token_rotated",
+      "engine_budget_exceeded",
+      "engine_busy",
+      "engine_not_installed",
+      "internal_error",
+      "invalid_argument",
+      "job_cancelled",
+      "job_not_found",
+      "llm_budget_exhausted",
+      "llm_provider_unavailable",
+      "narration_grounding_failed",
+      "not_found",
+      "rate_limited",
+      "unsupported_protocol_version"
+    ],
+    "http_endpoints_covered": [
+      "GET /engines",
+      "GET /engines/{}",
+      "GET /games",
+      "POST /analysis/positions",
+      "POST /engines/{}/analyze"
+    ],
+    "ws_topics_covered": [
+      "engine.{}",
+      "jobs.{}",
+      "narration.{}",
+      "system.health",
+      "system.log.{}"
+    ]
+  },
+  "generated_by": "tools/gen/regen_vectors.py",
+  "protocol_version": "1.0",
+  "spec": "specs/v1.0/chess-coach-protocol-v1.md",
+  "spec_sha256": "22435f465ae4d937543362f3ad238c3ff346fb42b1e512c2555884f588fe7be7"
+}

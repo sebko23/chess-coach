@@ -1,0 +1,63 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "ws-envelope"
+    },
+    {
+      "keys": [
+        "id",
+        "ts",
+        "type",
+        "topic"
+      ],
+      "kind": "required_keys"
+    },
+    {
+      "kind": "schema",
+      "schema": "analyze-result"
+    }
+  ],
+  "category": "ws",
+  "id": "ws-engine",
+  "payload": {
+    "id": "example",
+    "topic": "example",
+    "ts": "example",
+    "type": "event"
+  },
+  "payload_example": {
+    "cpu_arch": "example",
+    "depth_reached": 1,
+    "engine_id": "example",
+    "engine_version": "example",
+    "fen": "example",
+    "multipv": 1,
+    "pvs": [
+      {
+        "depth": 1,
+        "moves": [
+          "example"
+        ],
+        "multipv": 1,
+        "score": {
+          "kind": "cp",
+          "value": 0
+        }
+      }
+    ],
+    "settings_hash": "example",
+    "thread_count": 1
+  },
+  "payload_schema": "analyze-result",
+  "payload_schema_sha256": "131184eed1fd83dab52b7c9fcb627081f3740fd50b7d2fdfcda84de8e669927d",
+  "schema": "ws-envelope",
+  "schema_sha256": "883e8aae4d02d24cca58f90cd5303e029f8e68fbd85dca5697ea397b6ebf0119",
+  "subscribe_frame": {
+    "correlation_id": "corr-0001",
+    "topic": "engine.<job_id>",
+    "type": "subscribe"
+  },
+  "topic": "engine.{}",
+  "topic_shape": "engine.{}"
+}

@@ -243,18 +243,164 @@ Added exit criteria:
 
 ### Phase 1 — additional exit criteria
 
-- [ ] `CONTRIBUTING.md`, `CLA-ICLA.md`, `CLA-CCLA.md` published in repo root.
-- [ ] CLA-bot or `cla-assistant.io` wired into CI as a hard merge gate for the Backend codebase.
-- [ ] `BUILDING.md` published with reproducible GUI build instructions.
-- [ ] `chess-coach-protocol-v1.md` published as protocol v1.0.0 (final, post-counsel-review).
-- [ ] JSON Schema documents for every payload (§15 of the protocol) committed under `specs/v1.0/schemas/`.
+- [x] `CONTRIBUTING.md`, `CLA-ICLA.md`, `CLA-CCLA.md` published in repo root.
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked. Verified
+  against the tree at `e90c6c14`: all three files are in the repo root --
+  `CONTRIBUTING.md` (9,551 bytes), `CLA-ICLA.md` (9,082 bytes) and `CLA-CCLA.md`
+  (5,580 bytes). The original unchecked box is preserved in this project's
+  correction convention above.
+- [x] CLA-bot or `cla-assistant.io` wired into CI as a hard merge gate for the Backend codebase.
+  **Correction (2026-12-15, the gate is INSTALLED and ENFORCED).** The box is now
+  checked. Measured on 2026-12-15:
+  - the `cla-assistant` App (id `128106`) is installed on `sebko23/chess-coach`,
+    *Only select repositories* -> that repository alone;
+  - the App created webhook `725334849` (active; events `pull_request`,
+    `merge_group`);
+  - `main` REQUIRES the status check `license/cla`, bound to app_id `128106`;
+  - the individual CLA gist is linked to the repository; both gists are public;
+  - **the gate is proved in both directions**: a PR whose head had no
+    `license/cla` status was `mergeable_state: blocked`, and was released once
+    the App posted the status. Both control PRs and their branches were closed
+    and deleted.
+
+  **What remains is the CLA TEXT, not the gate.** The linked text is still the
+  TEMPLATE; `CLA-ICLA.md` carries `[PROJECT ENTITY]` and `[JURISDICTION TO BE
+  CHOSEN BY PROJECT OWNER]`, and `CLA-CCLA.md` carries `[PROJECT ENTITY]` and
+  `[PROJECT EMAIL — TO BE SET]`. The counsel review that resolves those is
+  scoped in `docs/16_audit/CLA-COUNSEL-REVIEW-PACKAGE-2026-12-15.md`; when it
+  lands, the two gists must be **updated** (not recreated) so their ids persist
+  and the App re-asks signers.
+
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked and read as
+  "nothing done". Verified against the tree at `e90c6c14`: the IN-REPO scope is
+  complete -- `CONTRIBUTING.md` has a "Contributor License Agreement (CLA)" section
+  pointing contributors at the signing UI, and `docs/16_audit/BBF-cla-bot-wire.md`
+  records the plan, the owner's install instructions and a post-merge verification
+  protocol. The remaining step is the `cla-assistant` GitHub App being INSTALLED on
+  `sebko23/chess-coach`, which `CONTRIBUTING.md` records as a project-owner action
+  requiring org-owner privileges, not a code change. The box therefore stays
+  unchecked, but the reason is now recorded: it is blocked on the owner, not on
+  work.
+  **Correction (2026-12-14, CLA gate re-derivation).** Two of the four out-of-repo
+  steps are now DONE, and the blocker is NOT what this correction recorded.
+  **Step 2 (the Gists) is done**: `cla-individual.md`
+  (https://gist.github.com/sebko23/57d644249997ff6a4d53ebdb930a8a72) and
+  `cla-corporate.md`
+  (https://gist.github.com/sebko23/ec0e7082fa48edb3f191e052bd0782ce) exist, are
+  public, and their content is byte-identical to the committed `CLA-ICLA.md` and
+  `CLA-CCLA.md` (sha256 `19eef4c66f72b5e7…` and `34feb1bbd8a20a20…`). They carry
+  the current TEMPLATE text and must be republished once counsel review ships.
+  **The blocker is a browser sign-in, not an org-owner grant**: the repo is
+  PERSONAL (`owner.type` = `User`; there is no `sebko23` org), and the App
+  install is not reachable by the REST API for a user token (all three install
+  endpoints return 404; `GET /user/installations` returns 403 "must
+  authenticate with an access token authorized to a GitHub App"). The owner
+  installs it at `https://github.com/apps/cla-assistant/installations/new` and
+  selects the repository.
+  **One more fact the earlier correction missed**: `main` has NO branch
+  protection at all, so the `CLA` check must be ADDED as a required status
+  check -- but only after the App is installed and observed to post it. Adding
+  it first produced a gate nothing satisfies (PR #231 went `clean` -> `blocked`)
+  and was reverted. See `docs/16_audit/BBF-cla-bot-wire.md` for the measured
+  detail and the order to follow.
+- [x] `BUILDING.md` published with reproducible GUI build instructions.
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked. Verified
+  against the tree at `e90c6c14`: `BUILDING.md` exists (21,320 bytes) and carries
+  the reproducible GUI build instructions, including the Windows installer path
+  (`pnpm build` in `apps/desktop/`) and the prerequisites each step needs.
+- [x] `chess-coach-protocol-v1.md` published as protocol v1.0.0 (final, post-counsel-review).
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked. Verified
+  against the tree at `e90c6c14`: the protocol is published at
+  `specs/v1.0/chess-coach-protocol-v1.md` with **Document version 1.0.0** and
+  **Status: STABLE**, "Cleared for publication 2026-05-18 following OSS counsel
+  review (R1 and R2 applied)". It lives under `specs/v1.0/` rather than the repo
+  root; the criterion's substance -- published, v1.0.0, post-counsel-review -- is
+  met, and `specs/v1.0/README.md` is the index for that directory.
+- [x] JSON Schema documents for every payload (§15 of the protocol) committed under `specs/v1.0/schemas/`.
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked and the
+  reason was unrecorded. Verified against the tree at `e90c6c14`:
+  `specs/v1.0/schemas/` contains only a `README.md`, whose own text says
+  *"Schemas will be authored at Phase 1 once the Pydantic models exist."* There
+  are ZERO `*.schema.json` files. The models it was waiting for now exist
+  (`libs/chess_coach/protocol_types/`), so this is real work that was never
+  picked up, not a criterion that cannot apply. Tracked as FU-54.
+  **Correction (2026-12-14, box checked):** the criterion is now MET, and checked
+  against the tree rather than against the branch that shipped it. MEASURED: the
+  protocol's §15 Schema Index names **9** schema documents, and **9**
+  `*.schema.json` files are committed under `specs/v1.0/schemas/` -- and the two
+  sets are an **EXACT match**, not a superset: `analyze-request`,
+  `analyze-result`, `engine`, `error`, `game`, `job`, `narration-result`,
+  `position`, `ws-envelope`. They are GENERATED from the models and the CI job
+  `protocol schemas codegen` asserts the committed set matches the regenerated
+  set, so a model change cannot land without the published schemas changing.
+  Four of the nine needed models that did not exist and now do; see FU-54.
+  **The box was checked on `bbf/phase8-tail-doc-drift` (PR #231) -- it takes
+  effect on merge.**
 - [ ] Reference test vectors (§14 of the protocol) committed under `specs/v1.0/tests/`.
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked and the
+  reason was unrecorded. Verified against the tree at `e90c6c14`:
+  `specs/v1.0/tests/` contains only a `README.md`; there are no vectors. The
+  protocol itself marks the section as incomplete (§14: "Reference Test Vectors
+  (sketch -- full vectors at v1.0 final)"). Tracked as FU-53.
+  **Correction (2026-12-14, partially delivered -- the box stays UNCHECKED):** a
+  conformance suite now EXISTS under `specs/v1.0/tests/` (27 generated cases, with
+  the CI job `protocol vectors codegen` asserting them against the schemas), so the
+  "there are no vectors" half is now false. But the criterion names §14, and §14
+  asks for **50** HTTP pairs, **10** WS sessions including unsubscribe, **5**
+  narration jobs, and **a linter that validates a captured trace** against the
+  schemas. MEASURED: **5** HTTP cases, **5** WS cases with subscribe but **no**
+  unsubscribe frame, **0** narration jobs, and a **coverage reporter** where the
+  trace linter belongs. **The box stays unchecked** -- a shipped artifact is not a
+  criterion met; the criterion is compared against the artifact, and here it does
+  not match. The three gaps are filed separately (see the ledger) rather than left
+  implied done.
 
 ### Phase 8 — additional exit criteria
 
 - [ ] P2 verification: GUI built from source on a clean Windows VM using only `BUILDING.md`, installed, and run against the Backend without any difference from our signed build.
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked and the
+  reason was unrecorded. Verified against the tree at `e90c6c14`: this criterion
+  compares against "our signed build", and no signed build exists to compare
+  against -- `bundle.createUpdaterArtifacts` is `false` in
+  `apps/desktop/src-tauri/tauri.conf.json`, so there is no signing key and no
+  signed artifact. The criterion is blocked on a signing decision, not on code.
+  `docs/08_security/security-strategy.md` records the same requirement. Tracked
+  as FU-55.
 - [ ] User-visible documentation of update opt-out and self-hosting paths.
-- [ ] Source-availability obligations for bundled engine binaries (Stockfish) documented and linked in installer notes.
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked and the
+  reason was unrecorded. Verified against the tree at `e90c6c14`: there is no
+  user-facing document covering either path; the only mentions are passing
+  references in `docs/11_repo_structure/repository-structure.md`,
+  `docs/08_security/security-strategy.md` and audit briefs. The opt-out half is
+  currently moot -- with `createUpdaterArtifacts: false` there is no updater to
+  opt out of -- so this is blocked on the same updater/signing decision as the
+  criterion above. Tracked as FU-55.
+  **Correction (2026-12-14, FU-55 resolution):** the **self-hosting** half is
+  now documented -- `SELF-HOSTING.md` at the repository root is the user-facing
+  document (data directory, connection descriptor, the two topologies, the
+  limits, and how updates reach the user), and
+  `scripts/dev/verify_self_hosting_doc.py` guards every claim it makes against
+  the tree (CI job `self-hosting-doc`). The **opt-out** half has no
+  user-facing document because there is no updater to opt out of: with
+  updates out of band, section 5 of `SELF-HOSTING.md` states that no updater
+  ships and that updates arrive out of band. The box therefore stays
+  **UNCHECKED**: the criterion asks for documentation of an opt-out that does
+  not exist, and a criterion is met when its own text is satisfied -- the
+  self-hosting path is documented, the opt-out path is satisfied vacuously,
+  and shipping an updater later would require the documentation to be written
+  then.
+- [x] Source-availability obligations for bundled engine binaries (Stockfish) documented and linked in installer notes.
+  **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked. Verified
+  against the tree at `e90c6c14`: the obligations are documented in
+  `BUILDING.md` (the source-availability table, naming every GPL component and
+  how to obtain the corresponding source) and in `LICENSING.md` ("GPL-3.0 §6
+  (Installation Information) compliance"). The installer notes they were to be
+  "linked in" did not exist -- the table pointed at `infra/installer/COMPONENTS.md`,
+  which was absent -- and that file has now been authored. The correction that
+  file carries also records that NO engine binary is bundled: the gateway
+  resolves Stockfish at runtime from `CHESS_COACH_STOCKFISH_PATH` or `PATH`
+  (`services/chess_coach/gateway/app.py:136-140`), and `data/engines/` tracks
+  only a `.gitkeep`.
 
 ---
 

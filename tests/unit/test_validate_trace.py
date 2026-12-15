@@ -1,0 +1,191 @@
+"""Tests for the captured-trace linter (FU-56).
+
+Protocol §14 asks for *a linter that consumes the JSON Schemas (§15) and
+validates any captured trace*. This suite pairs each test with the failure it
+exists to catch, and includes the POSITIVE direction: a guard that rejected
+everything would pass a suite with no negative controls.
+
+The linter's own ``--self-test`` proves the same thing from inside the tool;
+this suite proves it from OUTSIDE, against the committed tree and the CI
+wiring.
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+GEN = REPO / "tools" / "gen"
+LINTER = GEN / "validate_trace.py"
+CASES = REPO / "specs" / "v1.0" / "tests" / "cases"
+
+sys.path.insert(0, str(GEN))
+
+
+def _run(args: list[str], cwd: Path = REPO) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, *args],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        check=False,
+    )
+
+
+# ------------------------------------------------- the committed vectors pass
+
+
+def test_the_committed_vectors_validate_against_the_schemas() -> None:
+    """POSITIVE: every committed vector satisfies the schema it names.
+
+    This is the assertion that would have caught the FU-56 generator defect:
+    the vectors used to ship ``{"error": {}}`` -- an instance that violates the
+    error schema's own ``required`` list -- and the drift gate could not see
+    it, because the gate compares the committed vectors against the broken
+    generator's output and a broken generator is self-consistent.
+    """
+    result = _run(["tools/gen/validate_trace.py", "--trace-dir", str(CASES)])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "OK:" in result.stdout, result.stdout
+
+
+def test_the_linter_reports_its_denominator() -> None:
+    """The summary must name how many traces it validated AND how many it skipped.
+
+    A summary that only names the passing count can hide a linter that skipped
+    most of the input. The two auth vectors declare no schema, so the
+    denominator is 25 validated and 2 skipped out of 27.
+    """
+    result = _run(["tools/gen/validate_trace.py", "--trace-dir", str(CASES)])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "25 of 27" in result.stdout, result.stdout
+    assert "2 skipped" in result.stdout, result.stdout
+
+
+def test_the_linters_own_self_test_passes() -> None:
+    """The tool proves it can fail before anyone trusts a green result."""
+    result = _run(["tools/gen/validate_trace.py", "--self-test"])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "attacks rejected for the right reason" in result.stdout, result.stdout
+
+
+def test_the_self_test_count_matches_the_rejections_it_printed() -> None:
+    """The reported count must EQUAL the number of rejections printed.
+
+    A verdict that names a number different from the evidence it printed is
+    worse than no number at all: the reader has no way to tell which is
+    right, and the green result becomes unearned.
+
+    This assertion exists because the count WAS wrong. The summary reported
+    ``len(attacks)`` -- the number of entries in the attack LIST -- while the
+    unsupported-keyword check sat outside that list and was rejected by a
+    DIFFERENT code path (``_check_keywords``, not ``validate_trace``). So the
+    tool printed 8 rejections and reported 7.
+
+    The count is now derived from a counter every rejection path increments,
+    and this test pins the two against each other so they cannot drift again.
+    """
+    result = _run(["tools/gen/validate_trace.py", "--self-test"])
+    assert result.returncode == 0, result.stdout + result.stderr
+
+    printed = result.stdout.count("  rejected:")
+    reported = 0
+    for line in result.stdout.splitlines():
+        if "distinct attacks rejected" in line:
+            reported = int(line.split()[1])
+            break
+
+    assert reported > 0, result.stdout
+    assert reported == printed, (
+        f"the self-test reported {reported} attack(s) but printed {printed} "
+        f"rejection(s): the count must be derived from the rejections\n"
+        f"{result.stdout}"
+    )
+
+
+# ------------------------------------------------------- the linter bites
+
+
+def test_a_broken_trace_is_rejected() -> None:
+    """A trace that violates its schema must FAIL, not be skipped."""
+    broken = REPO / "specs" / "v1.0" / "tests" / "cases" / "zz-fu56-negative-control.json"
+    payload = {"error": {}}
+    broken.write_text(
+        json.dumps({"id": "zz-fu56-negative-control", "schema": "error", "payload": payload}),
+        encoding="utf-8",
+    )
+    try:
+        result = _run(["tools/gen/validate_trace.py", "--trace", str(broken)])
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert "missing required property" in result.stdout, result.stdout
+    finally:
+        broken.unlink(missing_ok=True)
+
+
+def test_the_committed_vectors_are_not_hand_edited() -> None:
+    """A hand-edited vector must be rejected by the linter, not accepted.
+
+    The vectors are GENERATED. This is the negative control for the positive
+    assertion above: it proves the linter reads the committed files and
+    validates their contents, rather than returning a constant.
+    """
+    case = CASES / "error-auth-required.json"
+    original = case.read_text(encoding="utf-8")
+    try:
+        doc = json.loads(original)
+        doc["payload"] = {"error": {}}
+        case.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+        result = _run(["tools/gen/validate_trace.py", "--trace-dir", str(CASES)])
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert "error-auth-required.json" in result.stdout, result.stdout
+    finally:
+        case.write_text(original, encoding="utf-8")
+
+
+def test_a_trace_declaring_no_schema_is_skipped_not_counted_as_a_pass() -> None:
+    """A schema-less trace must be SKIPPED -- never counted as a validated pass.
+
+    This is the vacuous-pass trap: a linter that silently ignores what it
+    cannot check would report "27 of 27 validate" while having checked 25.
+    """
+    result = _run(["tools/gen/validate_trace.py", "--trace-dir", str(CASES)])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "skipped" in result.stdout, result.stdout
+    assert "auth-bearer-token.json" in result.stdout, result.stdout
+
+
+def test_a_schema_using_an_unsupported_keyword_is_rejected() -> None:
+    """A schema the validator cannot fully implement must be REFUSED.
+
+    A linter that silently ignores a constraint it does not understand is worse
+    than one that refuses to run, because its green result is unearned.
+    """
+    probe = REPO / "specs" / "v1.0" / "tests" / "cases" / "zz-fu56-unsupported.json"
+    probe.write_text(
+        json.dumps({"id": "zz-fu56-unsupported", "schema": "error", "payload": {}}),
+        encoding="utf-8",
+    )
+    try:
+        # The real schemas are all within the supported subset, so this is
+        # proven through the tool's own --self-test, which feeds a schema using
+        # an unimplemented keyword ("pattern") and asserts it is refused.
+        result = _run(["tools/gen/validate_trace.py", "--self-test"])
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert "a schema using an unsupported keyword" in result.stdout, result.stdout
+    finally:
+        probe.unlink(missing_ok=True)
+
+
+# ------------------------------------------------------------- the CI wiring
+
+
+def test_the_trace_linter_is_wired_into_ci() -> None:
+    """The linter must be CI-WIRED -- an unwired tool is not a gate."""
+    workflow = (REPO / ".github" / "workflows" / "smoke.yml").read_text(encoding="utf-8")
+    assert "tools/gen/validate_trace.py" in workflow, (
+        "the trace linter is not wired into CI"
+    )

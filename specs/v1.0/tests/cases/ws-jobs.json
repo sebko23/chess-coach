@@ -1,0 +1,46 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "ws-envelope"
+    },
+    {
+      "keys": [
+        "id",
+        "ts",
+        "type",
+        "topic"
+      ],
+      "kind": "required_keys"
+    },
+    {
+      "kind": "schema",
+      "schema": "job"
+    }
+  ],
+  "category": "ws",
+  "id": "ws-jobs",
+  "payload": {
+    "id": "example",
+    "topic": "example",
+    "ts": "example",
+    "type": "event"
+  },
+  "payload_example": {
+    "created_at": "example",
+    "job_id": "example",
+    "kind": "example",
+    "status": "queued"
+  },
+  "payload_schema": "job",
+  "payload_schema_sha256": "022677606d46d30016daf31f3ab32be9e3bed1cbc3ad0e8df2fc9730d0130f36",
+  "schema": "ws-envelope",
+  "schema_sha256": "883e8aae4d02d24cca58f90cd5303e029f8e68fbd85dca5697ea397b6ebf0119",
+  "subscribe_frame": {
+    "correlation_id": "corr-0001",
+    "topic": "jobs.<job_id>",
+    "type": "subscribe"
+  },
+  "topic": "jobs.{}",
+  "topic_shape": "jobs.{}"
+}

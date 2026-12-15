@@ -237,6 +237,32 @@ External OSS counsel (see `docs/13_review_response/legal-opinion-integration.md`
 5. `BUILDING.md` (to be authored at gate-1) **MUST** be sufficient for a competent developer to build a runnable GUI binary from published source on commodity hardware with free tools.
 6. Bundled engine binaries (Stockfish) honor their own GPL-3.0 source-availability obligations via documented upstream links.
 
+**FU-55 (2026-12-14) - reconciliation of P2 rules 2 and 3 (updates are out of band).**
+The owner's decision of 2026-12-14 is **Option A: updates are distributed OUT OF
+BAND**. The desktop app therefore ships **no auto-updater at all**: it does not
+check for updates, it has no "check for updates" menu entry, it does not
+register the updater plugin, and it does not hold the updater capability.
+
+* P2 rule 2 (the auto-updater **MUST** be disablable) is satisfied **vacuously**:
+  there is no auto-updater to disable, so no Settings toggle and no config-file
+  flag are needed.
+* P2 rule 3 (the user **MUST** be able to point the auto-updater at a different
+  update server) is satisfied **vacuously** for the same reason: there is no
+  updater endpoint to point anywhere.
+* P2 rule 1 is unaffected: the GUI binary runs with no signature check on the
+  binary itself, and no update manifest is signed or applied.
+
+The minisign public key remains committed (7a1d535) with its custody procedure,
+and `bundle.createUpdaterArtifacts` remains `false`, so **no signed artifact is
+claimed**. Shipping an auto-updater, signed update artifacts, or an update server
+is a **separate decision**; if it is ever taken, this section and the rules above
+MUST be updated in the same change, before any updater code may return.
+
+`scripts/dev/verify_no_auto_updater.py` enforces this: it fails if an updater
+import, call site, menu entry, plugin registration or capability reappears, if
+`createUpdaterArtifacts` stops being false, or if this dated reconciliation is
+removed. Its `--self-test` proves those failures are detected.
+
 ### Allowed
 
 - Signed update manifests authenticating updates we publish.

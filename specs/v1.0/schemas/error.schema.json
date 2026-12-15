@@ -1,0 +1,69 @@
+{
+  "$defs": {
+    "ErrorDetail": {
+      "additionalProperties": false,
+      "description": "The error payload returned in non-2xx HTTP responses.\n\nShape mirrors protocol \u00a710. Field names match the spec exactly.",
+      "properties": {
+        "code": {
+          "description": "Stable, dotted error code from the registry (`spec \u00a710`).",
+          "examples": [
+            "client.bad_request",
+            "engine.timeout"
+          ],
+          "title": "Code",
+          "type": "string"
+        },
+        "details": {
+          "additionalProperties": true,
+          "description": "Structured, JSON-safe extras. May be empty.",
+          "title": "Details",
+          "type": "object"
+        },
+        "message": {
+          "description": "Human-readable, single-line, never contains unsanitized user input.",
+          "title": "Message",
+          "type": "string"
+        },
+        "request_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Correlation id assigned by the gateway; echoes the X-Request-Id header.",
+          "title": "Request Id"
+        },
+        "retriable": {
+          "description": "Whether the client SHOULD retry after backoff.",
+          "title": "Retriable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "retriable"
+      ],
+      "title": "ErrorDetail",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/sebko23/chess-coach/main/specs/v1.0/schemas/error.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Outer envelope for error responses.",
+  "properties": {
+    "error": {
+      "$ref": "#/$defs/ErrorDetail"
+    }
+  },
+  "required": [
+    "error"
+  ],
+  "title": "error",
+  "type": "object"
+}

@@ -1,7 +1,17 @@
 # BBF-Tauri-sidecar — launch the bundled gateway from the desktop app
 
-**Status:** in progress
+**Status:** SHIPPED 2026-11-30 (commit `ce9c9f9`, "feat(desktop): BBF-Tauri-sidecar - launch the bundled gateway from the desktop app")
 **Date:** 2026-11-30
+
+**Correction (2026-12-13, doc-drift fix-up):** this brief's status line read
+`in progress`. Verified against the tree at `e90c6c14`: the BBF shipped on 2026-11-30
+as commit `ce9c9f9`. The desktop app launches the bundled gateway --
+`apps/desktop/src-tauri/src/sidecar.rs` spawns the sidecar (`Command::new(&exe)` at
+line 315, `.spawn()` at line 328) and `apps/desktop/src-tauri/src/main.rs:73` imports
+`sidecar::{backend_paths, read_backend_descriptor, sidecar_available, spawn_backend}`,
+so the launch path is wired into the app, not merely present. The original status line
+is preserved above as the historical statement of what was true when this file was
+written.
 **Base:** `bb1d515f6173a067e8fb5d2786dca5ca4e324c5f`
 **Defers:** the `BBF-Tauri-sidecar` item in `docs/16_audit/BBF-PHASE-8-1.md` §"What this BBF does NOT do"
 

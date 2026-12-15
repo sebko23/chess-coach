@@ -41,7 +41,15 @@ CHESS COACH is **not**:
 |----------|-------|---------|-------|
 | Backend  | Supported (CI-tested) | Experimental | Experimental |
 | Desktop  | Supported (CI-tested) | Experimental | Experimental |
-| Smoke CI | ubuntu-latest only | -- | -- |
+| Smoke CI | ubuntu-latest + windows-latest | windows-latest (installer build) | -- |
+
+**Correction (2026-12-13, doc-drift fix-up):** the table previously read
+`Smoke CI | ubuntu-latest only`. Verified against the tree at `e90c6c14`: CI runs
+**19 `ubuntu-latest` jobs and 3 `windows-latest` jobs**, and the `windows-latest`
+ones include the `Rust installer build (both installers)` job, which runs the
+repository's own `pnpm build` and asserts that BOTH the MSI and the NSIS setup
+executable were produced. The original text is preserved above as the
+historical statement of what was true when it was written.
 
 **Primary target: Linux.** Development, CI, and the verified happy
 path all run on Linux. The backend boots cleanly on a stock
@@ -49,8 +57,15 @@ Debian/Ubuntu box with the dependencies in `pyproject.toml`.
 
 **Windows and macOS are experimental today, may change with
 Phase 8.** They may work with manual `CHESS_COACH_DATA_DIR`
-configuration, but they are not CI-tested and not in the
-roadmap until Phase 8 (packaging). On Windows/macOS, the
+configuration.
+
+**Correction (2026-12-13, doc-drift fix-up):** the text previously read "but
+they are not CI-tested and not in the roadmap until Phase 8 (packaging)". The
+"not CI-tested" half is no longer true: CI now runs 3 `windows-latest` jobs,
+including the `Rust installer build (both installers)` job, which builds the
+Tauri bundle and asserts that both installers were produced. The macOS half
+stands -- there is no macOS runner. The original text is preserved above as the
+historical statement of what was true when it was written. On Windows/macOS, the
 backend and the desktop use different default paths for
 `CHESS_COACH_DATA_DIR`:
 
@@ -118,7 +133,9 @@ for the design rationale and the 6000-game stress-test results.
 `${CHESS_COACH_DATA_DIR}/runtime/backend.json` to discover the
 backend. The desktop and the backend can be on the same machine
 (simplest) or on different machines sharing `CHESS_COACH_DATA_DIR`
-via an NFS mount or a copy step.
+via an NFS mount or a copy step. See **[`SELF-HOSTING.md`](SELF-HOSTING.md)**
+for the user-facing guide to running it yourself; `BUILDING.md` is the
+developer-facing build guide.
 
 ## Quick start
 
@@ -276,7 +293,7 @@ defined per `docs/10_roadmap/implementation-roadmap-v1.md`.
 | 5 | Repertoire + Training (tree management, gap detection, FSRS, training dashboard) | Substantially complete | `routes/repertoire.py`, `routes/repertoire_recommendations.py`, `routes/training.py`, `routes/training_planner.py` |
 | 6 | PDF / Vision (book ingest via chessvision.ai) | **Partial.** Chessvision.ai integration shipped at `routes/pdf_ingest.py` and `services/chess_coach/gateway/config.py:121`; tests at `tests/unit/test_pdf_ingest_route.py`, `tests/unit/test_pdftomd_metrics.py`, `tests/integration/test_pdf_import.py`. Per `implementation-roadmap-v1.md` § Phase 6 (lines 94-107), the full Phase 6 deliverable list also includes YOLOv8 diagram detector + piece-classifier CNN, PaddleOCR integration, manual-review queue, and user-correction feedback loop; these remain deferred. **Correction (2026-08-13, doc-drift fix-up):** the previous text said "local YOLOv8 + PaddleOCR kept as offline fallback only" but verified against current repo: neither YOLOv8 nor PaddleOCR is present anywhere in services/, libs/, or apps/. The actual PDF OCR path is the external chessvision.ai API only (same false-claim correction as security-strategy.md A-F11 Implementation per FU-19 / PR #95). |
 | 7 | Sync + Research + Reporting polish (Lichess/Chess.com sync, research digests, PDF export) | Partial | `routes/lichess_import.py` ships sync. Reporting/research polish deferred per `implementation-roadmap-v1.md`. |
-| 8 | Hardening + Packaging (MSI/NSIS installer, PyInstaller sidecar, Memurai) | Not started | Windows path is a known deferred item (BBF-37); packaging work has not begun. |
+| 8 | Hardening + Packaging (MSI/NSIS installer, PyInstaller sidecar, Memurai) | In progress | **Correction (2026-12-13, doc-drift fix-up):** the previous text said "Not started" and "packaging work has not begun". Verified against the tree at `e90c6c14`: the PyInstaller sidecar IS built and smoke-tested in CI (`pyinstaller-binary-smoke` builds `services/chess_coach/gateway/chess-coach-gateway.spec`, spawns the binary and asserts it serves `/v1/system/health`); the Tauri bundler IS configured (`bundle.externalBin`, `bundle.targets: "all"`, `bundle.active: true` in `apps/desktop/src-tauri/tauri.conf.json`); and CI DOES build both installers (`Rust installer build (both installers)` on `windows-latest`). The Windows path is still not a shipped release -- there is no signing key (`bundle.createUpdaterArtifacts` is `false`), no updater, and the Phase-8 exit criteria in `docs/10_roadmap/phase-plan-v2.md` are not met. The original text is preserved above as the historical statement of what was true when it was written. |
 | 9 | v2 directions (cloud multi-user, voice, mobile, multiplayer) | Not started; candidates only per `implementation-roadmap-v1.md` § Phase 9 | -- |
 
 Strategic pivot to lazy eval-graph (BBF-22) is verified at 6000-game

@@ -374,6 +374,49 @@ paths, and the β half is now closed:
   still wins over engine-only. See FU-11's entry and the `## Resolved`
   section for the evidence.
 
+**Correction (2026-12-13, FU-7a -- the residual scope, measured item by item).** The entry
+lists what remains open as *"a multi-book library, an indexing layer, a combine
+algorithm, a user-identity model, a CLI management surface, backup automation and Phase 8
+packaging support"*. That list is accurate as a statement of intent; this records what
+the tree actually has, measured, so the next session does not re-derive it.
+
+**What the tree HAS, and it works.** The `.bin` surface is **not** absent -- the
+*library* half is. MEASURED:
+
+* **Import** uses the `chess.polyglot` reader (`python-chess`), via the per-call
+  `polyglot_book_path` field on `POST /v1/repertoire/{player}/recommendations` and the
+  server-managed `PUT/GET/DELETE` on `/v1/repertoire/{player}/book`.
+* **Export** is a hand-written writer, `services/chess_coach/repertoire/polyglot_writer.py`
+  (`write_polyglot_book`, `BookEntry`), which states the round-trip contract in its own
+  docstring: a book it writes is readable by `chess.polyglot.open_reader`.
+* **The round-trip is TESTED, not asserted**: `tests/unit/test_polyglot_writer.py`,
+  `tests/integration/test_repertoire_recommendations_polyglot.py` and
+  `tests/integration/test_repertoire_book.py` together pass **25** tests on this tree.
+
+**What is genuinely NOT shipped**, item by item, as the tree stands:
+
+| the entry's item | the tree |
+|---|---|
+| a **multi-book library** | **one** canonical path per player: `_book_path(books, player)` resolves exactly one file, so a player holds ONE book. A library needs a book *name* in the key, not a player. |
+| an **indexing layer** | absent -- there is no per-book index; the stored book is read whole. |
+| a **combine algorithm** | **0** matches for `def combine` / `merge_book` anywhere in `services/` or `libs/`. |
+| a **user-identity model** | **partial**: `validate_player_component` enforces a safe single path component (non-empty ASCII letters/digits/underscore/hyphen, <= 64 chars). That is a *path safety* rule, not an identity model -- there are no book names to own. |
+| a **CLI management surface** | **absent** -- no book command in `apps/cli/`. |
+| **backup automation** | **absent** -- no backup or scheduled-backup function in `services/`. |
+| **Phase 8 packaging support** | **partial**: `polyglot` appears **4** times under `apps/desktop/src`, but there is no packaged-book surface -- the app does not ship or restore books. |
+
+**So the honest shape of the residual is narrower than the list reads.** The `.bin`
+*format* is handled in both directions and round-tripped by tests; what is missing is the
+**library around it** -- many books per player, names, an index, combining, a CLI, and
+backup. That is a **feature build**, not a documentation fix, and the entry's own
+priority reasoning still holds (Phase 3-style, contingent on repertoire becoming a
+priority, no user has asked for it).
+
+**Nothing in this residual is actionable under the standing constraints** -- it is not
+documentation drift, it is unbuilt feature surface. The entry therefore stays **PARTIAL**
+with its α and β halves as they are, and this measurement is recorded so the next
+session starts from the tree rather than from the list.
+
 What remains genuinely open in this entry is the **full `.bin`
 import/export** surface beyond the α-ext shape: a multi-book library,
 an indexing layer, a combine algorithm, a user-identity model, a CLI
@@ -2116,6 +2159,53 @@ of those paths is its own future BBF.
 4. Implement + verify against the real data on this dev host (the
    `ebassti_lichess.db3` file is the BBF-84B integration-test fixture —
    migration test should round-trip its content correctly).
+**Correction (2026-12-13, FU-23a -- the deferral gate is still unmet, but the exposure
+is now MEASURED rather than described).** The entry says this is *"OPEN -- DEFERRED UNTIL
+PHASE 8 SHIPS ... explicitly gated on the first release-candidate build of the CHESS
+COACH GUI installer"*. Both halves of that gate were re-derived.
+
+**The gate is NOT met, and the reason is precise.** Phase 8 now **builds** both installers
+in CI (`rust-installer-build`, `windows-latest`, 25 green checks on the current head) --
+but **no workflow publishes a release artifact**: `grep` over `.github/workflows/` finds no
+`upload-artifact`, no `gh release`, and no release job of any kind. A job that builds an
+installer and throws it away is not a **release-candidate build**; an RC is something that
+can be installed by someone other than the person who built it. So the entry's own
+deferral condition remains unmet, and **the deferral stands**.
+
+**What HAS changed is the exposure, and it is now measured on this host.** The identifier
+rename is **already in `main`** -- `apps/desktop/src-tauri/tauri.conf.json:53` reads
+`org.chesscoach.app` at the base commit `e90c6c14`, so this is the state of the mainline,
+not something this branch introduced. `directories.ts` resolves `db/`, `engines/` and
+`puzzles/` under `appDataDir()`, which on Windows is `%APPDATA%`. MEASURED on the
+maintainer's host:
+
+| location | old identifier | new identifier |
+|---|---|---|
+| `%APPDATA%\org.encroissant.app\db` | **5 files, 510.7 MiB** | **absent** |
+| `%APPDATA%\org.encroissant.app\engines` | **96 files, 119.4 MiB** | **absent** |
+| `%APPDATA%\org.encroissant.app\puzzles` | 0 files | **absent** |
+| `%APPDATA%\org.encroissant.app\.window-state.json` | 210 B | **absent** |
+| `%LOCALAPPDATA%\org.encroissant.app` (WebView2 profile) | 10,172 files | `org.chesscoach.app` exists, 161 files |
+
+So **630.1 MiB of real data** -- including `ebassti_lichess.db3` (the BBF-84B
+integration-test fixture named in this entry) and `Ajedrez Data - Correspondence.db3` --
+sits under the old identifier and is **invisible to the app**, which now looks in
+`%APPDATA%\org.chesscoach.app\`. The WebView2 profile in `%LOCALAPPDATA%` did move (the
+new identifier has one), but that is the browser cache, not the user's data.
+
+**Why this does not change the deferral.** The entry's reasons are unchanged and still
+hold: no end-user installs exist anywhere; a proper migration needs a new ADR to amend
+the integration contract's allowlist; and designing migration before an RC exists is
+speculative. What the measurement adds is the **size and shape of the exposure** -- so
+that when an RC ships, the migration's scope is known rather than guessed.
+
+**One detail the bridge above needs.** The bridge's `robocopy` copies the whole old
+directory, which is **correct** for the `%APPDATA%` case -- but the WebView2 profile in
+`%LOCALAPPDATA%` is a **second** location and is **not** covered by it. A migration that
+handles only `%APPDATA%` would move the user's databases and engines and leave the
+browser profile behind, which is the opposite of what "migrate the data forward" implies.
+That is a scope note for whoever designs the migration, not a change to the bridge.
+
 5. Coordinate with the Phase 8 packaging BBF (so the migration runs
    before the first install, not on every install).
 
@@ -3310,6 +3400,12 @@ vulnerability blocking `main` CI), all resolved by pinning the affected version.
 
 ## FU-45 — the UTF-8 mojibake guard has never run in CI
 
+**Correction (2026-12-13, doc-drift fix-up):** a SECOND entry was filed under this
+same id (`FU-45`) on 2026-12-09 -- *"the two tracked Dockerfiles installed the
+project with an unpinned install"*. It has been renumbered to **FU-51**, so this id
+now names exactly one item. This entry keeps `FU-45` because it was filed first
+(2026-10-25) and cited by that id throughout the intervening period.
+
 **Identified:** 2026-10-25, during a live-tree sweep of the repository after
 PR #179. The guard `scripts/lint-utf8.mjs` had been tracked since BBF-17 but
 was in no CI job, and three tracked documents claimed otherwise.
@@ -4282,7 +4378,20 @@ Measured evidence and the full gate log: `docs/16_audit/BBF-pnpm-override-prose-
 
 ---
 
-## FU-45 — RESOLVED 2026-12-09: the two tracked Dockerfiles installed the project with an unpinned install
+## FU-51 — RESOLVED 2026-12-09: the two tracked Dockerfiles installed the project with an unpinned install
+
+**Correction (2026-12-13, doc-drift fix-up):** this entry was filed with the id
+`FU-45`, which was already taken by *"the UTF-8 mojibake guard has never run in
+CI"* (the earlier entry, above). The ledger therefore carried TWO `## FU-45`
+headings, which makes an id ambiguous: a reference to "FU-45" does not say which
+of the two items it means. Renumbered to **FU-51** -- the next free id -- so every id
+in this ledger names exactly one item.
+
+The old id is retained here so the trail stays discoverable: this item was `FU-45`
+from 2026-12-09 until 2026-12-13, and any document that referenced it as FU-45
+meant THIS item (the UTF-8 guard entry was already resolved on 2026-10-25 and had
+been cited by that id for over a month before this one was filed).
+
 
 **Status:** RESOLVED 2026-12-09. Both sites fixed; the guard's scope widened
 to Dockerfiles, with its matcher extended FIRST and the widened gate shown
@@ -4505,3 +4614,886 @@ by an absolute path (`/opt/venv/bin/pip install`), which is not a command
 position the pattern recognises. That is a **matcher gap, not a drift**:
 the site is harmless, and the gap means the guard would not REPORT it if it
 became harmful. It is a known, recorded deferral with its own follow-up.
+
+
+---
+
+## FU-52 — the performance budgets are recorded in a table but asserted by nothing
+
+**Status:** OPEN -- work SHIPPED on `bbf/fu52-perf-budgets` (PR #232, draft), pending merge.
+Filed 2026-12-13 by the Phase-8 tail sweep.
+
+**Found while re-deriving the Phase-8 tail against `e90c6c14`.**
+`docs/09_performance/performance-strategy.md:18` stated, as present fact:
+
+> Budgets are codified in a `tests/perf/budgets.yaml` and asserted by perf tests in CI.
+
+**Both halves are false, and the claim was a forward reference that never landed.**
+`tests/perf/` is an EMPTY directory: there is no `budgets.yaml`, and no perf test or
+perf job exists in `.github/workflows/smoke.yml`. The budget table itself
+(`performance-strategy.md:3-16`) is real and specific -- p50/p95/ceiling for ten
+operations -- so the numbers exist; only the machine-checkable form does not.
+
+**What is needed.** Codify the table into `tests/perf/budgets.yaml`, add perf tests
+that measure against it, and wire a CI job. Two honest constraints to settle first:
+
+- A perf test in CI measures the RUNNER, not the user's machine. The budgets are
+  written as user-facing targets (e.g. "Open a PGN (single game) 50 ms p50"), so a
+  CI assertion is a regression gate on the runner's numbers, not a proof the target
+  is met. That distinction has to be stated in the file, or the gate will be read as
+  more than it is.
+- All ten budgets need the full stack (Stockfish at depth 22, the LLM router, GPU
+  PDF ingest). A CI job cannot assert all of them cheaply. The gate should cover the
+  ones that are cheap and deterministic, and the rest should say in the file that
+  they are measured locally.
+
+**Not done in this session.** This is real work -- authoring the file, writing the
+tests, and wiring the job -- rather than a documentation fix, so it is filed rather
+than bundled into the doc-drift pass.
+
+**Resolution (2026-12-13, FU-52a shipped -- on its own branch).** The budgets are now
+codified in a machine-checkable `tests/perf/budgets.yaml` and asserted in CI. The branch
+is `bbf/fu52-perf-budgets` at `539f941`, based on `e90c6c14`; it is **local only** in the
+Auditor's container (no remote-tracking ref), so its durable copy is the host bundle
+`fu52-perf-budgets-539f941.bundle` plus an extracted tree with `SHA256SUMS.txt`.
+
+**Both constraints the entry named, settled by measurement rather than assertion.**
+
+* *"A perf test in CI measures the RUNNER, not the user's machine."* The budget file
+  states this in its own header: the CI job is a **regression gate on the runner's
+  numbers**, not proof the user-facing target is met. `ci_ceiling_ms` is a runner-shaped
+  ceiling, deliberately separate from the user-facing `p95_ms`.
+* *"All ten budgets need the full stack ... A CI job cannot assert all of them cheaply."*
+  The CI-assertable subset was **derived from the tree**, not hand-picked: **2** of the
+  **10** budgets are CI-assertable (`open_pgn_single_game` -- pure Python, measured
+  0.087 ms per open; `profile_snapshot_generation` -- the aggregation path over the
+  production schema). The other **8** each record the measured reason they are not:
+  Stockfish at depth 22 (**no CI workflow installs or pins Stockfish**, and there is no
+  `bench/` harness), a live Qdrant collection, the OCR sandbox / GPU ingest, the built
+  Tauri shell, *"all services"* for the backend cold start (**which is not
+  `create_app()`** -- measuring import plus FastAPI construction under that budget's name
+  would be a different operation), and a live WS session.
+
+**The drift guard, and the defect it closes.** The budget file and the prose table must
+agree, and a test asserts it. MEASURED: mutating `budgets.yaml` **on disk**
+(`p50_ms: 50 -> 51`) makes the suite exit **1** with
+`AssertionError: open_pgn_single_game: p50 51 ms != strategy table 50 ms`; the restored
+file is green again. The file's own parser handles all three units the document uses
+(`ms`, `s`, `min`) -- **30** duration cells, **25** distinct raw strings, **10** rows
+parsed -- because a parser that reads one row out of ten is not a guard. The negative
+control calls the guard and requires it to raise, rather than re-implementing the
+comparison.
+
+**Dependency hygiene.** PyYAML was already in `uv.lock` as a **transitive** dependency but
+was **not declared** in `pyproject.toml`; the `gateway-boot` job explicitly distrusts a
+dependency that works only because of an undeclared transitive install, so it is now
+declared in the dev extras with that reason. The lockfile edit is **exactly the two
+PyYAML edges** and nothing else -- re-resolving with the container's older `uv` churned
+nine nvidia/cuda platform markers that CI's pinned resolver would not produce.
+
+**Merge order.** The stale claim is already corrected in place on
+`bbf/phase8-tail-doc-drift`, so this branch deliberately does **not** edit that region.
+Order: **phase8 first, then rebase this branch**, so the document's correction and the
+machine-checkable form land together.
+
+**Related.** The stale claim itself is corrected in place at
+`docs/09_performance/performance-strategy.md` (2026-12-13 doc-drift fix-up), with the
+original text preserved.
+
+---
+
+## FU-53 — the protocol's reference test vectors do not exist, and two documents claim they do
+
+**Status:** OPEN -- work SHIPPED on `bbf/phase8-tail-doc-drift` (PR #231), pending merge.
+Filed 2026-12-13 by the Phase-8 tail sweep.
+
+**Found while re-deriving the Phase-8 tail against `e90c6c14`.**
+The Phase-1 exit criterion at `docs/10_roadmap/phase-plan-v2.md:251` reads
+*"Reference test vectors (§14 of the protocol) committed under `specs/v1.0/tests/`"*,
+and the box was unchecked with no reason recorded.
+
+**The vectors do not exist.** `specs/v1.0/tests/` contains only a `README.md`. The
+protocol itself marks the section as incomplete --
+`specs/v1.0/chess-coach-protocol-v1.md:504`:
+
+> ## 14. Reference Test Vectors (sketch -- full vectors at v1.0 final)
+
+So the protocol says the vectors are a sketch, and the exit criterion asks for them as
+final. The criterion is unmet and the doc is honest about it.
+
+**And one document claims the opposite.** `BUILDING.md:413` stated, as present fact:
+
+> A conformance test suite (`specs/v1.0/tests/`) exists to verify that any backend or
+> GUI build complies with the published protocol. Run it after building:
+
+There is no suite to run -- the directory holds a README. The sentence also points
+the reader at a command that has nothing to execute. Corrected in place
+(2026-12-13 doc-drift fix-up), original text preserved.
+
+**What is needed.** Author the vectors: request/response pairs per protocol endpoint,
+plus the conformance assertions a third-party implementation would run against them.
+The natural implementation is to generate them from the Pydantic models in
+`libs/chess_coach/protocol_types/` (the same source the schemas are to be generated
+from -- FU-54), so a vector is a fixture the backend can replay and a third party can
+diff against.
+
+**Not done in this session.** Real work, and it is coupled to FU-54.
+
+**Resolution (2026-12-13, FU-53a shipped -- the vectors exist, and are GENERATED).** A
+conformance suite now exists under `specs/v1.0/tests/`, so the suite `BUILDING.md:413`
+claimed existed does. It is a **generated, schema-derived seed** over the surface the
+protocol and the reference implementation agree on -- see the FU-53c correction below
+for exactly what it does and does not cover against §14's own numbers.
+
+* **27 cases**, generated by `tools/gen/regen_vectors.py` from the same published sources
+  the schemas come from: the nine JSON Schemas (§15), the endpoint table (§4), the WS
+  topic table (§5) and the error-code table (§10). **5** HTTP endpoints, **5** WS topics,
+  **15** error codes, **2** auth modes.
+* **Hand-edits are not accepted**, for the reason the schemas README gives: a hand-written
+  vector would be a second, silent copy of the contract and could drift from the schemas.
+  `specs/v1.0/tests/README.md` says so, and names the regenerate command.
+* **Each case carries the digest of the schema it was derived from**, so a consumer can
+  tell **which contract revision** it is testing against.
+* **The CI assertion** is the `protocol vectors codegen` job in
+  `.github/workflows/smoke.yml`: `regen_vectors.py --check` (the regenerate-and-diff
+  assertion) and then `check_vector_coverage.py`.
+* **The tests** are `tests/unit/test_protocol_vectors.py` -- **14** cases, each paired with
+  the failure it catches, plus the POSITIVE direction, so a guard that rejected everything
+  could not pass. They include the two negative controls that matter most: a **mutated
+  schema** and a **deleted case file** each make the check exit **1**, and a hand-edited
+  payload is rejected too.
+
+**The coverage checker is a REPORT as well as a gate, and the distinction is deliberate.**
+`tools/gen/check_vector_coverage.py` reads the protocol's own §4/§5 tables and the
+backend's own OpenAPI document as two independent sources and **reports** where they
+disagree. It **fails** when the two agree on nothing (every vector would be fictional),
+when a served-and-named endpoint has no vector, or when a topic has no vector. It does
+**not** fail the build on the named-but-unserved gap, because that is a
+**backend-implementation** task rather than a vector-authoring one -- a vector for an
+endpoint that does not exist could not be captured, and inventing one would make the
+coverage number describe neither side. The measured disagreement is recorded in the two
+corrections above.
+
+**Still open, and deliberately so:** the **25 named-but-unserved endpoint shapes** and the
+**29 served-but-unnamed** ones are a **contract-versus-implementation** question, not a
+vector question -- see the corrections above for which side is ahead and why.
+
+**Not merged yet.** This work is on `bbf/phase8-tail-doc-drift` (PR #231), so the entry
+stays OPEN until that PR merges.
+**Correction (2026-12-13, FU-53c -- what the vectors cover, and what they do NOT).** The
+Resolution above says *"the reference test vectors §14 asks for are now committed"*. That
+is **too strong**, and the reason is worth stating precisely rather than leaving to a
+reader to discover.
+
+**§14 names FOUR things, and the suite delivers parts of them.** MEASURED against the
+committed suite (27 cases: 5 HTTP, 5 WS, 15 error, 2 auth):
+
+| §14 asks for | delivered | the gap |
+|---|---|---|
+| **50** sample HTTP request/response pairs *covering every endpoint* | **5** HTTP cases | **45** short, and the coverage is **not** "every endpoint" -- it is the **5** endpoint shapes the reference backend and the protocol AGREE on (see the corrections above: the protocol names 30, the backend serves 34, the overlap is 5). |
+| **10** sample WS sessions including **subscribe / event / unsubscribe** | **5** WS cases, each with a **subscribe** frame | **5** short, and **0** have an **unsubscribe** frame -- the protocol's §5 describes subscribing *and* unsubscribing, so a suite with subscribe-only does not exercise the full topic contract. |
+| **5** narration jobs covering consistent narration, fallback-template narration, and edge cases (missing engine ground truth, token streaming) | **0** narration jobs | **not delivered at all**. The suite covers the `narration-result` **schema**; the **jobs** are a different thing -- a job is a request/response/lifecycle pair, not a payload shape. |
+| **A linter that consumes the JSON Schemas (§15) and validates any captured trace** | `check_vector_coverage.py` | **not the same tool.** That is a **coverage reporter**: it compares the protocol's own tables against the backend's own OpenAPI and reports where they disagree. It does **not** validate a captured trace against the schemas. A trace linter is still missing. |
+
+**So the honest statement is:** the vectors are a **generated, schema-derived conformance
+SEED** over the surface the protocol and the reference implementation currently agree on,
+plus complete coverage of the error-code table (§10) and the auth modes (§2) -- and the
+suite does **not** yet meet §14's stated quantities or its trace-linter clause. The
+protocol itself marks §14 *"sketch -- full vectors at v1.0 final"*, so the section's own
+numbers are a sketch; but the **gap is real and the entry should not read as though it
+were closed.**
+
+**Why the remaining three cannot be closed by writing more vectors.** The 45 missing HTTP
+pairs and the 5 missing WS sessions need **endpoints and topics that the reference
+backend does not serve** -- that is the protocol/backend disagreement measured above, and
+it is a **backend-implementation** task, not a vector-authoring one. The narration jobs
+need the **narration job lifecycle** modelled (a job is created, reports progress, and
+completes) -- a model that does not exist yet, in the same class as the four shapes
+FU-54 had to add. The trace linter is a **new tool** that validates a captured HTTP or WS
+exchange against the published schemas -- which is now possible, because the schemas
+finally exist.
+
+**Nothing here is a claim that the shipped work is wrong.** The shipped work is real, it
+is generated, it cannot drift from the schemas, and it is proven able to fail. What was
+wrong is the **sentence** -- "the reference test vectors §14 asks for" -- which
+compressed a partial delivery into a complete one. **A shipped artifact is not a
+criterion met**; the criterion names quantities and a capability, and the artifact is
+compared against them.
+
+**What remains, as three separate items** (to be filed, not to be implied done):
+**(a)** the trace linter -- buildable now, and the only one of the three that is
+unblocked; **(b)** the narration-job vectors -- needs a narration job model first;
+**(c)** the HTTP/WS quantity and coverage gap -- blocked on the backend serving the
+protocol's endpoints, which is FU-55-adjacent contract work.
+
+
+**Correction (2026-12-13, FU-53a -- the vectors cannot be captured, because the backend
+does not serve the protocol's endpoints).** Before authoring anything, the vector coverage
+was measured against the running app's OWN OpenAPI document. The result reshapes this
+item.
+
+**Measured.** The protocol's §4 names **30** endpoint shapes. The backend's
+`app.openapi()` publishes **34** live endpoint pairs. The intersection is **5**:
+
+| served | | named but not served | |
+|---|---|---|---|
+| `GET` | `/engines` | `GET` | `/protocol` |
+| `GET` | `/engines/{engine_id}` | `GET` | `/health` |
+| `GET` | `/games` | `GET` | `/ready` |
+| `POST` | `/analysis/positions` | `GET` | `/version` |
+| `POST` | `/engines/{engine_id}/analyze` | `GET` | `/jobs`, `/jobs/{job_id}` |
+
+**25 of the protocol's 30 named endpoint shapes are NOT served** -- the whole of
+`/jobs*`, `/positions*`, `/memory*`, `/debug*`, `/kb/search`, `/kb/openings/{eco}`,
+`/narration/move`, `/narration/game-summary`, `POST /games`, `GET /games/{game_id}`,
+`DELETE /games/{game_id}`, `GET /analysis/games/{game_id}`,
+`POST /analysis/games/{game_id}`, `POST /engines/{engine_id}/configure`, and the four
+discovery endpoints. Meanwhile **29 served shapes are not in the protocol at all**
+(`/repertoire/*`, `/profile/*`, `/training/*`, `/import/*`, `/blunders/*`,
+`/players`, `/system/health`, `/system/info`, `/narration/explain`, `/kb/index`,
+`/kb/similar`, ...).
+
+**Why this is the same finding as FU-54's, one layer up.** §14 asks for *"50 sample HTTP
+request / response pairs covering every endpoint"*. A vector that cannot be exercised
+against the reference implementation is not a conformance vector; it is a guess at a
+shape. **A vector suite whose coverage claim is measured against the protocol but whose
+content is captured against the implementation would report a number that describes
+neither.** The honest statement is that the reference backend and the published
+protocol disagree on **which endpoints exist**, and that gap is itself the thing §14's
+vectors are supposed to expose.
+
+**The scope boundary this sets.** The vectors can be authored for what the two sides
+**agree** on -- the **5** shared endpoint shapes, the **5** WS topics (§5), the **9**
+published schemas (§15), the **15** error codes (§10) and the **2** auth modes (§2).
+Everything else is a **backend-implementation gap**, not a vector-authoring task: it
+needs the endpoint implemented (or the protocol amended), and only then does a vector
+become capturable.
+
+**This is a finding, not a blocker.** The vectors are still authorable, and are still
+worth authoring -- for the agreed surface, and as the mechanism that will *detect* the
+remaining disagreement when the backend implements the rest.
+
+**Correction (2026-12-13, FU-53b -- which side is ahead, and the phase-1 scope).**
+The FU-53a note above reports the disagreement as "25 named-but-unserved endpoint
+shapes". That is accurate as a count. Two refinements, both measured, change how the gap
+should be READ -- and therefore what it asks of whom.
+
+**Refinement 1: the two sides are not equally behind.** The backend serves **34** live
+endpoint pairs; the protocol names **30**. Of those, **5** shapes are both served and
+named. So the disagreement runs in BOTH directions, and the larger half runs the other
+way: **29** live shapes are **not named by the protocol at all** --
+`/repertoire/*`, `/training/*`, `/profile/*`, `/import/*`, `/blunders/*`, `/players`,
+`/system/health`, `/system/info`, `/narration/explain`, `/kb/index`, `/kb/similar`. The
+backend is not *missing* 25 endpoints; it has **29 endpoints the protocol does not
+describe**, and is missing 25 the protocol does describe.
+
+**Refinement 2: the protocol says what Phase 1 covers, and the backend's extra
+endpoints are exactly the ones it defers.** §0 scopes the document to *"Phase-1
+functionality of CHESS COACH (engine analysis, grounded LLM narration, game storage,
+position queries, opening explorer, jobs, and health)"* and says *"Later versions (1.1,
+1.2, …) will add endpoints for additional features (vector knowledge base, repertoire
+management, training plans, profile metrics, etc.)"*. The backend's 29 unnamed shapes
+are **repertoire management, training plans, profile metrics, players, and the vector KB
+import/similar endpoints** -- the features §0 names as **v1.1+**.
+
+So the reference backend has **implemented ahead of the published contract**, and the
+contract has not yet been extended to describe it. That is the §9 Minor-version case
+(*"Minor versions add new endpoints ... Existing clients and servers continue to
+interoperate"*) *not yet taken*, and §11's forward-compatibility rules are what make it
+safe. Note also that `/system/health` and `/system/info` are served where the protocol
+names `/health`, `/ready`, `/version` and `/protocol` -- so even the health surface has
+drifted in shape, not only in name.
+
+**This is the finding §14's vectors are for.** §12 defines Backend conformance as
+*"Implements all endpoints in §4 with the documented shapes"* AND *"Passes the reference
+test vectors (§14)"*. A backend serving 29 endpoints the protocol does not describe
+cannot pass a suite that only asserts the documented ones -- not because it is wrong,
+but because the suite does not speak to the extra surface. **The vectors are the
+mechanism that makes the drift visible; the coverage check reports it in CI.**
+
+**Where the correction to the earlier note lands.** The FU-53a count of **25**
+named-but-unserved shapes stands. What was wrong was the framing *"the backend does not
+serve the protocol's endpoints"*, which reads as if the backend were behind. It is
+**ahead on 29 shapes and behind on 25**, and §0 names the 29 as the features the
+contract defers to v1.1+.
+
+---
+
+## FU-54 — the protocol's JSON Schemas do not exist, and the README that says so was written as a placeholder
+
+**Status:** OPEN -- work SHIPPED on `bbf/phase8-tail-doc-drift` (PR #231), pending merge.
+Filed 2026-12-13 by the Phase-8 tail sweep.
+
+**Found while re-deriving the Phase-8 tail against `e90c6c14`.**
+The Phase-1 exit criterion at `docs/10_roadmap/phase-plan-v2.md:250` reads
+*"JSON Schema documents for every payload (§15 of the protocol) committed under
+`specs/v1.0/schemas/`"*, and the box was unchecked with no reason recorded.
+
+**There are ZERO `*.schema.json` files.** `specs/v1.0/schemas/README.md` explains the
+intent and ends:
+
+> Schemas will be authored at Phase 1 once the Pydantic models exist.
+
+**That condition is met now.** `libs/chess_coach/protocol_types/` exists. The README
+was a forward reference to a precondition that came true, and the work it deferred was
+never picked up. This is the "doc references a future phase that never landed" shape.
+
+**The README also specifies the mechanism, which is worth keeping.** It states that
+schemas are GENERATED from the Pydantic v2 models at the gateway build step and
+committed here, that hand-edits are not accepted, and that *"the CI build asserts that
+the schemas committed here match the regenerated set."* So the design is already
+decided -- what is missing is the generator, the committed output, and the CI
+assertion.
+
+**What is needed.** Generate `*.schema.json` per documented request/response shape
+from the Pydantic models; commit them under `specs/v1.0/schemas/`; add the CI job that
+regenerates and diffs them, so a model change that is not reflected in a committed
+schema fails the build. The FU-4 codegen pipeline (RESOLVED 2026-08-04) is the
+precedent for a "regenerate and diff" gate in this repository.
+
+
+**Resolution (2026-12-13, FU-54a shipped).** The schemas now exist, are GENERATED, and
+the CI assertion the schemas README specifies now exists. Measured against the tree:
+
+* **9 of the 9** schema files the protocol's Schema Index (spec §15) names are committed
+  under `specs/v1.0/schemas/` -- `job`, `game`, `position`, `engine`, `analyze-request`,
+  `analyze-result`, `narration-result`, `error`, `ws-envelope`.
+* **4 shapes had no model**, which is why 4 schemas could not exist: `job`, `game`,
+  `position` and `ws-envelope`. They are now modelled in
+  `libs/chess_coach/protocol_types/resources.py`, mirroring protocol §4.2, §4.3, §4.4 and
+  §3.3 respectively. The 5 that already had models were generated from them unchanged.
+* **The generator** is `tools/gen/regen_schemas.py` -- the path the models' own docstring
+  already named. It loads the models **by file path** and verifies they resolve under the
+  repo it is checking, because an editable install of `chess_coach` maps the package to
+  whichever tree it was installed from; a gate that read another tree's models would
+  compare two unrelated things and could pass by accident.
+* **The CI assertion** is the `protocol schemas codegen` job in
+  `.github/workflows/smoke.yml`: it runs `--self-test` (proving the check detects a drifted
+  and a missing committed schema) and then `--check` (the regenerate-and-diff assertion),
+  the same shape as the FU-4 codegen job.
+* **The tests** are `tests/unit/test_protocol_schemas.py` -- 11 cases, each paired with
+  the failure it catches, plus the POSITIVE direction, so a guard that rejected everything
+  could not pass.
+
+**A schema with no model could only be hand-written, and the schemas README forbids
+hand-edits.** That is why the models came first, and why the vector fixtures (FU-53) come
+after: they are derived from the same models.
+
+**Still open: FU-53** (the reference test vectors). They are coupled to this item -- the
+vectors are request/response pairs a third party can diff against, generated from the
+same models -- so they are the next step, not this one.
+
+**Not done in this session.** Real work; coupled to FU-53.
+
+**Correction (2026-12-13, FU-54b -- the mechanism, the lint coverage, and the count).**
+Three claims in the resolution above were wrong. Each was re-derived against the tree
+before being carried forward, and the original text above is preserved.
+
+* **The mechanism was described from a hypothesis, not from a measurement.** The
+  resolution says the generator loads by file path because an editable install
+  *"maps the package to whichever tree it was installed from"* -- and the code comment
+  named a **`MetaPathFinder`**. The code installs no finder at all. MEASURED: the
+  editable install registers a **PATH HOOK** on `sys.path` -- the entry
+  `__editable__.chess_coach-<version>.finder.__path_hook__` -- while `sys.meta_path`
+  holds only the standard entries (`_distutils_hack`, `_virtualenv`, the builtins). The
+  hook is consulted for that package name regardless of where a directory sits earlier on
+  the path, which is why prepending `<repo>/libs` or setting `PYTHONPATH` does not
+  redirect it. The code comment and the generator docstring now say that, with the
+  measurement attached.
+* **The lint gates could not see the new file.** The `ruff` job runs
+  `ruff check libs services apps/cli tests scripts` and the `mypy` job runs
+  `uv run mypy libs services apps/cli` -- **`tools/` was in neither scope**, so the new
+  `tools/gen/regen_schemas.py` was invisible to both. Measured on the committed head:
+  **23 ruff findings** (the committed file carried a **mypy strict** error too, which
+  invalidated an earlier claim that it was clean -- the claim had been scoped to the
+  `libs` module alone and was never re-derived against the generator). CI passed because
+  the gates were not looking there. `tools` is now in **both** scopes; the whole of
+  `tools/` is **1** Python file and it is **ruff clean** and **mypy strict clean**.
+  This is the FU-23 defect class -- an unwired gate -- found in the work that was
+  supposed to add wiring.
+* **The count was a file count presented as a model count.** The branch diff against
+  `e90c6c14` shows **one added** module
+  (`libs/chess_coach/protocol_types/resources.py`) and **one modified**
+  (`libs/chess_coach/protocol_types/__init__.py`). The new module defines **5** model
+  classes -- `Job`, `GameMove`, `Game`, `Position`, `WSEnvelope` -- of which **4**
+  (`Job`, `Game`, `Position`, `WSEnvelope`) back the **4** schemas that had no model;
+  `GameMove` is a nested type inside `Game`, not a schema of its own. So: **one added
+  model module holding five classes, four of which give the four previously model-less
+  schemas their source.**
+
+---
+
+## FU-55 — the Phase-8 exit criteria that need a signing decision and an updater
+
+**Status:** OPEN. Blocked on a decision, not on code. Filed 2026-12-13 by the Phase-8
+tail sweep.
+
+**Found while re-deriving the Phase-8 tail against `e90c6c14`.** Two of the three
+Phase-8 exit criteria (`docs/10_roadmap/phase-plan-v2.md:255-257`) cannot be met by
+writing code, and the boxes said nothing about why.
+
+**Criterion 1 -- P2 verification.** *"GUI built from source on a clean Windows VM using
+only `BUILDING.md`, installed, and run against the Backend without any difference from
+our signed build."* The comparison is against **our signed build**, and no signed build
+exists to compare against: `bundle.createUpdaterArtifacts` is `false` in
+`apps/desktop/src-tauri/tauri.conf.json:43`, so there is no signing key, no signed
+artifact, and nothing to diff a clean-VM build against. `docs/08_security/security-strategy.md:257`
+records the same requirement.
+
+**Criterion 2 -- update opt-out and self-hosting docs.** *"User-visible documentation of
+update opt-out and self-hosting paths."* There is no user-facing document covering
+either path; the only mentions are passing references in
+`docs/11_repo_structure/repository-structure.md`, `docs/08_security/security-strategy.md`
+and audit briefs. The opt-out half is currently moot: with
+`createUpdaterArtifacts: false` there is **no updater to opt out of**.
+
+**Why this is one item and not two.** Both criteria are downstream of the same
+decision: **does CHESS COACH ship an auto-updater, and are release artifacts
+signed?** That decision changes `bundle.createUpdaterArtifacts`, which changes whether
+an updater exists, which determines what "update opt-out" even means, and it changes
+whether there is a signed build, which determines what the P2 criterion compares
+against. Writing the self-hosting documentation is possible today and is tracked
+separately below; the rest is not.
+
+**What is needed.**
+
+1. A decision on the updater: ship one (and sign it), or state that the desktop app
+   updates out-of-band and say so in the user-facing docs.
+2. If an updater ships: `bundle.createUpdaterArtifacts` set to `"v1Compatible"`, an
+   Ed25519 keypair, the public key embedded in the binary, and the opt-out documented
+   for the user. The keypair generation is the project owner's action -- the private
+   half must never leave their host.
+3. Then: the P2 clean-VM verification, which needs a clean Windows VM and a signed
+   build to compare against.
+4. The self-hosting documentation, which is independent of 1-3 and could be written
+   now. It is the one part of this item that is not blocked.
+
+**Not done in this session.** Items 1-3 need a decision and an owner action. Item 4 is
+documentation that is worth doing but does not belong in a doc-drift pass.
+
+**Correction (2026-12-13, FU-55 scope re-derivation).** Two statements in this entry are
+stale, and both point a future reader at work that is already done or at a blocker that
+is not the real one.
+
+**(a) The keypair is not "needed" -- it exists.** This entry says *"an Ed25519 keypair,
+the public key embedded in the binary"* is among "what is needed", and that *"the keypair
+generation is the project owner's action"*. Measured against the tree at `0b8727b8`: the
+keypair was generated by the human on their own host, outside the repository tree, on
+2026-12-03, and **the public half is already committed** --
+`apps/desktop/src-tauri/tauri.conf.json:56` carries the minisign public key (key id
+`8174BDF9C506`), committed in `7a1d535` (*"feat(desktop): commit the Tauri updater public
+key"*). That commit records the custody procedure and a scan of the tracked tree for the
+secret's own bytes and for the 60-character prefix that opens the secret file --
+**both absent**. (The secret's marker phrase is quoted in this correction and in
+`7a1d535`'s message, so a scan for that literal now finds those two documents; the
+scan that matters is for the secret itself.) The secret is still on the owner's host
+at `C:/Users/i3/tauri-updater-key` with an ACL limited to `NT\\SYSTEM`,
+`BUILTIN\\Administrators` and the owning account.
+
+So the remaining work is **not** "generate a keypair" and **not** "embed the public key"
+(both done). It is: set `bundle.createUpdaterArtifacts` to `"v1Compatible"`, implement the
+opt-out the security strategy requires, and provide an update endpoint -- all of which
+depend on the decision this entry says is the owner's.
+
+**(b) "no signing key" is imprecise -- there is no SIGNED ARTIFACT.** This entry says
+*"no signed build exists to compare against: `bundle.createUpdaterArtifacts` is `false`
+... so there is no signing key, no signed artifact"*. The **key** exists (see (a)). What
+does not exist is a **signed artifact**, and for two independent reasons:
+`bundle.createUpdaterArtifacts` is `false` (`tauri.conf.json:43`), so the bundler emits
+no updater manifest and no `.sig`; and `bundle.windows.certificateThumbprint` is `null`
+(`tauri.conf.json:10`), so the MSI/NSIS installer is **not Authenticode-signed either**.
+The P2 criterion's phrase "our signed build" therefore has no referent in either sense --
+neither a signed updater artifact nor a code-signed installer -- and that is the actual
+gap.
+
+**(c) The real blocker for the P2 criterion is not the key.** `.github/workflows/` holds
+exactly two workflows, `smoke.yml` and `security-audit.yml`. The installer job
+(`smoke.yml:1158`, *"Rust installer build (both installers)"*) builds the installers in CI
+but publishes nothing and signs nothing, and there is no updater server. Even with the
+key in hand, there is no pipeline to sign a release artifact and nothing to serve a
+manifest from. The criterion also needs **a clean Windows VM** to build from `BUILDING.md`
+alone -- an owner action the agent cannot provision.
+
+**(d) The security strategy makes the opt-out a BINDING requirement, and it is not
+implemented.** `docs/08_security/security-strategy.md:231-236` binds the design: rule 2
+says the auto-updater **MUST be disablable (Settings UI toggle + config file flag)** and
+rule 3 says the user **MUST be able to point the auto-updater at a different update
+server** (their own, or none); `security-strategy.md:250` **FORBIDS** *"Locking the
+auto-updater to our server only"*. Measured against the tree: there is **no updater
+toggle** in `SettingsPage.tsx` (966 lines; its 15 controls -- 14 `<SettingsSwitch>`
+settings plus one telemetry control -- are all board, input and analysis settings), and
+**no updater config-file flag** -- though the mechanism
+exists (`useLocalFile` in `apps/desktop/src/utils/misc.ts` writes a per-setting JSON file
+in the app-data dir, and `SettingsSwitch` is the existing switch component).
+`plugins.updater.endpoints` is `[]`, so `check()` rejects by design -- `__root.tsx:119`
+documents exactly that -- and the "No updates available" branch is unreachable while
+there is no endpoint.
+
+**(e) The opt-out clause is ASSERTED as present, so "not shipping an updater" is not a
+neutral choice against the security strategy -- it makes the strategy inaccurate.**
+`docs/08_security/security-strategy.md:46`, in the *Tauri configuration* section (a
+description of the architecture as built, not a policy wish), states: *"Auto-updater uses
+**signed manifests** (Tauri's built-in Ed25519 signing). Public key embedded in binary;
+private key offline."* That is **true of the current tree** -- the updater plugin is
+registered (`main.rs:247`), the public key IS embedded (`tauri.conf.json:56`), and the
+manifest signing machinery is the one the strategy names. So the document describes a
+shipped auto-updater, and the three options differ in what they do to its text: shipping
+one keeps `:46` true but makes rules 2-3 (the opt-out, the user-selectable endpoint)
+mandatory to IMPLEMENT first; **not** shipping one makes rules 2-3 vacuously satisfied but
+makes `:46` **false**, so the strategy must be amended. "Option A" is therefore cheapest
+in code and most expensive in document truth -- and that is the owner's call.
+
+Measured for completeness, because "a check for updates that always fails" is true of
+ONE of the two call sites and not the other: `App.tsx:162` calls `checkForUpdates()` in
+the **startup sequence**, and its catch only calls `error(...)` from
+`@tauri-apps/plugin-log` -- a log write, **no user-facing modal** (so every launch writes
+an error to the log); `__root.tsx:119`, the **menu action**, is the visible surface and
+shows a modal (*"Update checking is not available yet: this build has no update server
+configured."*).
+**Consequence for this entry's "What is needed" list.** Items 1-3 are indeed owner
+decisions, but item 2's keypair sub-task is already done, and the list omits the
+opt-out work that the security strategy makes mandatory. Item 4 (the self-hosting
+documentation) remains the one part that is **not** blocked: the mechanism already
+exists and is documented in `BUILDING.md` -- `CHESS_COACH_DATA_DIR` is documented as
+*"Set this to a shared directory if backend and desktop run on different machines"* -- and
+what is missing is a user-facing document. See
+`/a0/usr/projects/claude_auditor/FU55-SCOPE-BRIEF-2026-12-13.md` for the full
+derivation and the three options with their policy fit.
+
+**Correction (2026-12-14, FU-55 decision: Option A - updates are OUT OF BAND).** The
+owner's decision (2026-12-14) is **Option A**: the desktop app ships **no auto-updater
+at all**, and updates are distributed out of band. This resolves the decision half of
+this entry; the original text above is preserved as the record of what was true before
+it.
+
+**What shipped (measured against the tree).** The updater surface is gone from all
+four places it existed:
+
+| site | removed |
+|---|---|
+| `apps/desktop/src/App.tsx` | the `checkForUpdates` helper, its **startup-sequence call** (it ran on every launch), and the now-unused `ask` / `relaunch` / `check` imports |
+| `apps/desktop/src/routes/__root.tsx` | the `checkForUpdates` callback, the `checkForUpdatesOption` definition, **both** of its menu uses, its deps-array entry, and the `check` import |
+| `apps/desktop/src-tauri/src/main.rs` | the `tauri_plugin_updater` registration |
+| `apps/desktop/src-tauri/capabilities/main.json` | the `updater:default` permission |
+
+Two things are deliberately NOT touched:
+
+* **`ask` stays imported in `__root.tsx`** - the clear-all-saved-data action uses it
+  (line 251). Only the updater's use was removed.
+* **The 32 `Menu.Help.CheckUpdate` locale keys stay.** They live in
+  `apps/desktop/src/translation/translation/`, the nested duplicate tree that FU-27
+  governs, and an unused translation key is a harmless dead entry - the same
+  precedent as the unused `Error.ReportIssue` keys.
+
+The **dependency declarations** also stay (`@tauri-apps/plugin-updater` in
+`apps/desktop/package.json:49`, `tauri-plugin-updater` in
+`apps/desktop/src-tauri/Cargo.toml:64`). Removing them means regenerating
+`pnpm-lock.yaml` and `Cargo.lock` with the **pinned** toolchain (pnpm 11.21.0 per
+`packageManager`), which is not obtainable in this container, and regenerating them with
+a different resolver would churn the locks and break the frozen-lockfile install. An
+unused declaration is dead weight, not a surface: with the plugin unregistered and the
+capability gone, nothing can call it.
+
+**The policy is reconciled, not silently unmet.** `docs/08_security/security-strategy.md`
+now carries a dated `FU-55 (2026-12-14)` block stating that P2 rule 2 (the auto-updater
+must be disablable) and rule 3 (the user must be able to point it at a different
+server) are satisfied **vacuously - no updater ships** - that rule 1 is unaffected, that
+`bundle.createUpdaterArtifacts` stays `false` so no signed artifact is claimed, and that
+shipping an updater is a **separate decision** requiring that section to be updated
+first. The minisign public key stays committed (7a1d535) with its custody procedure: the
+keypair's existence was never the decision.
+
+**The surface cannot silently come back.** `scripts/dev/verify_no_auto_updater.py`
+fails if an updater import, call site, menu entry, plugin registration or capability
+reappears, if `createUpdaterArtifacts` stops being false, or if the dated policy
+reconciliation is removed. Its `--self-test` points the same functions at broken
+fixtures and **proves** they are rejected (a reintroduced import, a claimed signed
+artifact, a removed policy reconciliation), and CI runs it before the check itself.
+
+**What this entry does NOT close.** Criterion 1 (the P2 clean-Windows-VM verification)
+still needs a clean VM and a signed build to compare against - the comparison target
+does not exist while updates are out of band. The self-hosting documentation remains
+the one unblocked part, and shipping signed updater artifacts or an updater server
+remains a separate decision with its own policy update.
+---
+
+**Correction (2026-12-14, FU-55 guard and removal).** The resolution above is right
+about the DECISION; this records four things it does not say, all found by
+falsification and by CI rather than by reading the code.
+
+**(a) The first guard named one IMPLEMENTATION of an updater, not the capability.**
+Its patterns all named the Tauri plugin. Falsifying it showed that seven other ways
+to ship an updater passed it: a raw fetch of an update manifest, a Tauri command
+named `check_update`, a Rust fn named `download_update`, a capability
+`updater:allow-*`, a configured updater endpoint, a `releases/latest` URL, and the
+plugin declared in `Cargo.toml`. The guard now scans for the update **capability** --
+an action verb followed by update/upgrade, in any case, with `-`/`_`/nothing as the
+separator -- so `check_update`, `updateEndpoint` and `downloadUpdate` all match, while
+TanStack Router's `.update({` and ordinary prose do not. The frontend roots contain
+"update" 25 times today, so a broad rule would have been noise; the action-verb form
+is what distinguishes an update path from a word.
+
+**(b) The configured-endpoint check cannot be a PATTERN.** The natural Tauri key is
+`plugins.updater.endpoints` -- the word "update" is in the PARENT path, not in the
+key -- so a rule keyed on "update...endpoint" cannot see it. Measured: with
+`plugins.updater.endpoints` configured, the first guard reported NOTHING. The check
+now reads the config and judges it **semantically**: any non-empty value under
+`plugins.updater.endpoints`, `.endpoint`, `.url`, `.urls`, `.server` or `.servers` is
+a violation. The real tree's `endpoints: []` is correctly not flagged.
+
+**(c) The removal left a Rust COMPILE ERROR, and CI caught it.** Deleting the line
+carrying the plugin registration left the first half of the statement behind -- a
+bare `app.handle()` with no method call. Rust rejects that (*"expected (), found
+&AppHandle"*), and the **Rust installer build failed on it**. The statement's value
+was the `?` on the plugin() call, so there was no `app.handle()` to keep; the fix
+removes the whole statement. This is why the removal is not "delete a line" but
+"delete a statement": a partial edit of a Rust expression is a compile error, and the
+frontend gates cannot see it.
+
+**(d) The removal left three imports unused.** `error` in `apps/desktop/src/App.tsx`
+(the updater's `catch` was its only caller) and `message` and `relaunch` in
+`apps/desktop/src/routes/__root.tsx` (`exit` survives -- the quit action still uses
+it). These are oxlint **warnings**, not errors, so they did not fail CI, but they
+were the removal's own residue; the frontend warning count went **84 -> 81**.
+
+**Resolution (2026-12-14, FU-55 item 4 -- the self-hosting documentation).** The
+last open part of this entry is now **written and guarded**.
+
+**The document:** `SELF-HOSTING.md` at the repository root, next to `README.md`
+and `BUILDING.md` -- the user-facing counterpart to the developer-facing
+`BUILDING.md`. It covers the data directory, the connection descriptor, the two
+supported topologies (one machine; backend on another machine), the limits, and
+how updates reach the user.
+
+**Every claim in it was re-derived from the tree before it was written**, and the
+non-obvious ones were measured rather than read:
+
+| claim | how it was established |
+|---|---|
+| the data-dir variable is `CHESS_COACH_DATA_DIR` | `apps/desktop/src-tauri/src/sidecar.rs:32` (`DATA_DIR_ENV`), applied **verbatim** -- an empty value is not "unset", so the two sides cannot diverge |
+| the descriptor is `<data dir>/runtime/backend.json` | `apps/desktop/src-tauri/src/sidecar.rs:41` (`DESCRIPTOR_FILE`) and the Rust `backend_paths` command |
+| the descriptor's fields | `services/chess_coach/gateway/descriptor.py:29-31` (`host`, `port`, `session_token`) plus `protocol_version` and `backend_version` |
+| the token is regenerated per start | `descriptor.py:24` -- 32 bytes, urlsafe-base64 |
+| the desktop re-reads it every 30 s | `apps/desktop/src/state/atoms/coach.ts:219-222` |
+| the gateway binds `0.0.0.0` but announces `127.0.0.1` | `services/chess_coach/gateway/config.py:21` and `__main__.py:100-104` |
+| the announce address is settable | `config.py:51` (`announce_host`); **verified by constructing the settings** with `CHESS_COACH_ANNOUNCE_HOST` set and reading the value back |
+| the default port is 18080 | `config.py:44` |
+| **a remote desktop origin is NOT allowed by CORS** | **MEASURED**, not read: a request carrying `Origin: http://192.168.1.50:1420` against the real `CORSMiddleware` configuration receives **no `Access-Control-Allow-Origin` header**, while `http://localhost:1420` and `tauri://localhost` do |
+
+**Two claims the first draft of the document got wrong, caught before shipping.**
+(1) It said the desktop re-reads the descriptor "when a request is rejected";
+the code does a **30-second poll** and has no 401-triggered re-read. (2) It
+listed the re-read as a `rsync` recovery step that the desktop "fixes by
+re-reading"; the poll is the mechanism, and a stale copy needs the copy step to
+be refreshed. Both were corrected against the tree.
+
+**The guard:** `scripts/dev/verify_self_hosting_doc.py`, wired into CI as the
+`self-hosting-doc` job (the self-test runs BEFORE the check, like the
+sidecar and no-auto-updater jobs). It re-derives the document's claims from the
+tree -- the CORS origins, the descriptor fields, the data-dir variable, the
+announce-host setting, the default port, the re-read interval, the no-updater
+claim, and every repository path the document points a reader at -- and fails
+when any of them has drifted.
+
+Its `--self-test` rejects **8** distinct defects: a missing document, a dropped
+CORS origin, a wrong data-dir variable, a missing announce-host setting, a wrong
+default port, a wrong re-read interval, a tree that ships an updater, and a
+reference to a file that does not exist.
+
+**Two defects the guard found in ITSELF**, both fixed before it was wired in:
+its reference check was treating the RUNTIME paths `backend.json` and
+`runtime/backend.json` as repository paths (they are produced at run time), and
+its interval regex read the `30_` of `30_000` as `0` -- a number from the wrong
+field. The second is the same class as the rest of this cycle: a number read
+from the wrong place is not a measurement.
+
+**What this does NOT close.** The criterion names two paths -- "update opt-out
+AND self-hosting paths". The self-hosting half is now documented. The
+opt-out half has **no user-facing document**, because there is no updater to
+opt out of: with updates out of band (Option A, above), the document's section
+5 explains that no updater ships and that updates arrive out of band. The
+Phase-8 box therefore records the self-hosting half as met and the opt-out half
+as **satisfied vacuously**, with the criterion left UNCHECKED -- a criterion is
+met when its own text is satisfied, and its text asks for documentation of an
+opt-out that does not exist.
+
+## FU-56 — §14's reference vectors: the trace linter does not exist
+
+**Status:** RESOLVED 2026-12-15. The linter shipped, and it found a real
+defect in the generator that produced the vectors. Filed 2026-12-14 by the
+FU-53c re-derivation.
+
+**Found while re-deriving FU-53's coverage against §14's own numbers.** The protocol's
+§14 asks for **four** things. Three are quantity gaps or model gaps (FU-57, FU-58); this
+one is a missing capability:
+
+> *A linter that consumes the JSON Schemas (§15) and validates any captured trace.*
+
+**What exists is a different tool.** `tools/gen/check_vector_coverage.py` compares the
+protocol's own §4/§5 tables against the backend's own OpenAPI document and **reports**
+where they disagree. That is a **coverage reporter**. It does **not** consume a captured
+trace, and it does **not** validate anything against a schema. MEASURED: the suite's
+`cases/` carry `{"kind": "schema", "schema": "<name>"}` assertions, but nothing in the
+repository takes a trace and checks it.
+
+**Why this is now buildable.** It was blocked until FU-54 shipped: a trace linter needs
+the published schemas to validate against, and before FU-54 there were **zero**
+`*.schema.json` files. All **9** now exist, are generated from the models, and carry the
+`$id`/`$schema` a validator needs. **This is the only one of §14's four asks that is
+unblocked** -- the other two gaps are blocked on the backend serving the protocol's
+endpoints, or on a model that does not exist yet.
+
+**What it should do.** Take a captured HTTP request/response pair or WS session (a trace)
+and validate the payload against the named schema, reporting which schema and why. A
+natural home is `tools/gen/validate_trace.py`, wired into CI the way the other two tools
+are, with a `--self-test` that points the **real** validation function at broken fixtures
+and asserts they are rejected -- the shape the schema generator already uses.
+
+**Not done in this session.** Filed, not built: it is new feature surface, and the ledger
+records it so the next session starts from the tree.
+
+
+**Resolution (2026-12-15 -- the linter shipped, and it found a real defect).**
+
+**`tools/gen/validate_trace.py` shipped**, wired into CI as the
+`protocol-vectors-codegen` job, with `tests/unit/test_validate_trace.py`
+(8 tests).
+
+**The linter.** It takes a captured trace and validates it against the published
+JSON Schemas, naming the schema and the JSON path that failed.
+
+**No `jsonschema` dependency**, because the project has none: MEASURED —
+`grep -c 'name = "jsonschema"' uv.lock` returns 0, and `pyproject.toml`'s `dev`
+extra carries only pytest, pytest-asyncio, pytest-cov, ruff and mypy. So the
+tool implements the keyword subset the nine committed schemas actually use
+(`type`, `properties`, `required`, `additionalProperties`, `items`, `enum`,
+`minimum`, `maximum`, `minItems`, `anyOf`, `$ref`/`$defs`), and **fails closed**
+on any keyword it does not implement — a linter that silently ignores a
+constraint is worse than one that refuses to run.
+
+**The defect it found.** `tools/gen/regen_vectors.py`'s `_example_from_schema`
+**did not resolve `$ref`**. A property whose schema is
+`{"$ref": "#/$defs/ErrorDetail"}` has no `type`, no `properties` and no
+`required`, so the object branch produced `{}` — an EMPTY object that violates
+the referenced schema's own `required` list.
+
+MEASURED, before the fix: **16 of the 27 committed vectors violated the schema
+they name** — all 15 error vectors shipped `{"error": {}}`, and `ws-engine.json`
+shipped a `pvs` entry missing `multipv`, `score`, `depth` and `moves`.
+
+**Why no gate could see it.** The drift gate compares the committed vectors
+against **the generator's own output**. A broken generator is self-consistent
+and permanently green. And the generator's `_assert_valid` fallback — used
+because `jsonschema` is absent — only checked the **top-level** required keys,
+so `{"error": {}}` passed: `"error"` was present, and the nested requirement was
+invisible to it.
+
+**The fix.** `_example_from_schema` now takes the root document and resolves
+`#/$defs/...` references, failing closed on a reference it cannot resolve.
+The vectors were regenerated: **25 of 27 now validate against the published
+schemas** (the 2 auth vectors declare no schema, so they are SKIPPED and named
+as skipped — never counted as passes).
+
+**The lesson.** The linter is valuable not because it validates traces, but
+because it validates against an **independent source**. Every pre-existing gate
+compared the vectors to the same broken generator. The first gate that
+compared them to the SCHEMAS found sixteen broken vectors on its first run.
+
+**Proof the linter bites.** A committed vector was reverted to its broken form
+(`{"error": {}}`): the linter exited **1** and named the three missing
+properties. Restored: exit **0**, `25 of 27 validate`. The negative control is
+also wired as a unit test, so CI runs it on every change.
+
+**Correction (2026-12-15, after independent verification -- the self-test
+count was wrong).** The linter's `--self-test` printed **8** rejections but
+REPORTED **7**: the summary used `len(attacks)`, the length of the attack
+list, while the unsupported-keyword check sits outside that list and is
+rejected by a different code path (`_check_keywords`, not `validate_trace`).
+The count is now DERIVED from a counter every rejection path increments, so
+it cannot disagree with the lines printed above it.
+
+**A verdict that names a number different from the evidence it printed is
+worse than no number at all.** The new assertion
+`test_the_self_test_count_matches_the_rejections_it_printed` pins the reported
+count to the printed count: reverting the summary to `len(attacks)` fails it
+with `assert 7 == 8`.
+
+**The historical defect was independently reproduced** by applying the current
+linter to the parent commit's vectors, extracted from git objects with no
+worktree change: **16 of 27 violated the schema they named** -- the same 15
+error vectors and `ws-engine.json`. The reproduction is unconfounded: **all
+nine schema blob IDs are identical** between the parent and the fix, and
+exactly the 16 vector case files changed.
+
+---
+
+## FU-57 — §14's reference vectors: the HTTP and WS quantities are not met
+
+**Status:** OPEN. Not blocking. Filed 2026-12-14 by the FU-53c re-derivation.
+
+**Found while re-deriving FU-53's coverage against §14's own numbers.** §14 asks for
+**50** sample HTTP request/response pairs *covering every endpoint*, and **10** sample WS
+sessions including **subscribe / event / unsubscribe**.
+
+**MEASURED against the committed suite (27 cases):** **5** HTTP cases and **5** WS
+cases. Each WS case carries a **subscribe** frame; **0** carry an **unsubscribe** frame,
+although §5 describes subscribing *and* unsubscribing.
+
+**Why it cannot be closed by writing more vectors.** The 45 missing HTTP pairs and the
+5 missing WS sessions need **endpoints and topics the reference backend does not serve**.
+MEASURED: the protocol names **30** endpoint shapes (§4) and **5** topics (§5); the
+backend's OpenAPI publishes **34** live endpoint pairs; the two sides agree on **5**.
+FU-53's corrections above measure that disagreement in full -- and the direction matters:
+the backend is **ahead** of the published contract on **29** shapes, and **behind** on
+**25**. So the gap here is a **contract-versus-implementation** question, in the same
+family as FU-55's exit criteria: the endpoints have to be served (or the protocol
+amended to describe the ones that exist) before a vector for them can be captured.
+
+**What is not blocked:** the **unsubscribe** frame. That is a property of the **topic
+protocol** (§5's subscribe/unsubscribe semantics), not of any endpoint, so a vector for
+it can be written now -- and it is part of this item rather than of FU-56.
+
+**Not done in this session.** Filed, not built: the quantity gap is blocked on
+implementation work that is not this ledger's to decide.
+
+---
+
+## FU-58 — §14's reference vectors: there are no narration-job vectors
+
+**Status:** OPEN. Not blocking. Filed 2026-12-14 by the FU-53c re-derivation.
+
+**Found while re-deriving FU-53's coverage against §14's own numbers.** §14 asks for
+**5 narration jobs** covering consistent narration, fallback-template narration, and edge
+cases (missing engine ground truth, token streaming).
+
+**MEASURED:** the suite has **0** narration-job cases. It covers the
+`narration-result` **schema** -- a payload shape -- but a **job** is a different thing: it
+is a lifecycle (created, reports progress, completes or errors) with a request and a
+response, not a single payload.
+
+**Why it is blocked.** There is **no narration-job model** in
+`libs/chess_coach/protocol_types/`. MEASURED: a **generic `Job`** model exists --
+`resources.py`'s `Job` carries the lifecycle (`status` in
+`queued|running|completed|failed|cancelled`, `created_at`, `completed_at`, `progress`) --
+so the shape of a job is modelled. What is missing is the **narration-specific** part:
+the request that creates a narration job (`{"game_id": "...", "ply": N}` for
+`POST /narration/move`, `{"game_id": "..."}` for `POST /narration/game-summary`), the
+narrative-specific progress semantics, and the grounded-narration edge cases the
+protocol calls out in §8. The generic `Job` schema is committed and generated
+(`job.schema.json`); it does not by itself express **a narration job**.
+
+This is **the same class as FU-54's four missing shapes**: the protocol names a shape,
+no model expresses it, and a vector cannot be derived from nothing. The difference
+from FU-54 is that there the **model** was missing; here the model is **partial**, so
+the work is smaller -- but it is not zero, and "generic `Job` exists" is not the same
+as "a narration job is modelled".
+
+**What it needs.** A narration-job model -- created/started/progress/completed states, the
+request that creates it, the result and the error path -- and then the same generator
+pipeline the other vectors use: derive from the model, commit the fixture, assert it in
+CI. The grounded-narration rules the job must exercise are in §8 of the protocol, and the
+fallback case is specifically what `narration_grounding_failed` in §10's error table
+describes.
+
+**Not done in this session.** Filed, not built: it needs a model first, and the model is
+new feature surface.
