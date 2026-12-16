@@ -5522,11 +5522,43 @@ bites: removing `ts` from an `unsubscribe_frame` makes the linter exit **1** and
 name the missing property; restored, exit **0**. Wired as a unit test with its
 negative control.
 
-**What remains blocked is only the quantity.** The **45** missing HTTP pairs and the
-**5** missing WS sessions still need endpoints and topics the reference backend
-does not serve, which is the contract-versus-implementation question described
-above and is not this ledger's to decide. The entry's *unblocked* half is closed;
-its *quantity* half is unchanged and still OPEN.
+**What remains blocked is only the quantity.** The **45** missing HTTP pairs still need
+endpoints the reference backend does not serve, which is the
+contract-versus-implementation question described above and is not this ledger's to
+decide. The entry's *unblocked* half is closed; its *quantity* half is unchanged and
+still OPEN.
+
+**Correction to the WS half (2026-12-16 -- the WS quantity is blocked on a MISSING
+IMPLEMENTATION, not on an unserved topic).** This entry previously said the missing WS
+sessions "need endpoints and topics the reference backend does not serve". MEASURED,
+that is not the mechanism: the reference backend has **no WebSocket implementation at
+all**.
+
+| check | result |
+|---|---|
+| `websocket(` in `services/`, `libs/`, `apps/` (any `.py`) | **0** |
+| `@app.websocket` / `@router.websocket` in `services/` | **0** |
+| `websocket` / `WebSocket` in `apps/desktop/src/` (any `.ts`/`.tsx`) | **0** |
+| `websocket` in `libs/chess_coach/protocol_types/resources.py` | **0** |
+
+So the WS gap is not "the topics exist but are not served" -- **there is no WS
+surface on either side**. And the coverage reporter cannot see this: MEASURED, its
+topic comparison is **one-sided**. It reads the protocol's own §5 table (5 topics) and
+the suite's own `ws_topics_covered` (5), and it **never reads the backend's WS
+surface** -- there is none to read. That is why it reports "every protocol topic has
+one" and exits 0 while the WS half of §14 is unimplemented.
+
+**The five WS sessions are therefore blocked on a missing implementation**, which is a
+larger gap than the HTTP half's unserved-endpoint gap: a WS session cannot be
+*captured* from a backend that has no WS endpoint to capture it from, and the
+reference implementation would have to grow the WS surface before the protocol's
+§5 subscribe/unsubscribe semantics could be exercised end to end.
+
+This does NOT reopen the unsubscribe frame that shipped above: the frame is a
+**property of the topic protocol** (§5's semantics), and §5 describes it exactly, so a
+schema-valid frame and its vector are derivable today -- which is why they shipped.
+What remains blocked is the **session** (a live exchange with a real server), not the
+**frame**.
 
 ## Follow-up to FU-49 (2026-12-15): the `semver` ReDoS advisory reddened the `pnpm audit` gate with NO repository change
 
