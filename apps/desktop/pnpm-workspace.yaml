@@ -137,3 +137,21 @@ overrides:
   # importer entries. The override is what makes the tree actually
   # consistent, and the gate is what stops it drifting again.
   "@tauri-apps/api": "2.10.1"
+  # FU-49-class follow-up (2026-12-16): `vite` critical advisory
+  # GHSA-p4f5-76q4-ffq7 ("Network-exposed development server permits remote
+  # code execution"), vulnerable >=8.3.0 <8.3.7, patched >=8.3.7. It
+  # reddened the `pnpm audit --audit-level moderate --prod` gate on PR #240
+  # with NO repository change of the JS graph: the lockfile blob was
+  # IDENTICAL on the PR head and on the base (both f0f5f6c0...), and the
+  # same job had PASSED on the base 3.5 hours earlier (17:41Z); the
+  # advisory was newly listed in between. Same shape as FU-49 and FU-50.
+  #
+  # The lockfile pinned vite@8.3.5 through three prod paths -- the direct
+  # `vite` dependency and the two @vitejs/plugin-react paths -- and
+  # @vitejs/plugin-react is a `dependencies` entry, so the finding is on a
+  # prod path. 8.3.7 is the lowest patched release and is pinned EXACTLY
+  # (not a caret): a caret would admit 8.4.x and beyond, making the next
+  # advisory a fresh red for the same reason (the FU-49 semver floor
+  # rationale). The override also resolves vite's own transitive
+  # rolldown 1.2.15 -> 1.2.19, which is vite@8.3.7's own dependency floor.
+  vite: "8.3.7"

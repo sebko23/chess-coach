@@ -19,6 +19,36 @@
     }
   ],
   "category": "ws",
+  "event_frame": {
+    "correlation_id": "corr-0001",
+    "id": "00000000-0000-7000-8000-000000000002",
+    "payload": {
+      "cpu_arch": "example",
+      "depth_reached": 1,
+      "engine_id": "example",
+      "engine_version": "example",
+      "fen": "example",
+      "multipv": 1,
+      "pvs": [
+        {
+          "depth": 1,
+          "moves": [
+            "example"
+          ],
+          "multipv": 1,
+          "score": {
+            "kind": "cp",
+            "value": 0
+          }
+        }
+      ],
+      "settings_hash": "example",
+      "thread_count": 1
+    },
+    "topic": "engine.<job_id>",
+    "ts": "2026-01-01T00:00:01Z",
+    "type": "event"
+  },
   "id": "ws-engine",
   "payload": {
     "id": "example",
@@ -64,9 +94,9 @@
   "topic_shape": "engine.{}",
   "unsubscribe_frame": {
     "correlation_id": "corr-0001",
-    "id": "00000000-0000-7000-8000-000000000002",
+    "id": "00000000-0000-7000-8000-000000000003",
     "topic": "engine.<job_id>",
-    "ts": "2026-01-01T00:00:01Z",
+    "ts": "2026-01-01T00:00:02Z",
     "type": "unsubscribe"
   }
 }

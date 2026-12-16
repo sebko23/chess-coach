@@ -1,0 +1,30 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "job"
+    },
+    {
+      "keys": [
+        "job_id",
+        "kind",
+        "status",
+        "created_at"
+      ],
+      "kind": "required_keys"
+    }
+  ],
+  "category": "http",
+  "id": "http-get-jobs-by-id",
+  "method": "GET",
+  "path_shape": "/jobs/{}",
+  "payload": {
+    "created_at": "example",
+    "job_id": "example",
+    "kind": "example",
+    "status": "queued"
+  },
+  "role": "response",
+  "schema": "job",
+  "schema_sha256": "022677606d46d30016daf31f3ab32be9e3bed1cbc3ad0e8df2fc9730d0130f36"
+}

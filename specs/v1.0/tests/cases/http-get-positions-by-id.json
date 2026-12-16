@@ -1,0 +1,26 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "position"
+    },
+    {
+      "keys": [
+        "fen",
+        "side_to_move"
+      ],
+      "kind": "required_keys"
+    }
+  ],
+  "category": "http",
+  "id": "http-get-positions-by-id",
+  "method": "GET",
+  "path_shape": "/positions/{}",
+  "payload": {
+    "fen": "example",
+    "side_to_move": "white"
+  },
+  "role": "response",
+  "schema": "position",
+  "schema_sha256": "262c01245ee689c2b038e93f6774cb68a57bd0b7b544deaa2f08ce812560ae3e"
+}

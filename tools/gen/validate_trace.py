@@ -316,12 +316,16 @@ def trace_targets(trace: dict[str, Any]) -> tuple[list[tuple[str, Any]], str | N
             continue
         targets.append((name, instance))
 
-    # A WS session's subscribe/unsubscribe frames are envelopes in their
-    # own right, and §3.3 requires them to carry id, ts, type and topic.
-    # They are NOT the payload, so the payload-binding above never sees
-    # them -- but they are exactly the shape a consumer parses, so they must
-    # validate against the same schema.
-    for frame_key in ("subscribe_frame", "unsubscribe_frame"):
+    # A WS session's subscribe/event/unsubscribe frames are envelopes in
+    # their own right, and §3.3 requires them to carry id, ts, type and
+    # topic. They are NOT the payload, so the payload-binding above never
+    # sees them -- but they are exactly the shape a consumer parses, so they
+    # must validate against the same schema.
+    #
+    # FU-57 (2026-12-16): §14 names the trio "subscribe / event /
+    # unsubscribe". `event_frame` was not in this loop because the suite did
+    # not carry one; the check and the artefact landed together.
+    for frame_key in ("subscribe_frame", "event_frame", "unsubscribe_frame"):
         frame = trace.get(frame_key)
         if frame is None:
             continue
@@ -331,6 +335,13 @@ def trace_targets(trace: dict[str, Any]) -> tuple[list[tuple[str, Any]], str | N
             skipped_reason = (
                 f"carries a {frame_key} but declares no envelope schema"
             )
+
+    # The event frame is the one frame that carries CONTENT for the consumer.
+    # Where the case names a payload schema, the event frame's payload is an
+    # instance of that schema -- validated here, not only inside the envelope.
+    event_frame = trace.get("event_frame")
+    if isinstance(event_frame, dict) and payload_schema and event_frame.get("payload") is not None:
+        targets.append((payload_schema, event_frame["payload"]))
 
     for assertion in trace.get("assertions") or []:
         if not isinstance(assertion, dict) or assertion.get("kind") != "schema":

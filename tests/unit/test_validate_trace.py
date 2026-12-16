@@ -58,11 +58,12 @@ def test_the_linter_reports_its_denominator() -> None:
 
     A summary that only names the passing count can hide a linter that skipped
     most of the input. The two auth vectors declare no schema, so the
-    denominator is 25 validated and 2 skipped out of 27.
+    denominator is 29 validated and 2 skipped out of 31 (FU-57 added four
+    schema-derived HTTP vectors for §4 endpoints whose §15 schema existed).
     """
     result = _run(["tools/gen/validate_trace.py", "--trace-dir", str(CASES)])
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "25 of 27" in result.stdout, result.stdout
+    assert "29 of 31" in result.stdout, result.stdout
     assert "2 skipped" in result.stdout, result.stdout
 
 
@@ -98,6 +99,85 @@ def test_a_ws_cases_frames_are_validated_against_the_envelope_schema() -> None:
         assert result.returncode == 0, result.stdout + result.stderr
     finally:
         case.write_text(original, encoding="utf-8")
+
+
+def test_every_ws_case_carries_the_full_session_trio() -> None:
+    """Each WS case must carry subscribe / event / unsubscribe -- §14's trio.
+
+    §14 asks for WS sessions "including subscribe / event / unsubscribe". The
+    suite carried subscribe and unsubscribe and NO event frame, so the one
+    frame a consumer parses for CONTENT was the one frame the vectors did not
+    describe. It is a property of the topic protocol (§3.3/§5) exactly as the
+    other two frames are.
+    """
+    cases = sorted(CASES.glob("ws-*.json"))
+    assert cases, "no WS cases found"
+    for path in cases:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        for key in ("subscribe_frame", "event_frame", "unsubscribe_frame"):
+            assert key in doc, f"{path.name} carries no {key}"
+        types = [doc[k]["type"] for k in
+                 ("subscribe_frame", "event_frame", "unsubscribe_frame")]
+        assert types == ["subscribe", "event", "unsubscribe"], (
+            f"{path.name} frame types are {types}"
+        )
+        ids = [doc[k]["id"] for k in
+               ("subscribe_frame", "event_frame", "unsubscribe_frame")]
+        assert len(set(ids)) == 3, f"{path.name} frames share an id: {ids}"
+
+
+def test_a_broken_event_frame_is_rejected() -> None:
+    """A frame of the trio missing a REQUIRED field must FAIL, not be skipped.
+
+    Negative control for the trio test: without it, a linter that silently
+    ignored `event_frame` would look identical to one that checks it.
+    """
+    case = CASES / "ws-jobs.json"
+    original = case.read_text(encoding="utf-8")
+    try:
+        doc = json.loads(original)
+        del doc["event_frame"]["ts"]
+        case.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+        result = _run(["tools/gen/validate_trace.py", "--trace", str(case)])
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert "ts" in result.stdout, result.stdout
+    finally:
+        case.write_text(original, encoding="utf-8")
+
+
+def test_an_event_frames_payload_is_validated_against_its_schema() -> None:
+    """The event frame's payload must be validated against the payload schema.
+
+    The frame is the envelope; its `payload` is the topic body, and §15
+    publishes a schema for three of the five topics. A payload that violates
+    that schema must fail even when the envelope is fine.
+    """
+    case = CASES / "ws-jobs.json"
+    original = case.read_text(encoding="utf-8")
+    try:
+        doc = json.loads(original)
+        doc["event_frame"]["payload"] = {"job_id": "x"}
+        case.write_text(json.dumps(doc, indent=2), encoding="utf-8")
+        result = _run(["tools/gen/validate_trace.py", "--trace", str(case)])
+        assert result.returncode == 1, result.stdout + result.stderr
+        assert "missing required property" in result.stdout, result.stdout
+    finally:
+        case.write_text(original, encoding="utf-8")
+
+
+def test_an_event_frame_without_a_published_payload_schema_stays_valid() -> None:
+    """A topic with no §15 payload schema gets an envelope-only event frame.
+
+    `system.health` and `system.log.<level>` have no published payload
+    schema, so their event frame carries no `payload` -- the envelope is still
+    valid because `payload` is optional in ws-envelope.
+    """
+    case = CASES / "ws-system-health.json"
+    doc = json.loads(case.read_text(encoding="utf-8"))
+    assert "event_frame" in doc
+    assert "payload" not in doc["event_frame"], "no §15 schema names this payload"
+    result = _run(["tools/gen/validate_trace.py", "--trace", str(case)])
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_a_broken_ws_frame_is_rejected() -> None:
@@ -197,7 +277,7 @@ def test_a_trace_declaring_no_schema_is_skipped_not_counted_as_a_pass() -> None:
     """A schema-less trace must be SKIPPED -- never counted as a validated pass.
 
     This is the vacuous-pass trap: a linter that silently ignores what it
-    cannot check would report "27 of 27 validate" while having checked 25.
+    cannot check would report "31 of 31 validate" while having checked 29.
     """
     result = _run(["tools/gen/validate_trace.py", "--trace-dir", str(CASES)])
     assert result.returncode == 0, result.stdout + result.stderr

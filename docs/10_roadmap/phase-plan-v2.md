@@ -354,6 +354,15 @@ Added exit criteria:
   criterion met; the criterion is compared against the artifact, and here it does
   not match. The three gaps are filed separately (see the ledger) rather than left
   implied done.
+  **Correction (2026-12-16, FU-57 quantity half): the event frame and 4
+  schema-described HTTP shapes shipped; the box stays UNCHECKED.** MEASURED:
+  **31** cases (**9** HTTP, **5** WS, **15** error, **2** auth); each of the **5**
+  WS cases now carries the full trio (`subscribe_frame` / `event_frame` /
+  `unsubscribe_frame`); the trace linter exists and reports **29 of 31** validate,
+  **2** skipped. Still short of §14: **21** of the **25** named-but-unserved
+  endpoint shapes have no published §15 payload schema (so no derivable vector),
+  **5** WS sessions is short of **10**, and **0** narration jobs remain (FU-58).
+  Named in the ledger as FU-57.
 
 ### Phase 8 — additional exit criteria
 

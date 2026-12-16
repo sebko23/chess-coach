@@ -136,11 +136,16 @@ def main() -> int:
         print(f"ERROR: protocol topics with no vector: {missing}")
         return 1
 
+    covered_unserved = [ep for ep in unserved if ep in covered_ep]
+    no_schema = [ep for ep in unserved if ep not in covered_ep]
     print("OK: every endpoint shape the backend and the protocol agree on has a vector,")
-    print(f"    and every protocol topic has one. The {len(unserved)} named-but-unserved endpoint")
-    print("    shape(s) above are a BACKEND-IMPLEMENTATION gap, not a vector gap -- a")
-    print("    vector for them could not be captured, and inventing one would make the")
-    print("    coverage number describe neither side.")
+    print(f"    and every protocol topic has one. {len(covered_unserved)} of the {len(unserved)}")
+    print("    named-but-unserved endpoint shape(s) ALSO have a vector, derived from the")
+    print("    §15 schema its §4 row names (FU-57: a vector is DERIVED, never captured --")
+    print("    the reference backend failing it is a conformance finding, not a fiction).")
+    print(f"    The remaining {len(no_schema)} unserved shape(s) have NO published payload schema,")
+    print("    so no vector can be derived for them; that is a SCHEMA gap, reported here")
+    print("    rather than papered over with an invented shape.")
     return 0
 
 
