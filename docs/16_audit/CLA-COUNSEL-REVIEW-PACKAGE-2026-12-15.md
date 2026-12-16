@@ -261,5 +261,17 @@ assembled, and the work is one focused round rather than a re-derivation.
 
 ---
 
+### 2026-12-16: the review is RESUMED -- a send-ready brief exists
+
+The owner resumed the review. The three open questions are now a standalone legal
+brief in the house format of `legal-questions-brief.md`:
+`docs/13_review_response/cla-questions-2026-12-16.md` (12 questions: governing law,
+the Project Owner designation, the contact route, and the pre-gate history).
+
+The five placeholders remain unreplaced and both Gists still carry the TEMPLATE
+text until counsel answers. The gate is enforced either way.
+
+---
+
 *Prepared from the repository at `2f12ecf` / `32b2d99` and the GitHub API on
 2026-12-15. Every figure in §3 was measured, not recalled.*
