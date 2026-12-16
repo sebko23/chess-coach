@@ -19,6 +19,21 @@
     }
   ],
   "category": "ws",
+  "event_frame": {
+    "correlation_id": "corr-0001",
+    "id": "00000000-0000-7000-8000-000000000002",
+    "payload": {
+      "fen": "example",
+      "narration": "example",
+      "pv_moves": [
+        "example"
+      ],
+      "score_display": "example"
+    },
+    "topic": "narration.<job_id>",
+    "ts": "2026-01-01T00:00:01Z",
+    "type": "event"
+  },
   "id": "ws-narration",
   "payload": {
     "id": "example",
@@ -49,9 +64,9 @@
   "topic_shape": "narration.{}",
   "unsubscribe_frame": {
     "correlation_id": "corr-0001",
-    "id": "00000000-0000-7000-8000-000000000002",
+    "id": "00000000-0000-7000-8000-000000000003",
     "topic": "narration.<job_id>",
-    "ts": "2026-01-01T00:00:01Z",
+    "ts": "2026-01-01T00:00:02Z",
     "type": "unsubscribe"
   }
 }

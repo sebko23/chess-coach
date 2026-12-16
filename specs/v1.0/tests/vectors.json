@@ -96,6 +96,90 @@
       "assertions": [
         {
           "kind": "schema",
+          "schema": "game"
+        },
+        {
+          "keys": [
+            "id",
+            "pgn",
+            "created_at"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-get-games-by-id",
+      "method": "GET",
+      "path_shape": "/games/{}",
+      "payload": {
+        "created_at": "example",
+        "id": "example",
+        "pgn": "example"
+      },
+      "role": "response",
+      "schema": "game",
+      "schema_sha256": "4bf667083f22fb06b617fc8064d7d788adfdd53ffad28ea56f01db12ae367b81"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "job"
+        },
+        {
+          "keys": [
+            "job_id",
+            "kind",
+            "status",
+            "created_at"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-get-jobs-by-id",
+      "method": "GET",
+      "path_shape": "/jobs/{}",
+      "payload": {
+        "created_at": "example",
+        "job_id": "example",
+        "kind": "example",
+        "status": "queued"
+      },
+      "role": "response",
+      "schema": "job",
+      "schema_sha256": "022677606d46d30016daf31f3ab32be9e3bed1cbc3ad0e8df2fc9730d0130f36"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "position"
+        },
+        {
+          "keys": [
+            "fen",
+            "side_to_move"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-get-positions-by-id",
+      "method": "GET",
+      "path_shape": "/positions/{}",
+      "payload": {
+        "fen": "example",
+        "side_to_move": "white"
+      },
+      "role": "response",
+      "schema": "position",
+      "schema_sha256": "262c01245ee689c2b038e93f6774cb68a57bd0b7b544deaa2f08ce812560ae3e"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
           "schema": "analyze-request"
         },
         {
@@ -144,6 +228,34 @@
       "assertions": [
         {
           "kind": "schema",
+          "schema": "game"
+        },
+        {
+          "keys": [
+            "id",
+            "pgn",
+            "created_at"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-post-games",
+      "method": "POST",
+      "path_shape": "/games",
+      "payload": {
+        "created_at": "example",
+        "id": "example",
+        "pgn": "example"
+      },
+      "role": "response",
+      "schema": "game",
+      "schema_sha256": "4bf667083f22fb06b617fc8064d7d788adfdd53ffad28ea56f01db12ae367b81"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
           "schema": "ws-envelope"
         },
         {
@@ -161,6 +273,36 @@
         }
       ],
       "category": "ws",
+      "event_frame": {
+        "correlation_id": "corr-0001",
+        "id": "00000000-0000-7000-8000-000000000002",
+        "payload": {
+          "cpu_arch": "example",
+          "depth_reached": 1,
+          "engine_id": "example",
+          "engine_version": "example",
+          "fen": "example",
+          "multipv": 1,
+          "pvs": [
+            {
+              "depth": 1,
+              "moves": [
+                "example"
+              ],
+              "multipv": 1,
+              "score": {
+                "kind": "cp",
+                "value": 0
+              }
+            }
+          ],
+          "settings_hash": "example",
+          "thread_count": 1
+        },
+        "topic": "engine.<job_id>",
+        "ts": "2026-01-01T00:00:01Z",
+        "type": "event"
+      },
       "id": "ws-engine",
       "payload": {
         "id": "example",
@@ -206,9 +348,9 @@
       "topic_shape": "engine.{}",
       "unsubscribe_frame": {
         "correlation_id": "corr-0001",
-        "id": "00000000-0000-7000-8000-000000000002",
+        "id": "00000000-0000-7000-8000-000000000003",
         "topic": "engine.<job_id>",
-        "ts": "2026-01-01T00:00:01Z",
+        "ts": "2026-01-01T00:00:02Z",
         "type": "unsubscribe"
       }
     },
@@ -233,6 +375,19 @@
         }
       ],
       "category": "ws",
+      "event_frame": {
+        "correlation_id": "corr-0001",
+        "id": "00000000-0000-7000-8000-000000000002",
+        "payload": {
+          "created_at": "example",
+          "job_id": "example",
+          "kind": "example",
+          "status": "queued"
+        },
+        "topic": "jobs.<job_id>",
+        "ts": "2026-01-01T00:00:01Z",
+        "type": "event"
+      },
       "id": "ws-jobs",
       "payload": {
         "id": "example",
@@ -261,9 +416,9 @@
       "topic_shape": "jobs.{}",
       "unsubscribe_frame": {
         "correlation_id": "corr-0001",
-        "id": "00000000-0000-7000-8000-000000000002",
+        "id": "00000000-0000-7000-8000-000000000003",
         "topic": "jobs.<job_id>",
-        "ts": "2026-01-01T00:00:01Z",
+        "ts": "2026-01-01T00:00:02Z",
         "type": "unsubscribe"
       }
     },
@@ -288,6 +443,21 @@
         }
       ],
       "category": "ws",
+      "event_frame": {
+        "correlation_id": "corr-0001",
+        "id": "00000000-0000-7000-8000-000000000002",
+        "payload": {
+          "fen": "example",
+          "narration": "example",
+          "pv_moves": [
+            "example"
+          ],
+          "score_display": "example"
+        },
+        "topic": "narration.<job_id>",
+        "ts": "2026-01-01T00:00:01Z",
+        "type": "event"
+      },
       "id": "ws-narration",
       "payload": {
         "id": "example",
@@ -318,9 +488,9 @@
       "topic_shape": "narration.{}",
       "unsubscribe_frame": {
         "correlation_id": "corr-0001",
-        "id": "00000000-0000-7000-8000-000000000002",
+        "id": "00000000-0000-7000-8000-000000000003",
         "topic": "narration.<job_id>",
-        "ts": "2026-01-01T00:00:01Z",
+        "ts": "2026-01-01T00:00:02Z",
         "type": "unsubscribe"
       }
     },
@@ -341,6 +511,13 @@
         }
       ],
       "category": "ws",
+      "event_frame": {
+        "correlation_id": "corr-0001",
+        "id": "00000000-0000-7000-8000-000000000002",
+        "topic": "system.health",
+        "ts": "2026-01-01T00:00:01Z",
+        "type": "event"
+      },
       "id": "ws-system-health",
       "payload": {
         "id": "example",
@@ -361,9 +538,9 @@
       "topic_shape": "system.health",
       "unsubscribe_frame": {
         "correlation_id": "corr-0001",
-        "id": "00000000-0000-7000-8000-000000000002",
+        "id": "00000000-0000-7000-8000-000000000003",
         "topic": "system.health",
-        "ts": "2026-01-01T00:00:01Z",
+        "ts": "2026-01-01T00:00:02Z",
         "type": "unsubscribe"
       }
     },
@@ -384,6 +561,13 @@
         }
       ],
       "category": "ws",
+      "event_frame": {
+        "correlation_id": "corr-0001",
+        "id": "00000000-0000-7000-8000-000000000002",
+        "topic": "system.log.<level>",
+        "ts": "2026-01-01T00:00:01Z",
+        "type": "event"
+      },
       "id": "ws-system-log",
       "payload": {
         "id": "example",
@@ -404,9 +588,9 @@
       "topic_shape": "system.log.{}",
       "unsubscribe_frame": {
         "correlation_id": "corr-0001",
-        "id": "00000000-0000-7000-8000-000000000002",
+        "id": "00000000-0000-7000-8000-000000000003",
         "topic": "system.log.<level>",
-        "ts": "2026-01-01T00:00:01Z",
+        "ts": "2026-01-01T00:00:02Z",
         "type": "unsubscribe"
       }
     },
@@ -819,8 +1003,12 @@
       "GET /engines",
       "GET /engines/{}",
       "GET /games",
+      "GET /games/{}",
+      "GET /jobs/{}",
+      "GET /positions/{}",
       "POST /analysis/positions",
-      "POST /engines/{}/analyze"
+      "POST /engines/{}/analyze",
+      "POST /games"
     ],
     "ws_topics_covered": [
       "engine.{}",

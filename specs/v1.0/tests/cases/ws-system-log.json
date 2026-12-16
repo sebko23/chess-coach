@@ -15,6 +15,13 @@
     }
   ],
   "category": "ws",
+  "event_frame": {
+    "correlation_id": "corr-0001",
+    "id": "00000000-0000-7000-8000-000000000002",
+    "topic": "system.log.<level>",
+    "ts": "2026-01-01T00:00:01Z",
+    "type": "event"
+  },
   "id": "ws-system-log",
   "payload": {
     "id": "example",
@@ -35,9 +42,9 @@
   "topic_shape": "system.log.{}",
   "unsubscribe_frame": {
     "correlation_id": "corr-0001",
-    "id": "00000000-0000-7000-8000-000000000002",
+    "id": "00000000-0000-7000-8000-000000000003",
     "topic": "system.log.<level>",
-    "ts": "2026-01-01T00:00:01Z",
+    "ts": "2026-01-01T00:00:02Z",
     "type": "unsubscribe"
   }
 }

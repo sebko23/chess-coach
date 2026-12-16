@@ -120,7 +120,10 @@ def test_the_coverage_check_reports_the_named_but_unserved_gap() -> None:
     result = _run(["tools/gen/check_vector_coverage.py"])
     assert result.returncode == 0
     assert "NOT served by the backend" in result.stdout
-    assert "BACKEND-IMPLEMENTATION gap" in result.stdout
+    # FU-57 (2026-12-16): the gap is now split into the part that HAS a vector
+    # (derived from a §15 schema) and the part that has NO published schema.
+    assert "SCHEMA gap" in result.stdout
+    assert "have NO published payload schema" in result.stdout
 
 
 def test_the_coverage_check_fails_when_a_covered_endpoint_is_dropped() -> None:
@@ -212,6 +215,27 @@ def test_the_index_and_the_case_files_agree() -> None:
         assert json.loads(path.read_text(encoding="utf-8")) == case, (
             f"{path.name} disagrees with the index"
         )
+
+
+def test_every_ws_case_carries_the_session_trio() -> None:
+    """Each WS vector must describe a full session: subscribe / event / unsubscribe.
+
+    §14 names the trio explicitly; the suite had the two control frames and no
+    event frame. The event frame is the one that carries the topic payload
+    where §15 publishes a schema.
+    """
+    suite = json.loads(VECTORS.read_text(encoding="utf-8"))
+    ws = [c for c in suite["cases"] if c["category"] == "ws"]
+    assert ws, "no WS cases in the suite"
+    for case in ws:
+        assert {"subscribe_frame", "event_frame", "unsubscribe_frame"} <= set(case), (
+            f"{case['id']} is missing a session frame"
+        )
+        assert case["event_frame"]["type"] == "event"
+        if "payload_schema" in case:
+            assert case["event_frame"].get("payload") == case["payload_example"], (
+                f"{case['id']} event payload disagrees with its payload_example"
+            )
 
 
 # ------------------------------------------------------------- the CI wiring

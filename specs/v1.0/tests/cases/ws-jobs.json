@@ -19,6 +19,19 @@
     }
   ],
   "category": "ws",
+  "event_frame": {
+    "correlation_id": "corr-0001",
+    "id": "00000000-0000-7000-8000-000000000002",
+    "payload": {
+      "created_at": "example",
+      "job_id": "example",
+      "kind": "example",
+      "status": "queued"
+    },
+    "topic": "jobs.<job_id>",
+    "ts": "2026-01-01T00:00:01Z",
+    "type": "event"
+  },
   "id": "ws-jobs",
   "payload": {
     "id": "example",
@@ -47,9 +60,9 @@
   "topic_shape": "jobs.{}",
   "unsubscribe_frame": {
     "correlation_id": "corr-0001",
-    "id": "00000000-0000-7000-8000-000000000002",
+    "id": "00000000-0000-7000-8000-000000000003",
     "topic": "jobs.<job_id>",
-    "ts": "2026-01-01T00:00:01Z",
+    "ts": "2026-01-01T00:00:02Z",
     "type": "unsubscribe"
   }
 }

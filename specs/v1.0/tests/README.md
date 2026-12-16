@@ -74,10 +74,12 @@ backend's own OpenAPI document — and reports the disagreement.
 
 Measured at the time of writing: the protocol names **30** endpoint shapes and **5**
 topics; the backend serves **34** live endpoint pairs; the two sides agree on **5**
-endpoint shapes. The remaining **25** named-but-unserved shapes are a
-**backend-implementation gap**, not a vector gap: a vector for an endpoint that does
-not exist could not be captured, and inventing one would make the coverage number
-describe neither the protocol nor the implementation.
+endpoint shapes. **25** of the protocol's shapes are not served by the backend; **4**
+of those are still covered because §15 publishes a schema for their payload
+(`GET /games/{id}`, `GET /jobs/{job_id}`, `GET /positions/{fen}`, `POST /games`) —
+a vector is *derived* from the schema, not captured, so an unserved endpoint is a
+backend conformance finding rather than a reason to omit the shape. The remaining
+**21** have no published payload schema, so no vector can be derived for them.
 
 The check **fails** when the two sides agree on nothing, when a served-and-named
 endpoint has no vector, or when a topic has no vector. It **reports** the

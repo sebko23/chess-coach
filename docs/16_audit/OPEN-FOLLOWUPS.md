@@ -5560,6 +5560,62 @@ schema-valid frame and its vector are derivable today -- which is why they shipp
 What remains blocked is the **session** (a live exchange with a real server), not the
 **frame**.
 
+**Resolution (2026-12-16 -- the blocker mechanism was wrong; the derivable quantity
+shipped: the event frame and 4 schema-described HTTP shapes).**
+
+The 2026-12-16 correction above said the WS quantity is blocked because a session
+cannot be *captured* from a backend that has no WS surface. That argument is **wrong
+about this generator's mechanism**, and the error is the same class the correction was
+written to fix: **a vector is DERIVED from the published contract, never captured.**
+`tools/gen/regen_vectors.py`'s own docstring says so (`It does not capture live
+traffic`), and its inputs are the §15 schemas, the §4/§5/§10 tables. "The reference
+backend does not serve it" is therefore not a reason a contract-described shape has no
+vector -- it is exactly what a `reference` conformance vector is for (§12 defines
+Backend conformance as implementing **all** of §4 **and** passing these vectors).
+
+That premise error had two concrete consequences, both now fixed.
+
+**1. The missing frame of the trio: no `event_frame` existed at all.** §14 names the
+session trio *subscribe / event / unsubscribe*; the suite carried `subscribe_frame`
+and `unsubscribe_frame` and **0** event frames. The event frame is the one a consumer
+parses for CONTENT. Each of the **5** WS cases now carries `event_frame` as well
+(**5 and 5 and 5**), built by the same `_frame()` helper so the three cannot drift; the
+frame is validated against `ws-envelope`, and where the case names a payload schema the
+frame's `payload` is that case's `payload_example` (validated against the payload
+schema too). For `system.health` and `system.log.<level>` -- no §15 payload schema --
+the event frame is envelope-only, `payload` omitted. Ids and timestamps now follow the
+session order (`...001` subscribe, `...002` event, `...003` unsubscribe).
+
+**2. The HTTP quantity was under-counted: 4 shapes whose §15 schema already exists were
+skipped.** `ENDPOINT_SCHEMAS` held only the **5** shapes the backend also serves. Added
+the §4 shapes whose own row names a published §15 schema: `GET /games/{id}` (`game`),
+`GET /jobs/{job_id}` (`job`), `GET /positions/{fen}` (`position`), `POST /games`
+(`game`). `position.schema.json` was published in §15 and used by **no** vector before
+this. **9** HTTP cases now (**5** served + **4** derived-but-unserved); **31** total
+cases (was **27**); the linter reports **29 of 31** validate, **2** skipped (the two auth
+vectors declare no schema).
+
+**What the coverage check now says** (same five numbers, the split changed): protocol
+**30** named shapes / **5** topics, backend **34** live pairs, agreement **5**, vectors
+for **9** endpoints and **5** topics. Of the **25** named-but-unserved shapes, **4**
+now carry a vector; the remaining **21** have **no published payload schema**, so no
+vector can be derived for them -- a SCHEMA gap (the `position`-style fix is publishing a
+schema), reported with its count rather than papered over. The old wording "a vector
+for them could not be captured" is corrected in the tool, the README and the ledger.
+
+**Controls.** The new linter check was proved to bite: removing `ts` from an
+`event_frame` -> exit **1** naming `ts`; an `event_frame.payload` missing required `job`
+keys -> exit **1** with `missing required property`; a bad `type` enum -> exit **1**;
+restored -> exit **0**. Wired as unit tests with their own negative controls:
+**30** passed across the two suites (was **25**), 5 new.
+
+**Still open (§14's quantities against the artifact):** **9** HTTP cases against the
+**50** asked; **5** WS cases against the **10** asked; **0** narration jobs (FU-58);
+**21** of the **25** named-but-unserved endpoint shapes have no §15 payload schema and
+so no derivable vector. The **5** WS cases carry the frames of a session but are still
+templates, not a captured exchange (the backend still has no WS implementation).
+Nothing in this change touches the backend, an endpoint, a topic or a schema.
+
 ## Follow-up to FU-49 (2026-12-15): the `semver` ReDoS advisory reddened the `pnpm audit` gate with NO repository change
 
 **Identified:** 2026-12-15, while shipping FU-57's unblocked half. The `pnpm audit (JS dep
@@ -5657,3 +5713,28 @@ describes.
 
 **Not done in this session.** Filed, not built: it needs a model first, and the model is
 new feature surface.
+
+## Follow-up to FU-49 (2026-12-16): the `vite` critical advisory reddened `pnpm audit` on PR #240 with NO repository change
+
+**Identified:** 2026-12-16, while shipping FU-57's quantity half (PR #240).
+
+**MEASURED.** `pnpm audit --audit-level moderate --prod` exited **1** on the PR
+head `7cd40ce` with one finding: **vite**, GHSA-p4f5-76q4-ffq7, severity
+**critical**, "Network-exposed development server permits remote code execution",
+vulnerable `>=8.3.0 <8.3.7`, patched `>=8.3.7`, on three prod paths
+(`.>vite`, `.>@vitejs/plugin-react>vite`,
+`.>@vitejs/plugin-react>@rolldown/plugin-babel>vite`).
+
+**It is not caused by the change.** The lockfile blobs are **identical** on the
+base and the head (`apps/desktop/pnpm-lock.yaml` = `f0f5f6c0...`,
+`pnpm-workspace.yaml` = `fe7cb306...`, **0** files differ under `apps/desktop/`),
+and the same job **passed** on `39f5be3` at 17:41Z while this run started at
+21:07:46Z. The advisory was newly published in between -- FU-49/FU-50's shape.
+
+**The fix.** An exact override floor `vite: "8.3.7"` in
+`apps/desktop/pnpm-workspace.yaml` (pnpm 11 reads overrides only there -- FU-17),
+re-resolving the lockfile (vite 8.3.5 -> 8.3.7 and vite's own transitive
+rolldown 1.2.15 -> 1.2.19). After it `pnpm audit --audit-level moderate --prod`
+reports "No known vulnerabilities found". 8.3.7 is the lowest patched release;
+it is exact rather than a caret so the next vite advisory is not a fresh red for
+the same reason.

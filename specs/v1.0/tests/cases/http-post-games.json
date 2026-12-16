@@ -1,0 +1,28 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "game"
+    },
+    {
+      "keys": [
+        "id",
+        "pgn",
+        "created_at"
+      ],
+      "kind": "required_keys"
+    }
+  ],
+  "category": "http",
+  "id": "http-post-games",
+  "method": "POST",
+  "path_shape": "/games",
+  "payload": {
+    "created_at": "example",
+    "id": "example",
+    "pgn": "example"
+  },
+  "role": "response",
+  "schema": "game",
+  "schema_sha256": "4bf667083f22fb06b617fc8064d7d788adfdd53ffad28ea56f01db12ae367b81"
+}

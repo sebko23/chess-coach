@@ -18,13 +18,13 @@ Two things this generator deliberately does NOT do:
 * It does not capture live traffic. A captured vector is only meaningful for the
   implementation that produced it; the point of a reference vector is that a
   third party can diff their implementation against it.
-* It does not cover endpoints the reference backend does not serve. §14 asks for
-  vectors "covering every endpoint", but the protocol names 30 endpoint shapes and
-  the backend serves 34 live pairs, of which only 5 shapes overlap. A vector for
-  an endpoint that does not exist would be a guess at a shape, and the coverage
-  claim would describe neither the protocol nor the implementation. The gap is
-  reported by the companion check instead of being papered over with invented
-  vectors.
+* It does not invent a shape no published schema describes. Where §4 names an
+  endpoint and §15 publishes a schema for its payload, a vector is DERIVED from
+  that schema -- whether or not the reference backend serves the endpoint yet
+  (FU-57, 2026-12-16: four such endpoints are covered). Where NO published schema
+  describes the payload, no vector is written and the companion coverage check
+  reports the gap; that is a schema gap, not something to paper over with an
+  invented shape.
 
 Provenance: every vector carries the schema it was derived from and its digest, so
 a consumer can tell which contract revision it is testing against.
@@ -44,16 +44,39 @@ OUT_DIR = Path("specs/v1.0/tests")
 VECTORS = OUT_DIR / "vectors.json"
 CASES_DIR = OUT_DIR / "cases"
 
-# The schema each endpoint's payload is described by. Only endpoints whose BOTH
-# sides are named here are covered -- see the coverage note in the module docstring.
-# Keyed by (METHOD, normalised path shape).
+# The schema each endpoint's payload is described by, keyed by
+# (METHOD, normalised path shape) -> (schema name, role).
+#
+# FU-57 (2026-12-16): this map used to hold ONLY the five shapes the reference
+# backend also serves. That restriction was justified as "a vector for an
+# endpoint that does not exist could not be CAPTURED" -- but this generator
+# never captures anything: it DERIVES every vector from the protocol's own
+# published sources (see the module docstring). A §4 endpoint whose payload
+# §15 publishes a schema for is therefore derivable today, whether or not the
+# reference backend serves it yet -- and that is the point of a *reference*
+# conformance vector: §12 defines Backend conformance as implementing ALL of
+# §4 AND passing these vectors, so a vector the reference backend fails is
+# reporting a conformance gap, not a fictional shape.
+#
+# The four added entries each name a §15 schema's own wording in their §4 row:
+#   GET  /games/{}      "Game with parsed moves and headers"      -> game
+#   GET  /jobs/{}       "Returns job status ..."                 -> job
+#   GET  /positions/{}  "Canonicalized FEN view ..."              -> position
+#   POST /games         "Returns the created game"                -> game
+# `position` was published in §15 and used by NO vector before this.
 ENDPOINT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     # (method, path shape) -> (schema name, role)  role is "request" or "response"
+    # --- served by the reference backend and named by §4 ---
     ("GET", "/engines"): ("engine", "response"),
     ("GET", "/engines/{}"): ("engine", "response"),
     ("GET", "/games"): ("game", "response"),
     ("POST", "/analysis/positions"): ("analyze-request", "request"),
     ("POST", "/engines/{}/analyze"): ("analyze-request", "request"),
+    # --- named by §4 and described by a §15 schema, not (yet) served ---
+    ("GET", "/games/{}"): ("game", "response"),
+    ("GET", "/jobs/{}"): ("job", "response"),
+    ("GET", "/positions/{}"): ("position", "response"),
+    ("POST", "/games"): ("game", "response"),
 }
 
 # The WS topics the protocol names (§5). Each topic's payload is described by the
@@ -260,21 +283,43 @@ def _assert_valid(instance: Any, schema: dict[str, Any], label: str) -> None:
             raise SystemExit(f"ERROR: the example for {label} is missing required keys: {missing}")
 
 
-def _frame(frame_type: str, topic: str, correlation_id: str) -> dict[str, Any]:
-    """A complete WS envelope for a subscribe/unsubscribe frame.
+_FRAME_SEQUENCE = {"subscribe": 1, "event": 2, "unsubscribe": 3}
+
+
+def _frame(
+    frame_type: str,
+    topic: str,
+    correlation_id: str,
+    payload: Any = None,
+) -> dict[str, Any]:
+    """A complete WS envelope for one frame of a session.
 
     §3.3 shows EVERY WS frame carrying ``id``, ``ts``, ``type``, ``topic``
     and ``correlation_id``, and the ws-envelope schema requires the first
     four. The frames the suite carried omitted ``id`` and ``ts``, so they
     were never schema-valid.
+
+    FU-57 (2026-12-16): §14 names the session TRIO -- "subscribe / event /
+    unsubscribe". The suite carried subscribe and unsubscribe and NO event
+    frame, so the one frame a consumer actually parses for content was the
+    one frame the suite did not describe. ``_FRAME_SEQUENCE`` orders ``id``
+    and ``ts`` as a session runs: subscribe, then event, then unsubscribe.
+
+    ``payload`` is the topic-specific body (§3.3's ``payload`` member). It
+    is passed only where a published schema describes it (``WS_TOPICS``);
+    the envelope schema makes ``payload`` optional.
     """
-    return {
-        "id": f"00000000-0000-7000-8000-{1 if frame_type == 'subscribe' else 2:012d}",
-        "ts": "2026-01-01T00:00:00Z" if frame_type == "subscribe" else "2026-01-01T00:00:01Z",
+    seq = _FRAME_SEQUENCE[frame_type]
+    frame: dict[str, Any] = {
+        "id": f"00000000-0000-7000-8000-{seq:012d}",
+        "ts": f"2026-01-01T00:00:0{seq - 1}Z",
         "type": frame_type,
         "topic": topic,
         "correlation_id": correlation_id,
     }
+    if payload is not None:
+        frame["payload"] = payload
+    return frame
 
 
 def build() -> dict[str, Any]:
@@ -325,6 +370,15 @@ def build() -> dict[str, Any]:
             envelope,
             f"ws unsubscribe frame {topic}",
         )
+        # FU-57 (2026-12-16): §14's trio is "subscribe / event / unsubscribe".
+        # The event frame is the one a subscription exists to receive; it is a
+        # property of the topic protocol (§5/§3.3) exactly as the other two
+        # frames are, so it is derived here -- not captured from a backend.
+        _assert_valid(
+            _frame("event", topic, "corr-0001"),
+            envelope,
+            f"ws event frame {topic}",
+        )
         case: dict[str, Any] = {
             "id": "ws-" + re.sub(r"[^a-z0-9]+", "-", shape).strip("-"),
             "category": "ws",
@@ -360,6 +414,9 @@ def build() -> dict[str, Any]:
             # ws-envelope schema the other frames use -- and that schema's own
             # `type` enum already lists "unsubscribe".
             "unsubscribe_frame": _frame("unsubscribe", topic, "corr-0001"),
+            # The event frame carries the topic payload where §15 publishes a
+            # schema for it; the payload is attached below, next to pex.
+            "event_frame": _frame("event", topic, "corr-0001"),
             "schema": "ws-envelope",
             "schema_sha256": _schema_digest("ws-envelope"),
             "payload": envelope_example,
@@ -376,6 +433,11 @@ def build() -> dict[str, Any]:
             case["payload_schema_sha256"] = _schema_digest(payload_schema_name)
             case["payload_example"] = pex
             case["assertions"].append({"kind": "schema", "schema": payload_schema_name})
+            # FU-57 (2026-12-16): the event frame is the frame that DELIVERS
+            # this payload. Attach the same example the case already asserts,
+            # so the frame and the payload cannot describe different shapes.
+            case["event_frame"] = _frame("event", topic, "corr-0001", payload=pex)
+            _assert_valid(case["event_frame"], envelope, f"ws event frame {topic}")
         case["topic_shape"] = shape
         cases.append(case)
 
