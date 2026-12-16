@@ -59,6 +59,27 @@ overrides:
   # resolve could select any of the seven vulnerable versions.
   dompurify: "^3.5.0"
   js-yaml: "4.3.1"
+  # FU-49-class follow-up (2026-12-15): `semver` ReDoS in range parsing
+  # (npm advisory 1253089, moderate, vulnerable >=6.0.0 <6.3.2) reddened
+  # the `pnpm audit --audit-level moderate --prod` gate with NO repository
+  # change: the advisory was newly LISTED against a prod path that was
+  # already locked. MEASURED on the merged main `162b341`: the gate exits
+  # 1 with exactly one finding, and the audit output is BYTE-IDENTICAL on
+  # main and on the branch that changed nothing about the JS graph.
+  #
+  # The path is prod because `semver` is reached through @babel/core, and
+  # @babel/core is reached through @vitejs/plugin-react (a `dependencies`
+  # entry of apps/desktop) and through jotai (also a `dependencies`
+  # entry). The lockfile pinned semver@6.3.1; 6.3.2 is published and is a
+  # patch bump, so the override is a floor that admits only the patched
+  # line.
+  #
+  # The floor is EXACT (6.3.2), not a caret: a caret would admit 6.4.x and
+  # beyond, so the next advisory would be a fresh red for the same reason.
+  # This is the FU-12 nanoid / FU-14 js-yaml / FU-34 seroval pattern: a
+  # pnpm 11 override in pnpm-workspace.yaml (pnpm 11 ignores the
+  # package.json `pnpm.overrides` block entirely -- FU-17).
+  semver: "6.3.2"
   # Phase 8 BBF-2 Round 4 amend: 4 pnpm-workspace.yaml overrides to clear
   # the 4 GHSAs surfaced by the security-audit pnpm-audit job on PR #121
   # head c8826acc (the Round 3 amend of bbf-phase-8-bbf-2-multipart).

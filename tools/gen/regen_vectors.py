@@ -260,6 +260,23 @@ def _assert_valid(instance: Any, schema: dict[str, Any], label: str) -> None:
             raise SystemExit(f"ERROR: the example for {label} is missing required keys: {missing}")
 
 
+def _frame(frame_type: str, topic: str, correlation_id: str) -> dict[str, Any]:
+    """A complete WS envelope for a subscribe/unsubscribe frame.
+
+    §3.3 shows EVERY WS frame carrying ``id``, ``ts``, ``type``, ``topic``
+    and ``correlation_id``, and the ws-envelope schema requires the first
+    four. The frames the suite carried omitted ``id`` and ``ts``, so they
+    were never schema-valid.
+    """
+    return {
+        "id": f"00000000-0000-7000-8000-{1 if frame_type == 'subscribe' else 2:012d}",
+        "ts": "2026-01-01T00:00:00Z" if frame_type == "subscribe" else "2026-01-01T00:00:01Z",
+        "type": frame_type,
+        "topic": topic,
+        "correlation_id": correlation_id,
+    }
+
+
 def build() -> dict[str, Any]:
     """Build the vector suite in memory."""
     endpoints, spec_topics = _parse_spec_tables()
@@ -295,15 +312,54 @@ def build() -> dict[str, Any]:
         payload_schema_name = WS_TOPICS.get(shape)
         envelope_example = _example_from_schema(envelope)
         _assert_valid(envelope_example, envelope, f"ws envelope {topic}")
+        # The subscribe and unsubscribe frames are themselves envelopes,
+        # so they are validated against the SAME schema -- an emitted frame
+        # that the schema would reject is a broken vector, not a vector.
+        _assert_valid(
+            _frame("subscribe", topic, "corr-0001"),
+            envelope,
+            f"ws subscribe frame {topic}",
+        )
+        _assert_valid(
+            _frame("unsubscribe", topic, "corr-0001"),
+            envelope,
+            f"ws unsubscribe frame {topic}",
+        )
         case: dict[str, Any] = {
             "id": "ws-" + re.sub(r"[^a-z0-9]+", "-", shape).strip("-"),
             "category": "ws",
             "topic": shape,
-            "subscribe_frame": {
-                "type": "subscribe",
-                "topic": topic,
-                "correlation_id": "corr-0001",
-            },
+            # FU-57 (2026-12-15): §14 asks for WS sessions "including
+            # subscribe / event / unsubscribe", and §5 says the GUI sends
+            # BOTH subscribe and unsubscribe. The suite carried only the
+            # subscribe frame, so the unsubscribe half of the protocol was
+            # untested by the vectors.
+            #
+            # This is the part of FU-57 that is NOT blocked on the backend:
+            # subscribe/unsubscribe is a property of the TOPIC protocol, not
+            # of any endpoint. Both frames are validated against the SAME
+            # ws-envelope schema -- whose `type` enum already lists
+            # "unsubscribe".
+            #
+            # The `id` and `ts` fields are NOT optional: §3.3 shows every
+            # WS frame carrying them, and the schema requires them. The
+            # previous subscribe_frame omitted both and was therefore never
+            # schema-valid -- nothing checked it, because the drift gate
+            # compares the vectors against this generator, not against the
+            # schema. Both frames now carry the full envelope.
+            "subscribe_frame": _frame("subscribe", topic, "corr-0001"),
+            # FU-57 (2026-12-15): §14 asks for WS sessions "including
+            # subscribe / event / unsubscribe", and §5 says the GUI sends
+            # BOTH subscribe and unsubscribe. The suite carried only the
+            # subscribe frame, so the unsubscribe half of the protocol was
+            # untested by the vectors.
+            #
+            # This is the part of FU-57 that is NOT blocked on the backend:
+            # subscribe/unsubscribe is a property of the TOPIC protocol, not
+            # of any endpoint. The frame is validated against the SAME
+            # ws-envelope schema the other frames use -- and that schema's own
+            # `type` enum already lists "unsubscribe".
+            "unsubscribe_frame": _frame("unsubscribe", topic, "corr-0001"),
             "schema": "ws-envelope",
             "schema_sha256": _schema_digest("ws-envelope"),
             "payload": envelope_example,

@@ -316,6 +316,22 @@ def trace_targets(trace: dict[str, Any]) -> tuple[list[tuple[str, Any]], str | N
             continue
         targets.append((name, instance))
 
+    # A WS session's subscribe/unsubscribe frames are envelopes in their
+    # own right, and §3.3 requires them to carry id, ts, type and topic.
+    # They are NOT the payload, so the payload-binding above never sees
+    # them -- but they are exactly the shape a consumer parses, so they must
+    # validate against the same schema.
+    for frame_key in ("subscribe_frame", "unsubscribe_frame"):
+        frame = trace.get(frame_key)
+        if frame is None:
+            continue
+        if envelope_schema:
+            targets.append((envelope_schema, frame))
+        else:
+            skipped_reason = (
+                f"carries a {frame_key} but declares no envelope schema"
+            )
+
     for assertion in trace.get("assertions") or []:
         if not isinstance(assertion, dict) or assertion.get("kind") != "schema":
             continue

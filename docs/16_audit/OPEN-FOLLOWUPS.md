@@ -5501,6 +5501,86 @@ amended to describe the ones that exist) before a vector for them can be capture
 protocol** (§5's subscribe/unsubscribe semantics), not of any endpoint, so a vector for
 it can be written now -- and it is part of this item rather than of FU-56.
 
+**Resolution (2026-12-15 -- the unblocked half shipped: the unsubscribe frame).**
+
+Every WS case now carries BOTH a `subscribe_frame` and an `unsubscribe_frame`, and
+the `ws-envelope` schema's own `type` enum already lists `unsubscribe`. MEASURED on
+the merged main before this change: **5** cases carried a `subscribe_frame` and
+**0** carried an `unsubscribe_frame`; after it, **5 and 5**.
+
+**The frames were never schema-valid, and nothing noticed.** §3.3 shows every WS
+frame carrying `id`, `ts`, `type` and `topic`, and the schema REQUIRES the first
+four -- but the suite's `subscribe_frame` carried only `type`, `topic` and
+`correlation_id`. The drift gate compares the committed vectors against the
+GENERATOR, not against the schema, so an invalid frame was self-consistent and
+permanently green. The frames now come from ONE helper, so the two cannot drift
+apart, and they are validated against the same `ws-envelope` schema.
+
+**The trace linter now checks them too** (FU-56): a WS case's frames are envelopes
+in their own right, and the linter's payload-binding path never saw them. Proof it
+bites: removing `ts` from an `unsubscribe_frame` makes the linter exit **1** and
+name the missing property; restored, exit **0**. Wired as a unit test with its
+negative control.
+
+**What remains blocked is only the quantity.** The **45** missing HTTP pairs and the
+**5** missing WS sessions still need endpoints and topics the reference backend
+does not serve, which is the contract-versus-implementation question described
+above and is not this ledger's to decide. The entry's *unblocked* half is closed;
+its *quantity* half is unchanged and still OPEN.
+
+## Follow-up to FU-49 (2026-12-15): the `semver` ReDoS advisory reddened the `pnpm audit` gate with NO repository change
+
+**Identified:** 2026-12-15, while shipping FU-57's unblocked half. The `pnpm audit (JS dep
+vulnerability scan)` job in `.github/workflows/security-audit.yml` failed on PR #237's head
+with one moderate finding, while the SAME job had passed on the merged main eleven minutes
+earlier.
+
+**This is the same class as FU-49** (this entry is a follow-up to it, not a new
+numbered item -- an `FU-49`-prefixed heading would collide with the FU-49 entry
+itself). FU-49 recorded the same shape for `picomatch`: the advisory was
+newly LISTED against a dependency path that was already locked, so the gate reddened with no
+repository change. FU-49's advisory was subsequently WITHDRAWN, so it cleared on its own.
+This one did not.
+
+**MEASURED that the finding is not the branch's.** On the merged main `162b341`, extracted
+to a scratch tree with `git archive` and audited with the SAME pnpm the CI job installs
+(pnpm **11.21.0**, the exact `packageManager` pin):
+
+| check | main `162b341` | the branch |
+|---|---|---|
+| `pnpm audit --audit-level moderate --prod` exit | **1** | **1** |
+| findings | **1** (1 moderate) | **1** (1 moderate) |
+| `apps/desktop/pnpm-lock.yaml` blob | `d3482dc0` | `d3482dc0` — **identical** |
+| files differing under `apps/desktop/` | — | **0** |
+| the audit's own output | — | **byte-identical** to main's |
+
+The audit output is identical on both trees, so the finding is a property of the locked
+dependency graph and not of anything the branch changed.
+
+**The advisory.** npm advisory **1253089**, `semver` — *Regular Expression Denial of Service
+(ReDoS) in range parsing*; vulnerable `>=6.0.0 <6.3.2`; patched `>=6.3.2`; severity
+**moderate**. The lockfile pinned `semver@6.3.1`. The path is **prod** because `semver` is
+reached through `@babel/core`, and `@babel/core` is reached through `@vitejs/plugin-react`
+and through `jotai` — both `dependencies` entries of `apps/desktop`, not devDependencies.
+
+**The fix.** A pnpm 11 override floor of **exactly** `6.3.2` in
+`apps/desktop/pnpm-workspace.yaml`, re-resolving the lockfile to `semver@6.3.2`. MEASURED
+after: the gate exits **0** with *"No known vulnerabilities found"*.
+
+The floor is exact rather than a caret on purpose: a caret would admit 6.4.x and beyond, so
+the next advisory against `semver` would be a fresh red for the same reason. This is the
+FU-12 nanoid / FU-14 js-yaml / FU-34 seroval pattern — pnpm 11 reads overrides ONLY from
+`pnpm-workspace.yaml`, and the `pnpm.overrides` block in `package.json` is dead code under
+pnpm 11+ (FU-17).
+
+**The lockfile diff is minimal:** the override entry, and `semver@6.3.1` -> `6.3.2` in the
+packages and snapshots sections. Nothing else moved. Verified after the change:
+`pnpm install --frozen-lockfile` exit 0, `tsgo --noEmit` exit 0, `pnpm lint:ci` exit 0
+(81 pre-existing warnings, **0 errors**), `pnpm test` **44 passed** across 7 files.
+
+**RESOLVED** by the override described above. The gate is green again with the floor in
+place.
+
 **Not done in this session.** Filed, not built: the quantity gap is blocked on
 implementation work that is not this ledger's to decide.
 
