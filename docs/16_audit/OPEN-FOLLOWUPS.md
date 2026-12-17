@@ -4620,7 +4620,7 @@ became harmful. It is a known, recorded deferral with its own follow-up.
 
 ## FU-52 — the performance budgets are recorded in a table but asserted by nothing
 
-**Status:** OPEN -- work SHIPPED on `bbf/fu52-perf-budgets` (PR #232, draft), pending merge.
+**Status:** RESOLVED 2026-12-15 via squash `f1522468` (PR #232) -- the budgets are codified in `tests/perf/budgets.yaml` and asserted by the `perf-budgets` CI job. Historical context preserved below.
 Filed 2026-12-13 by the Phase-8 tail sweep.
 
 **Found while re-deriving the Phase-8 tail against `e90c6c14`.**
@@ -4661,7 +4661,7 @@ its durable copy is the host bundle `fu52-perf-budgets-539f941.bundle` plus an e
 tree with `SHA256SUMS.txt`"*. Both halves were false:
 
 1. **The branch is NOT local only.** It was pushed and has a remote-tracking ref, and
-   **PR #232 is open on GitHub** with head `539f941`. The durable copy was never the
+   **PR #232 was open on GitHub** at the time of this correction (head `539f941`; merged 2026-12-15 as squash `f1522468`). The durable copy was never the
    thing the entry described.
 2. **The named bundle does not exist.** MEASURED on the host: a search of
    `C:\Users\i3\.hermes\scratch\**` and `C:\Users\i3\Downloads\**` for
@@ -4752,7 +4752,7 @@ original text preserved.
 
 ## FU-53 — the protocol's reference test vectors do not exist, and two documents claim they do
 
-**Status:** OPEN -- work SHIPPED on `bbf/phase8-tail-doc-drift` (PR #231), pending merge.
+**Status (clarified 2026-12-17, doc-drift wording fix):** the generated vectors LANDED 2026-12-15 as squash `7dc2b7b2` (PR #231); the §14 quantity gap this entry describes is still OPEN -- tracked as FU-57 (HTTP/WS quantities) and FU-58 (narration jobs); the trace linter is FU-56 (RESOLVED 2026-12-15).
 Filed 2026-12-13 by the Phase-8 tail sweep.
 
 **Found while re-deriving the Phase-8 tail against `e90c6c14`.**
@@ -4826,8 +4826,8 @@ corrections above.
 **29 served-but-unnamed** ones are a **contract-versus-implementation** question, not a
 vector question -- see the corrections above for which side is ahead and why.
 
-**Not merged yet.** This work is on `bbf/phase8-tail-doc-drift` (PR #231), so the entry
-stays OPEN until that PR merges.
+**Merged 2026-12-15.** This work landed on `main` as squash `7dc2b7b2` (PR #231). The
+§14 quantity gap stays open -- tracked as FU-57 and FU-58.
 **Correction (2026-12-13, FU-53c -- what the vectors cover, and what they do NOT).** The
 Resolution above says *"the reference test vectors §14 asks for are now committed"*. That
 is **too strong**, and the reason is worth stating precisely rather than leaving to a
@@ -4969,7 +4969,7 @@ contract defers to v1.1+.
 
 ## FU-54 — the protocol's JSON Schemas do not exist, and the README that says so was written as a placeholder
 
-**Status:** OPEN -- work SHIPPED on `bbf/phase8-tail-doc-drift` (PR #231), pending merge.
+**Status:** RESOLVED 2026-12-15 via squash `7dc2b7b2` (PR #231) -- the 9 §15 schemas are committed, generated, and guarded by the `protocol schemas codegen` CI job. Historical context preserved below.
 Filed 2026-12-13 by the Phase-8 tail sweep.
 
 **Found while re-deriving the Phase-8 tail against `e90c6c14`.**
@@ -5726,7 +5726,7 @@ vulnerable `>=8.3.0 <8.3.7`, patched `>=8.3.7`, on three prod paths
 `.>@vitejs/plugin-react>@rolldown/plugin-babel>vite`).
 
 **It is not caused by the change.** The lockfile blobs are **identical** on the
-base and the head (`apps/desktop/pnpm-lock.yaml` = `f0f5f6c0...`,
+base and the PRE-AMENDMENT head (`apps/desktop/pnpm-lock.yaml` = `f0f5f6c0...`,
 `pnpm-workspace.yaml` = `fe7cb306...`, **0** files differ under `apps/desktop/`),
 and the same job **passed** on `39f5be3` at 17:41Z while this run started at
 21:07:46Z. The advisory was newly published in between -- FU-49/FU-50's shape.

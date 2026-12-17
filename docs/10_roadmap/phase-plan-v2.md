@@ -334,8 +334,8 @@ Added exit criteria:
   `protocol schemas codegen` asserts the committed set matches the regenerated
   set, so a model change cannot land without the published schemas changing.
   Four of the nine needed models that did not exist and now do; see FU-54.
-  **The box was checked on `bbf/phase8-tail-doc-drift` (PR #231) -- it takes
-  effect on merge.**
+  **The box was checked on `bbf/phase8-tail-doc-drift` (PR #231), which merged
+  2026-12-15 as squash `7dc2b7b2`.**
 - [ ] Reference test vectors (§14 of the protocol) committed under `specs/v1.0/tests/`.
   **Correction (2026-12-13, doc-drift fix-up):** the box was unchecked and the
   reason was unrecorded. Verified against the tree at `e90c6c14`:
