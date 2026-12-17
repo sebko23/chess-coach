@@ -275,3 +275,22 @@ text until counsel answers. The gate is enforced either way.
 
 *Prepared from the repository at `2f12ecf` / `32b2d99` and the GitHub API on
 2026-12-15. Every figure in §3 was measured, not recalled.*
+
+---
+
+### 2026-12-17: the OWNER'S ANSWERS are recorded -- designation and contact supplied; jurisdiction deferred to counsel
+
+The project owner supplied the entity designation and contact-route decision that §7
+step 2 asks for; jurisdiction remains deferred to counsel (`cla-owner-answers-2026-12-17.md`):
+
+- **Project Owner designation** (`CLA-ICLA.md:9`, `CLA-CCLA.md:7`): **Sebastian
+  Wasielewski, acting as an individual** -- no entity, trade name or sole
+  proprietorship is to be formed.
+- **The wet-ink contact route** (`CLA-CCLA.md:11`, `CLA-CCLA.md:64`): a **role
+  phrase**, *"the Project Owner's designated CLA contact"*, not a fixed mailbox.
+- **Jurisdiction** (`CLA-ICLA.md:51`): **deferred to counsel** -- the owner adopts
+  counsel's recommendation for the governing-law questions (Q1-Q4).
+- The root `LICENSE` / `LICENSING.md` inconsistency stays **disclosed and unchanged**.
+
+The placeholders remain **unreplaced** in the templates and both Gists still carry
+the TEMPLATE text until counsel answers. The gate is enforced either way.
