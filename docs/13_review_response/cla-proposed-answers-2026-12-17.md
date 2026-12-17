@@ -11,6 +11,7 @@
 **Date**: 2026-12-17
 **Answers to**: `docs/13_review_response/cla-questions-2026-12-16.md` (Q1–Q12)
 **Owner inputs recorded in**: `docs/13_review_response/cla-owner-answers-2026-12-17.md`
+**Owner-confirmed country of residence**: Poland (2026-12-17)
 
 ---
 
@@ -40,14 +41,13 @@ that tree.
 **Our proposal.** The law of **Poland**, with disputes in the Polish common courts,
 unless counsel finds a reason to prefer another forum.
 
-**Why.** The Project Owner is an individual, not an entity. The natural anchor for an
+**Why.** The Project Owner is an individual, not an entity, and the owner has confirmed
+his country of residence is **Poland** (2026-12-17; see §5). The natural anchor for an
 individual maintainer's agreement is the maintainer's home jurisdiction; the repository
-itself points that way: of the owner's 313 commits on `origin/main`, 238 carry a
-`+0100` / `+0200` author offset (the rest `+0000`, UTC), the owner's commits carry
-`lesson@o2.pl`, and the GitHub profile `sebko23` records no other location. This is a
-proposal, not a measured residence -- the owner should confirm the country of residence
-for the record (see §5). The licences the project publishes under (Apache-2.0,
-GPL-3.0-only) do not choose a governing law and do not require a particular one.
+points the same way: of the owner's 313 commits on `origin/main`, 238 carry a
+`+0100` / `+0200` author offset (the rest `+0000`, UTC) and the owner's commits carry
+`lesson@o2.pl`. The licences the project publishes under (Apache-2.0, GPL-3.0-only) do
+not choose a governing law and do not require a particular one.
 
 **Counsel to confirm:** Poland is acceptable as the governing law for an unincorporated
 individual maintainer; if counsel considers another jurisdiction more appropriate (for
@@ -214,11 +214,12 @@ pre-gate contributions, and if not, which one-time instrument is appropriate.
 
 ---
 
-## 5. One fact the owner should confirm for the record
+## 5. Owner confirmation for the record
 
-The governing-law proposal in Q1 rests on the owner's **country of residence**. The tree
-shows `+0100`/`+0200` author offsets and the `lesson@o2.pl` address; the owner should
-confirm the country for the record before the jurisdiction placeholder is replaced.
+The governing-law proposal in Q1 rests on the owner's **country of residence**. The
+owner confirmed **Poland** on 2026-12-17, for the record. The tree points the same way:
+238 of the owner's 313 commits carry a `+0100`/`+0200` author offset (75 `+0000`), and
+the owner's commits carry the `lesson@o2.pl` address.
 
 ---
 
