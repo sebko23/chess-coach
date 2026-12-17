@@ -5738,3 +5738,106 @@ rolldown 1.2.15 -> 1.2.19). After it `pnpm audit --audit-level moderate --prod`
 reports "No known vulnerabilities found". 8.3.7 is the lowest patched release;
 it is exact rather than a caret so the next vite advisory is not a fresh red for
 the same reason.
+
+---
+
+## FU-59 — the published `narration-result` schema, protocol §4.7's narration result, and the route the schema names do not agree
+
+**Status:** OPEN. Not blocking. Filed 2026-12-17 by the FU-57 re-derivation.
+
+**MEASURED against `5e3e1db3`.** Three facts, one coherence question.
+
+1. **§4.7's prose shape does not satisfy the normative schema.** Protocol §4.7
+   "Narration result shape" (spec lines 286-307) defines four top-level members:
+   `narration_id`, `text`, `grounding` (`engine_id`, `engine_version`,
+   `ground_truth_hash`, `validator_result`, `claims_checked`) and `llm`
+   (`task_profile`, `provider_route`, `tokens_in`, `tokens_out`, `cached`).
+   `specs/v1.0/schemas/narration-result.schema.json`, generated from
+   `libs/chess_coach/protocol_types/narration.py`'s `NarrationResponse`, requires
+   `fen`, `narration`, `score_display` and `pv_moves`. REPRODUCED with the project's
+   own `tools/gen/validate_trace.py` (payload bound to `narration-result`): **exit 1**,
+   four missing-required errors.
+2. **The schema names a route §4 does not define.** The schema's `description` reads
+   "Response from POST /v1/narration/explain". Protocol §4 names no `/narration/explain`
+   route (0 hits); §4.7 defines `POST /narration/move` and `POST /narration/game-summary`
+   (lines 283-284), both "Returns job form". The gateway serves
+   `POST /v1/narration/explain` (prefix at
+   `services/chess_coach/gateway/routes/narration.py:35`, the route at line 114).
+3. **The committed WS vector binds the schema's shape, not §4.7's.** `ws-narration`
+   carries `payload_schema: narration-result` with payload keys `fen`, `narration`,
+   `pv_moves`, `score_display`.
+
+**Precedence is settled; SCOPE IS NOT.** Protocol line 532 says "The schemas are normative;
+the prose in this document is explanatory." That decides that the §4.7 prose block must
+yield. It does not decide whether the schema is correctly scoped: the schema is built from a
+route the protocol never names. A repair may add and define `/narration/explain` and rewrite
+§4.7 to the schema's shape, or publish a distinct schema for the §4.7 shape and reconcile
+the `narration.<job_id>` topic and the `ws-narration` binding. That is a contract decision,
+not a doc cleanup, and no narration vector should be derived until it is made.
+
+---
+
+## FU-60 — §3.1's immediate job form has neither a schema nor an implementation: v1.0's job contract is undecided
+
+**Status:** OPEN. Not blocking. Filed 2026-12-17 by the FU-57 re-derivation.
+
+**MEASURED against `5e3e1db3`.** Two shapes share one name, and the backend implements
+neither asynchronously.
+
+- Protocol §3.1 (line 124) defines the immediate acknowledgement for an operation longer
+  than ~50 ms p50 as `{"job_id": "<uuid7>", "status": "queued"}`.
+- Protocol §4.2 (lines 189-203) defines the full job resource: `job_id`, `kind`,
+  `status`, `created_at`, `started_at`, `completed_at`, `progress`, `result`, `error`.
+- `specs/v1.0/schemas/job.schema.json` requires `job_id`, `kind`, `status`, `created_at`
+  and sets `additionalProperties: false` (required list at lines 91-96). Validating the
+  §3.1 form against it with `tools/gen/validate_trace.py`: **exit 1**, two
+  missing-required errors (`kind`, `created_at`).
+
+**The backend returns synchronously and has no job-form model or route.** REPRODUCED:
+
+| check | result |
+|---|---|
+| `POST /v1/analysis/positions` | returns `{"data": result.model_dump()}` synchronously (`services/chess_coach/gateway/routes/analysis.py:37` route, line 67 return) |
+| `POST /v1/engines/{engine_id}/analyze` | returns `{"data": result.model_dump()}` synchronously (`services/chess_coach/gateway/routes/engines.py:74` route, line 112 return) |
+| narration route | returns a synchronous `NarrationRouteResponse` (`services/chess_coach/gateway/routes/narration.py:311`) |
+| `JobAck` / `job-form` model or schema | **0** hits in `libs/` and `services/` |
+| `/jobs` route in `services/` | **0** hits |
+| `class Job` in the protocol types | `libs/chess_coach/protocol_types/resources.py:25` — the full §4.2 resource only |
+
+**So a separate `job-form` schema would not make the implementation conform** — it would
+document an acknowledgement the backend never emits. The four §4 rows that say "Returns job
+form" / "otherwise job form" are at lines 241 (`POST /engines/{engine_id}/analyze`), 250
+(`POST /analysis/positions`), 283 (`POST /narration/move`), 284
+(`POST /narration/game-summary`); the `jobs.<job_id>` topic is at line 343.
+
+**The product/contract decision FU-60 records:**
+
+- **If v1.0 promises asynchronous jobs:** the backend needs job creation, status retrieval,
+  the `jobs.<job_id>` topic, and a normative acknowledgement schema.
+- **If v1.0 means synchronous responses:** amend the four §4 rows and the §5 job topic,
+  and scope the `job` schema to whatever job surface remains.
+
+This is not a documentation cleanup and not a vector task; it is the decision that gates
+both the FU-57 job-form rows and the `job`-schema vectors.
+
+---
+
+## FU-61 — §15 claims a schema for "every payload in §4-§6"; nine files cover five endpoint bindings
+
+**Status:** OPEN. Not blocking. Filed 2026-12-17 by the FU-57 re-derivation.
+
+**MEASURED against `5e3e1db3`.**
+
+- Protocol line 517: "Machine-readable JSON Schema documents for every payload in §4-§6
+  are published alongside this specification:" — followed by an index of **9** files
+  (lines 520-529).
+- §4 names **30** endpoint shapes; the coverage reporter measures **21** named-but-unserved
+  endpoint shapes with no published payload schema.
+- The **9** HTTP vectors bind only **five distinct schema names**: `analyze-request`
+  (2), `engine` (2), `game` (3), `job` (1), `position` (1). The other four published
+  schemas serve shared or non-endpoint roles: `analyze-result`, `error`, `narration-result`,
+  `ws-envelope`.
+
+**What is needed.** Either amend §15's scope sentence to name what is actually published,
+or publish the missing payload schemas (the FU-57 option-A decision). The sentence is a
+claim about the contract surface and currently overstates it.
