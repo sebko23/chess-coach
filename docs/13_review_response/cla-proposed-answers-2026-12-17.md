@@ -121,17 +121,23 @@ individual, or whether the successor phrasing is needed; and the exact wording.
 ### Q7 — reliance risk: non-human authors
 
 **Our proposal.** The CLA covers **legal persons** only. Commits produced by automated
-agents or tooling (for example the repository's `Agent Zero`, `hermes-agent` identities)
-are treated as **contributions of the natural person who operated the tool** and who is
-named on the commit or the PR, not as a separate class of author. The project therefore
-does **not** add a class of non-human authors to the CLA; the gate's exemption list
-already treats the unlinked machine identities as non-signable.
+agents or tooling are treated as **contributions of the natural person who operated the
+tool** and who is named on the commit or the PR, not as a separate class of author. The
+project therefore does **not** add a class of non-human authors to the CLA.
 
-**Why.** The identities in the measured facts (143 `agent-zero@chess-coach.local`, 13
-`hermes-agent@nous.local`, 2 `i3@chess-coach.local`, 1 `agent-zero@example.com` on
-`origin/main` at `5e3e1db`) have no GitHub account. The position we would like counsel
-to confirm is: a Contribution needs a legal person to make it, and where automation was
-used the operating person is that person.
+**Why.** The machine identities on `origin/main` at `5e3e1db` carry no GitHub account:
+143 `agent-zero@chess-coach.local` and 1 `agent-zero@example.com` (author name
+`Agent Zero`), 13 `hermes-agent@nous.local` (author name `hermes-agent`), 2
+`i3@chess-coach.local` (author name `BBF-68 Spike Session`); 33 `hermes@nousresearch.com`
+commits authored `Hermes Agent` are linked by GitHub to the human contributor
+`Rafa-Ross` (the Q12 pre-gate population). The gate matches on the GitHub login when
+the commit is linked and on the author **name** when it is not
+(`docs/16_audit/BBF-cla-bot-wire.md` § "The exemption list"). Its exemption list
+(`CONTRIBUTING.md` line 70) names `Agent Zero` and `Hermes Agent`, so the 144 `Agent Zero`
+commits are exempt; `hermes-agent` (13) and `BBF-68 Spike Session` (2) are **not** on
+the list. The position we would like counsel to confirm is: a Contribution needs a
+legal person to make it, and where automation was used the operating person is that
+person.
 
 **Counsel to confirm:** whether that position is adequate, or whether a sentence in the
 CLA recording it (e.g. in §1 Definitions) is needed. We flag that we may not have framed
@@ -173,8 +179,13 @@ current texts disagree with themselves: `CLA-CCLA.md` line 11 describes the wet-
 route first, while §11 line 63 calls electronic "(preferred)". Reword line 11 to point to
 the electronic route first and the wet-ink route as the exception.
 
-**Why.** The gate is enforced on every PR through the App, so electronic is the de-facto
-route; making the text match the operational reality removes the internal contradiction.
+**Why.** The order should state the preferred route first, as a drafting matter, even
+though operationally the corporate instrument is wet-ink today: the brief records as
+decided (do not re-litigate) that the App attaches the corporate variant only to an
+*organisation* link and this project has no organisation, so the CCLA is executed via
+the wet-ink route in `CLA-CCLA.md` §11. The gate is enforced on every PR through the
+App for the **individual** route only. Making the text order the routes consistently
+removes the internal contradiction without changing the corporate delivery route.
 
 **Counsel to confirm:** electronic-first ordering is acceptable, and the wording of the
 CCLA §11 and intro line 11.
