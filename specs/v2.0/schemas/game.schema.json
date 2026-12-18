@@ -1,0 +1,109 @@
+{
+  "$defs": {
+    "GameMove": {
+      "additionalProperties": false,
+      "description": "One move of a game's move list (protocol \u00a74.3).",
+      "properties": {
+        "fen_after": {
+          "description": "FEN of the position after the move.",
+          "title": "Fen After",
+          "type": "string"
+        },
+        "ply": {
+          "description": "1-indexed ply number.",
+          "minimum": 1,
+          "title": "Ply",
+          "type": "integer"
+        },
+        "san": {
+          "description": "SAN move, e.g. 'e4'.",
+          "title": "San",
+          "type": "string"
+        },
+        "time_spent_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Time spent on the move, in milliseconds.",
+          "title": "Time Spent Ms"
+        },
+        "uci": {
+          "description": "UCI move, e.g. 'e2e4'.",
+          "title": "Uci",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ply",
+        "uci",
+        "san",
+        "fen_after"
+      ],
+      "title": "GameMove",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/sebko23/chess-coach/main/specs/v2.0/schemas/game.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Protocol \u00a74.3 game shape.",
+  "properties": {
+    "analysis_status": {
+      "default": "not_started",
+      "description": "Analysis lifecycle state for this game.",
+      "enum": [
+        "not_started",
+        "running",
+        "completed",
+        "failed"
+      ],
+      "title": "Analysis Status",
+      "type": "string"
+    },
+    "created_at": {
+      "description": "Creation timestamp (ISO 8601).",
+      "title": "Created At",
+      "type": "string"
+    },
+    "headers": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "PGN headers, e.g. Event, White, Black, Result, Date.",
+      "title": "Headers",
+      "type": "object"
+    },
+    "id": {
+      "description": "UUIDv7 game identifier.",
+      "title": "Id",
+      "type": "string"
+    },
+    "moves": {
+      "description": "Parsed moves, in order.",
+      "items": {
+        "$ref": "#/$defs/GameMove"
+      },
+      "title": "Moves",
+      "type": "array"
+    },
+    "pgn": {
+      "description": "The game in PGN form.",
+      "title": "Pgn",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "pgn",
+    "created_at"
+  ],
+  "title": "game",
+  "type": "object"
+}

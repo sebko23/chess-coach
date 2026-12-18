@@ -1,7 +1,7 @@
 """Tests for the protocol schema generator (FU-54).
 
 The generator is the mechanism that keeps the PUBLISHED contract
-(specs/v1.0/schemas/*.schema.json) in step with the models it is generated
+(specs/v2.0/schemas/*.schema.json) in step with the models it is generated
 from. A gate that cannot fail on the defect it exists to catch is not evidence
 of anything, so every property below is paired with the failure it detects --
 and the POSITIVE direction is asserted too, so a test that rejected everything
@@ -19,7 +19,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 GENERATOR = REPO_ROOT / "tools" / "gen" / "regen_schemas.py"
-SCHEMA_DIR = REPO_ROOT / "specs" / "v1.0" / "schemas"
+SCHEMA_DIR = REPO_ROOT / "specs" / "v2.0" / "schemas"
 
 # The nine schemas the protocol's Schema Index (spec §15) names. If the
 # protocol's list changes, this test must change with it -- which is the

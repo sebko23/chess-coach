@@ -1,0 +1,24 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "error"
+    },
+    {
+      "code": "not_found",
+      "kind": "error_code"
+    }
+  ],
+  "category": "error",
+  "code": "not_found",
+  "id": "error-not-found",
+  "payload": {
+    "error": {
+      "code": "not_found",
+      "message": "example",
+      "retriable": false
+    }
+  },
+  "schema": "error",
+  "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+}

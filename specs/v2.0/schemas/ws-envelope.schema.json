@@ -1,0 +1,73 @@
+{
+  "$id": "https://raw.githubusercontent.com/sebko23/chess-coach/main/specs/v2.0/schemas/ws-envelope.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Protocol \u00a73.3 WebSocket message envelope.\n\nEvery WS frame in either direction is::\n\n    {\n      \"id\": \"<uuid7>\",\n      \"ts\": \"2026-05-18T01:55:00Z\",\n      \"type\": \"event\" | \"subscribe\" | \"unsubscribe\" | \"ack\" | \"error\",\n      \"topic\": \"<topic-name>\",\n      \"correlation_id\": \"<uuid7-or-null>\",\n      \"payload\": { ... topic-specific ... },\n      \"schema_version\": 1\n    }",
+  "properties": {
+    "correlation_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Ties a stream to the REST request that initiated it; null when not applicable.",
+      "title": "Correlation Id"
+    },
+    "id": {
+      "description": "UUIDv7 frame identifier.",
+      "title": "Id",
+      "type": "string"
+    },
+    "payload": {
+      "anyOf": [
+        {},
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Topic-specific message body.",
+      "title": "Payload"
+    },
+    "schema_version": {
+      "default": 1,
+      "description": "Envelope schema version.",
+      "title": "Schema Version",
+      "type": "integer"
+    },
+    "topic": {
+      "description": "Topic name, e.g. 'system.health'.",
+      "title": "Topic",
+      "type": "string"
+    },
+    "ts": {
+      "description": "Frame timestamp (ISO 8601).",
+      "title": "Ts",
+      "type": "string"
+    },
+    "type": {
+      "description": "Frame type.",
+      "enum": [
+        "event",
+        "subscribe",
+        "unsubscribe",
+        "ack",
+        "error"
+      ],
+      "title": "Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "ts",
+    "type",
+    "topic"
+  ],
+  "title": "ws-envelope",
+  "type": "object"
+}

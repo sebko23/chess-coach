@@ -20,7 +20,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 GEN = REPO / "tools" / "gen"
 LINTER = GEN / "validate_trace.py"
-CASES = REPO / "specs" / "v1.0" / "tests" / "cases"
+CASES = REPO / "specs" / "v2.0" / "tests" / "cases"
 
 sys.path.insert(0, str(GEN))
 
@@ -57,14 +57,14 @@ def test_the_linter_reports_its_denominator() -> None:
     """The summary must name how many traces it validated AND how many it skipped.
 
     A summary that only names the passing count can hide a linter that skipped
-    most of the input. The two auth vectors declare no schema, so the
-    denominator is 29 validated and 2 skipped out of 31 (FU-57 added four
-    schema-derived HTTP vectors for §4 endpoints whose §15 schema existed).
+    most of the input. Every v2.0 case declares a schema, so the denominator
+    is 23 of 23 with 0 skipped (9 HTTP, 2 WS, 12 error; the v1.0 job vectors
+    and the two schema-less auth cases withdrew).
     """
     result = _run(["tools/gen/validate_trace.py", "--trace-dir", str(CASES)])
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "29 of 31" in result.stdout, result.stdout
-    assert "2 skipped" in result.stdout, result.stdout
+    assert "23 of 23" in result.stdout, result.stdout
+    assert "0 skipped" in result.stdout, result.stdout
 
 
 def test_the_linters_own_self_test_passes() -> None:
@@ -86,7 +86,7 @@ def test_a_ws_cases_frames_are_validated_against_the_envelope_schema() -> None:
     drift gate compares the vectors against the generator rather than against
     the schema.
     """
-    case = CASES / "ws-engine.json"
+    case = CASES / "ws-system-health.json"
     original = case.read_text(encoding="utf-8")
     try:
         doc = json.loads(original)
@@ -132,7 +132,7 @@ def test_a_broken_event_frame_is_rejected() -> None:
     Negative control for the trio test: without it, a linter that silently
     ignored `event_frame` would look identical to one that checks it.
     """
-    case = CASES / "ws-jobs.json"
+    case = CASES / "ws-system-health.json"
     original = case.read_text(encoding="utf-8")
     try:
         doc = json.loads(original)
@@ -145,24 +145,48 @@ def test_a_broken_event_frame_is_rejected() -> None:
         case.write_text(original, encoding="utf-8")
 
 
-def test_an_event_frames_payload_is_validated_against_its_schema() -> None:
+def test_an_event_frames_payload_is_validated_against_its_schema(tmp_path: Path) -> None:
     """The event frame's payload must be validated against the payload schema.
 
-    The frame is the envelope; its `payload` is the topic body, and §15
-    publishes a schema for three of the five topics. A payload that violates
-    that schema must fail even when the envelope is fine.
+    The frame is the envelope; its `payload` is the topic body. In v2.0 both
+    surviving topics (`system.health`, `system.log.<level>`) are envelope-only,
+    so no COMMITTED case carries a `payload_schema` -- the path is exercised
+    with a SYNTHETIC trace in a temp dir, bound to `narration-result`.
     """
-    case = CASES / "ws-jobs.json"
-    original = case.read_text(encoding="utf-8")
-    try:
-        doc = json.loads(original)
-        doc["event_frame"]["payload"] = {"job_id": "x"}
-        case.write_text(json.dumps(doc, indent=2), encoding="utf-8")
-        result = _run(["tools/gen/validate_trace.py", "--trace", str(case)])
-        assert result.returncode == 1, result.stdout + result.stderr
-        assert "missing required property" in result.stdout, result.stdout
-    finally:
-        case.write_text(original, encoding="utf-8")
+    trace = tmp_path / "zz-synthetic-ws-payload.json"
+    trace.write_text(
+        json.dumps(
+            {
+                "id": "zz-synthetic-ws-payload",
+                "schema": "ws-envelope",
+                "payload_schema": "narration-result",
+                "payload": {
+                    "id": "00000000-0000-7000-8000-000000000002",
+                    "ts": "2026-01-01T00:00:01Z",
+                    "type": "event",
+                    "topic": "system.health",
+                },
+                "payload_example": {
+                    "fen": "x",
+                    "narration": "y",
+                    "score_display": "z",
+                    "pv_moves": [],
+                },
+                "event_frame": {
+                    "id": "00000000-0000-7000-8000-000000000002",
+                    "ts": "2026-01-01T00:00:01Z",
+                    "type": "event",
+                    "topic": "system.health",
+                    "correlation_id": "corr-0001",
+                    "payload": {"fen": "x"},
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = _run(["tools/gen/validate_trace.py", "--trace", str(trace)])
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "missing required property" in result.stdout, result.stdout
 
 
 def test_an_event_frame_without_a_published_payload_schema_stays_valid() -> None:
@@ -187,7 +211,7 @@ def test_a_broken_ws_frame_is_rejected() -> None:
     linter that silently ignored the frames would look identical to one that
     checks them.
     """
-    case = CASES / "ws-engine.json"
+    case = CASES / "ws-system-health.json"
     original = case.read_text(encoding="utf-8")
     try:
         doc = json.loads(original)
@@ -239,7 +263,7 @@ def test_the_self_test_count_matches_the_rejections_it_printed() -> None:
 
 def test_a_broken_trace_is_rejected() -> None:
     """A trace that violates its schema must FAIL, not be skipped."""
-    broken = REPO / "specs" / "v1.0" / "tests" / "cases" / "zz-fu56-negative-control.json"
+    broken = REPO / "specs" / "v2.0" / "tests" / "cases" / "zz-fu56-negative-control.json"
     payload = {"error": {}}
     broken.write_text(
         json.dumps({"id": "zz-fu56-negative-control", "schema": "error", "payload": payload}),
@@ -273,16 +297,24 @@ def test_the_committed_vectors_are_not_hand_edited() -> None:
         case.write_text(original, encoding="utf-8")
 
 
-def test_a_trace_declaring_no_schema_is_skipped_not_counted_as_a_pass() -> None:
+def test_a_trace_declaring_no_schema_is_skipped_not_counted_as_a_pass(tmp_path: Path) -> None:
     """A schema-less trace must be SKIPPED -- never counted as a validated pass.
 
     This is the vacuous-pass trap: a linter that silently ignores what it
-    cannot check would report "31 of 31 validate" while having checked 29.
+    cannot check would report "N of N validate" while having checked fewer.
+    The case is SYNTHETIC (the committed v2.0 suite carries none: the two
+    auth vectors were withdrawn, so every committed case declares a schema).
     """
-    result = _run(["tools/gen/validate_trace.py", "--trace-dir", str(CASES)])
+    trace = tmp_path / "zz-no-schema.json"
+    trace.write_text(
+        json.dumps({"id": "zz-no-schema", "payload": {"anything": 1}}),
+        encoding="utf-8",
+    )
+    result = _run(["tools/gen/validate_trace.py", "--trace", str(trace)])
     assert result.returncode == 0, result.stdout + result.stderr
+    assert "0 of 1" in result.stdout, result.stdout
     assert "skipped" in result.stdout, result.stdout
-    assert "auth-bearer-token.json" in result.stdout, result.stdout
+    assert "zz-no-schema.json" in result.stdout, result.stdout
 
 
 def test_a_schema_using_an_unsupported_keyword_is_rejected() -> None:
@@ -291,7 +323,7 @@ def test_a_schema_using_an_unsupported_keyword_is_rejected() -> None:
     A linter that silently ignores a constraint it does not understand is worse
     than one that refuses to run, because its green result is unearned.
     """
-    probe = REPO / "specs" / "v1.0" / "tests" / "cases" / "zz-fu56-unsupported.json"
+    probe = REPO / "specs" / "v2.0" / "tests" / "cases" / "zz-fu56-unsupported.json"
     probe.write_text(
         json.dumps({"id": "zz-fu56-unsupported", "schema": "error", "payload": {}}),
         encoding="utf-8",
@@ -306,6 +338,90 @@ def test_a_schema_using_an_unsupported_keyword_is_rejected() -> None:
     finally:
         probe.unlink(missing_ok=True)
 
+
+
+# ------------------------------------------------- the error_code assertion
+
+
+def test_the_protocols_error_example_validates_against_the_error_schema() -> None:
+    """POSITIVE: the §3.2 example the protocol prints must satisfy the schema.
+
+    The protocol says "the schemas are normative; the prose in this document
+    is explanatory" (spec §15). A §3.2 envelope that the normative error
+    schema rejects makes the document contradict itself -- which it did
+    before FU-65 (the example carried ``trace_id`` and no ``retriable``).
+    """
+    import re
+
+    spec = (REPO / "specs" / "v2.0" / "chess-coach-protocol-v2.md").read_text(encoding="utf-8")
+    m = re.search(r"### 3\.2 Error Envelope.*?```json\n(.*?)\n```", spec, re.S)
+    assert m is not None, "the spec has no §3.2 error example"
+    example = json.loads(m.group(1))
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as tmp:
+        trace = Path(tmp) / "prose-error-example.json"
+        trace.write_text(
+            json.dumps({"id": "prose-error-example", "schema": "error", "payload": example}),
+            encoding="utf-8",
+        )
+        result = _run(["tools/gen/validate_trace.py", "--trace", str(trace)])
+    assert result.returncode == 0, (
+        "the protocol's own §3.2 error example does not satisfy the normative "
+        f"error schema:\n{result.stdout}\n{result.stderr}"
+    )
+
+
+def test_an_error_code_assertion_that_disagrees_with_the_payload_is_rejected(
+    tmp_path: Path,
+) -> None:
+    """NEGATIVE: an ``error_code`` assertion must be checked against the payload.
+
+    Before FU-65 the linter processed only ``kind == "schema"`` assertions, so
+    a payload whose ``error.code`` said ``example`` while its assertion named
+    ``invalid_argument`` validated and exited 0. The assertion is a claim, not
+    a label.
+    """
+    trace = tmp_path / "error-code-mismatch.json"
+    trace.write_text(
+        json.dumps(
+            {
+                "id": "error-code-mismatch",
+                "schema": "error",
+                "payload": {"error": {"code": "example", "message": "y", "retriable": False}},
+                "assertions": [
+                    {"kind": "schema", "schema": "error"},
+                    {"kind": "error_code", "code": "invalid_argument"},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    result = _run(["tools/gen/validate_trace.py", "--trace", str(trace)])
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "error.code is 'example', expected 'invalid_argument'" in result.stdout, result.stdout
+
+
+def test_every_committed_error_vector_carries_the_code_it_asserts() -> None:
+    """POSITIVE: each error vector's payload carries the code its assertion names.
+
+    The counterpart of the negative control: all 12 committed error cases used
+    to carry ``error.code == "example"`` while asserting a real code.
+    """
+    cases = sorted(CASES.glob("error-*.json"))
+    assert cases, "no error cases found"
+    for path in cases:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        asserted = [
+            a.get("code")
+            for a in doc.get("assertions") or []
+            if a.get("kind") == "error_code"
+        ]
+        assert asserted, f"{path.name} has no error_code assertion"
+        actual = doc["payload"]["error"]["code"]
+        assert actual == asserted[0], (
+            f"{path.name}: payload error.code {actual!r} != assertion {asserted[0]!r}"
+        )
 
 # ------------------------------------------------------------- the CI wiring
 

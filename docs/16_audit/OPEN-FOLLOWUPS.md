@@ -5743,7 +5743,7 @@ the same reason.
 
 ## FU-59 — the published `narration-result` schema, protocol §4.7's narration result, and the route the schema names do not agree
 
-**Status:** OPEN. Not blocking. Filed 2026-12-17 by the FU-57 re-derivation.
+**Status:** RESOLVED 2026-12-18 by the protocol v2.0.0 amendment (`specs/v2.0/`) -- it amends §4.7 to the served, normative `narration-result` contract and names `POST /narration/explain` in §4 (decision 1-A). Historical context preserved below.
 
 **MEASURED against `5e3e1db3`.** Three facts, one coherence question.
 
@@ -5779,7 +5779,7 @@ not a doc cleanup, and no narration vector should be derived until it is made.
 
 ## FU-60 — §3.1's immediate job form has neither a schema nor an implementation: v1.0's job contract is undecided
 
-**Status:** OPEN. Not blocking. Filed 2026-12-17 by the FU-57 re-derivation.
+**Status:** RESOLVED 2026-12-18 by the protocol v2.0.0 amendment (`specs/v2.0/`) -- it makes v1.0 synchronous and reserves the job surface for a future version (decision 2-B). Historical context preserved below.
 
 **MEASURED against `5e3e1db3`.** Two shapes share one name, and the backend implements
 neither asynchronously.
@@ -5820,6 +5820,17 @@ form" / "otherwise job form" are at lines 241 (`POST /engines/{engine_id}/analyz
 This is not a documentation cleanup and not a vector task; it is the decision that gates
 both the FU-57 job-form rows and the `job`-schema vectors.
 
+**Resolution (2026-12-18, 2-B).** v2.0.0 is synchronous: `specs/v2.0/` removes
+the job rows from the §3.1 / §4.2 / §4.10 / §5 / §10 tables and reserves the job surface
+in prose. The `job` schema and `Job` model are retained as reserved future-version
+artefacts with descriptions that no longer point at the removed §4.2.
+**Folded in:** the unused storage vocabulary. `libs/chess_coach/storage/migrations/0003_level1_tables.sql`
+(line 46) creates a `jobs` table whose status CHECK is `pending|running|done|failed|cancelled`
+— a **different** vocabulary from `JobStatus` in `libs/chess_coach/protocol_types/resources.py`
+(line 21: `queued|running|completed|failed|cancelled`) — and no Python code reads the table.
+Under 2-B the table is a reserved storage artefact and its vocabulary mismatch is recorded
+here rather than fixed.
+
 ---
 
 ## FU-61 — §15 claims a schema for "every payload in §4-§6"; nine files cover five endpoint bindings
@@ -5841,3 +5852,105 @@ both the FU-57 job-form rows and the `job`-schema vectors.
 **What is needed.** Either amend §15's scope sentence to name what is actually published,
 or publish the missing payload schemas (the FU-57 option-A decision). The sentence is a
 claim about the contract surface and currently overstates it.
+
+**Re-measured (2026-12-18, v2.0.0 suite).** v2.0.0 (`specs/v2.0/`) inherited the
+same §15 sentence verbatim. Re-measured against the v2.0 suite: §4 names **24** endpoint
+shapes, **18** of them named-but-unserved, **15** of those with no published payload
+schema; the **9** HTTP vectors bind **5** distinct schema names (`analyze-request` 2,
+`engine` 2, `game` 3, `narration-result` 1, `position` 1). FU-61 stays OPEN: the sentence
+is still an overclaim in both published contracts.
+
+---
+
+## FU-62 — `PracticePanel.tsx` reads `d.text` from the narration response, but the field is `narration`
+
+**Status:** OPEN. Not blocking. Filed 2026-12-18.
+
+**MEASURED against `2cf2243`.** `apps/desktop/src/components/panels/practice/PracticePanel.tsx`
+(line 199) tests `if (d.text) setBlunderNarration(d.text);` else sets the error
+`"No narration in response"` (line 200). The narration response has no `text` field:
+`NarrationResponse` (`libs/chess_coach/protocol_types/narration.py`) and
+`NarrationRouteResponse` (`services/chess_coach/gateway/routes/narration.py`, lines 100-111)
+carry `narration`, not `text`. So the blunder-narration path always takes the error
+branch. The sibling consumer `CoachPanel.tsx` reads `result.narration` (line 294).
+
+**What is needed.** Read the field the contract names (`narration`), or change the
+contract — one of the two, not neither; and a test that the panel renders a narration
+rather than the error.
+
+## FU-63 — the response envelope contract says "resource form", but five returns wrap `{"data": …}`
+
+**Status:** OPEN. Not blocking. Filed 2026-12-18.
+
+**MEASURED against `2cf2243`.** Protocol §3.1 (line 122) defines **Resource form** as the
+resource returned directly. Five gateway returns wrap it in `{"data": …}` instead:
+`services/chess_coach/gateway/routes/analysis.py:67`, `engines.py:43`, `engines.py:66`,
+`engines.py:112`, `training.py:233`. The `system` routes wrap via `OkResponse[T]`
+(`libs/chess_coach/protocol_types/envelopes.py`, `class OkResponse`: `data: T`); the
+narration route returns `NarrationRouteResponse` directly with no wrapper
+(`routes/narration.py:311`). So the same protocol has two envelope shapes in the same
+tree.
+
+**What is needed.** One envelope decision for successful responses — either the prose of
+§3.1 names the wrapper and every route follows it, or the wrapper is removed; and a
+contract test that pins it.
+
+## FU-64 — the §10 error codes are snake_case, the registry is dotted, and one code has no live implementation
+
+**Status:** OPEN. Not blocking. Filed 2026-12-18.
+
+**MEASURED against `2cf2243`.** Protocol §10 lists 12 codes after the v2.0.0 amendment
+(`specs/v2.0/chess-coach-protocol-v2.md`, table at line 425 onward); every one is
+snake_case (`auth_required`, `invalid_argument`, `engine_not_installed`, ...).
+`libs/chess_coach/errors/codes.py` is the Python registry and its values are **dotted**
+(`internal.unexpected`, `client.bad_request`, `server.unavailable`, ...) — **0** of the
+12 §10 names appears in `codes.py` as a value. `codes.py`'s docstring (line 3) calls
+itself a "mirror of protocol §10", which is what the two vocabularies contradict.
+Separately, the liveness mismatch: `engine_busy` was removed from §10 in v2.0.0; the live
+engine-unavailable response returns `server.unavailable` (`codes.py:45`, raised through
+`services/chess_coach/gateway/engine_availability.py` — `require_engine_available`), so the
+v1.0 `engine_busy` token had no implementation at all. That removal is v2.0.0's (FU-60);
+this entry is the wider vocabulary question: the published table and the live registry
+are different naming systems.
+
+**What is needed.** Reconcile the two vocabularies — either the protocol table uses the
+dotted registry names, or `codes.py` carries the public snake_case codes; and a test that
+the published code list and the registry agree on the same names.
+
+---
+
+## FU-65 — the v1.0 error vectors assert `error_code` but carry `"example"`, and v1.0 §3.2 contradicts its own error schema
+
+**Status:** OPEN. Not blocking. Filed 2026-12-18 during the PR #245 audit.
+
+**MEASURED against the PR #245 head.** Two inherited defects of the v1.0 tree,
+both reproduced on `main` before the v2.0 amendment and still present in the
+published `specs/v1.0/` tree:
+
+1. **All 12 `specs/v1.0/tests/cases/error-*.json` payloads carry
+   `payload.error.code == "example"`** while their `error_code` assertion names
+   a real code. `tools/gen/validate_trace.py` processed only `kind == "schema"`
+   assertions, so those 12 assertions were decorative.
+2. **`specs/v1.0/chess-coach-protocol-v1.md` §3.2's example carries `trace_id`
+   and no `retriable`**, which the normative `error.schema.json` (required:
+   `code`, `message`, `retriable`; `additionalProperties: false`) rejects.
+
+**Repaired in v2.0 only (PR #245).** The v2.0 tree now generates real error
+codes into each payload (12 cases), the linter enforces `error_code` against
+`payload.error.code` (including the self-test attack and two unit-level
+negative controls), and v2.0 §3.2/§10 now describe the schema's shape
+(`retriable`, optional `request_id`, no `trace_id`). `specs/v1.0/` is
+published and left unchanged, so both v1.0 defects remain there by design.
+
+**What is needed.** Either a dated v1.0 erratum (a patch-level editorial fix is
+not available under §9 -- the example and the payloads are normative) or leave
+v1.0 frozen and record that its suite is superseded by v2.0's. Not blocking:
+v1.0 is superseded by the v2.0.0 draft.
+
+**Related assertion kinds.** `required_keys` restates the schema's `required`
+list and is therefore covered by the schema check. The `auth_mode` assertion
+(2 v1.0 cases) was not executed by any validator, and the two cases had no
+schema and no payload: they were withdrawn from the v2.0 suite (the `auth`
+category, the hard-coded `AUTH_MODES` list and the `auth_modes_covered`
+coverage claim are gone; §2 defines one bearer-token mechanism, not a
+`local_loopback` mode). A skipped case is not a conformance case.

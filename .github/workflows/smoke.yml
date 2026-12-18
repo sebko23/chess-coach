@@ -252,7 +252,7 @@ jobs:
 
   # FU-54 (2026-12-13): the protocol's JSON Schemas are GENERATED from the
   # Pydantic models in libs/chess_coach/protocol_types/ and committed under
-  # specs/v1.0/schemas/ (see specs/v1.0/schemas/README.md, which also forbids
+  # specs/v2.0/schemas/ (see specs/v2.0/schemas/README.md, which also forbids
   # hand-edits and states that "the CI build asserts that the schemas committed
   # here match the regenerated set").
   #
@@ -300,8 +300,8 @@ jobs:
 
   # FU-53 (2026-12-13): the protocol's reference test vectors (§14) are
   # GENERATED from the published JSON Schemas and the protocol's own §4/§5/§10
-  # tables, and committed under specs/v1.0/tests/ (see
-  # specs/v1.0/tests/README.md, which forbids hand-edits for the same reason
+  # tables, and committed under specs/v2.0/tests/ (see
+  # specs/v2.0/tests/README.md, which forbids hand-edits for the same reason
   # the schemas README gives: a hand-written vector would be a second, silent
   # copy of the contract).
   #
@@ -362,7 +362,7 @@ jobs:
         run: uv run --no-sync python tools/gen/validate_trace.py --self-test
 
       - name: Validate the committed vectors against the published schemas
-        run: uv run --no-sync python tools/gen/validate_trace.py --trace-dir specs/v1.0/tests/cases
+        run: uv run --no-sync python tools/gen/validate_trace.py --trace-dir specs/v2.0/tests/cases
 
   frontend-lint-test:
     name: frontend lint + test

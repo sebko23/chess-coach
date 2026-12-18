@@ -1,0 +1,32 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "narration-result"
+    },
+    {
+      "keys": [
+        "fen",
+        "narration",
+        "score_display",
+        "pv_moves"
+      ],
+      "kind": "required_keys"
+    }
+  ],
+  "category": "http",
+  "id": "http-post-narration-explain",
+  "method": "POST",
+  "path_shape": "/narration/explain",
+  "payload": {
+    "fen": "example",
+    "narration": "example",
+    "pv_moves": [
+      "example"
+    ],
+    "score_display": "example"
+  },
+  "role": "response",
+  "schema": "narration-result",
+  "schema_sha256": "3220dec50225feedf131b164648652074d89f0a115f48b864f24d265498b4951"
+}

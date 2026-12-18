@@ -1,0 +1,681 @@
+{
+  "cases": [
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "engine"
+        },
+        {
+          "keys": [
+            "engine_id",
+            "name",
+            "version",
+            "path",
+            "state"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-get-engines",
+      "method": "GET",
+      "path_shape": "/engines",
+      "payload": {
+        "engine_id": "example",
+        "name": "example",
+        "path": "example",
+        "state": "ready",
+        "version": "example"
+      },
+      "role": "response",
+      "schema": "engine",
+      "schema_sha256": "36f55c8d986bdf5ebe2b932ed64922bfa68e9a075d5fefa85c581ddd803c183c"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "engine"
+        },
+        {
+          "keys": [
+            "engine_id",
+            "name",
+            "version",
+            "path",
+            "state"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-get-engines-by-id",
+      "method": "GET",
+      "path_shape": "/engines/{}",
+      "payload": {
+        "engine_id": "example",
+        "name": "example",
+        "path": "example",
+        "state": "ready",
+        "version": "example"
+      },
+      "role": "response",
+      "schema": "engine",
+      "schema_sha256": "36f55c8d986bdf5ebe2b932ed64922bfa68e9a075d5fefa85c581ddd803c183c"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "game"
+        },
+        {
+          "keys": [
+            "id",
+            "pgn",
+            "created_at"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-get-games",
+      "method": "GET",
+      "path_shape": "/games",
+      "payload": {
+        "created_at": "example",
+        "id": "example",
+        "pgn": "example"
+      },
+      "role": "response",
+      "schema": "game",
+      "schema_sha256": "6eda5ade36f15d2ddc15e998d3a80fdb5bf78ec667bae8db8c0c18c5a65df318"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "game"
+        },
+        {
+          "keys": [
+            "id",
+            "pgn",
+            "created_at"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-get-games-by-id",
+      "method": "GET",
+      "path_shape": "/games/{}",
+      "payload": {
+        "created_at": "example",
+        "id": "example",
+        "pgn": "example"
+      },
+      "role": "response",
+      "schema": "game",
+      "schema_sha256": "6eda5ade36f15d2ddc15e998d3a80fdb5bf78ec667bae8db8c0c18c5a65df318"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "position"
+        },
+        {
+          "keys": [
+            "fen",
+            "side_to_move"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-get-positions-by-id",
+      "method": "GET",
+      "path_shape": "/positions/{}",
+      "payload": {
+        "fen": "example",
+        "side_to_move": "white"
+      },
+      "role": "response",
+      "schema": "position",
+      "schema_sha256": "4ae17c1e2c5a78dd8afbb1e56c8e2d3cc58f5eb7d6762aeaecb7faaae670d148"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "analyze-request"
+        },
+        {
+          "keys": [
+            "fen"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-post-analysis-positions",
+      "method": "POST",
+      "path_shape": "/analysis/positions",
+      "payload": {
+        "fen": "example"
+      },
+      "role": "request",
+      "schema": "analyze-request",
+      "schema_sha256": "b0624457ad101be18858a34a2074e9f396c5f7e8a1bace4c489fea71774b0ab2"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "analyze-request"
+        },
+        {
+          "keys": [
+            "fen"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-post-engines-by-id-analyze",
+      "method": "POST",
+      "path_shape": "/engines/{}/analyze",
+      "payload": {
+        "fen": "example"
+      },
+      "role": "request",
+      "schema": "analyze-request",
+      "schema_sha256": "b0624457ad101be18858a34a2074e9f396c5f7e8a1bace4c489fea71774b0ab2"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "game"
+        },
+        {
+          "keys": [
+            "id",
+            "pgn",
+            "created_at"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-post-games",
+      "method": "POST",
+      "path_shape": "/games",
+      "payload": {
+        "created_at": "example",
+        "id": "example",
+        "pgn": "example"
+      },
+      "role": "response",
+      "schema": "game",
+      "schema_sha256": "6eda5ade36f15d2ddc15e998d3a80fdb5bf78ec667bae8db8c0c18c5a65df318"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "narration-result"
+        },
+        {
+          "keys": [
+            "fen",
+            "narration",
+            "score_display",
+            "pv_moves"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "http",
+      "id": "http-post-narration-explain",
+      "method": "POST",
+      "path_shape": "/narration/explain",
+      "payload": {
+        "fen": "example",
+        "narration": "example",
+        "pv_moves": [
+          "example"
+        ],
+        "score_display": "example"
+      },
+      "role": "response",
+      "schema": "narration-result",
+      "schema_sha256": "3220dec50225feedf131b164648652074d89f0a115f48b864f24d265498b4951"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "ws-envelope"
+        },
+        {
+          "keys": [
+            "id",
+            "ts",
+            "type",
+            "topic"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "ws",
+      "event_frame": {
+        "correlation_id": "corr-0001",
+        "id": "00000000-0000-7000-8000-000000000002",
+        "topic": "system.health",
+        "ts": "2026-01-01T00:00:01Z",
+        "type": "event"
+      },
+      "id": "ws-system-health",
+      "payload": {
+        "id": "example",
+        "topic": "example",
+        "ts": "example",
+        "type": "event"
+      },
+      "schema": "ws-envelope",
+      "schema_sha256": "bf848644c518cf1d72f440cab57a4a94aa337a55a28c2c0af2644a6efdbe00b6",
+      "subscribe_frame": {
+        "correlation_id": "corr-0001",
+        "id": "00000000-0000-7000-8000-000000000001",
+        "topic": "system.health",
+        "ts": "2026-01-01T00:00:00Z",
+        "type": "subscribe"
+      },
+      "topic": "system.health",
+      "topic_shape": "system.health",
+      "unsubscribe_frame": {
+        "correlation_id": "corr-0001",
+        "id": "00000000-0000-7000-8000-000000000003",
+        "topic": "system.health",
+        "ts": "2026-01-01T00:00:02Z",
+        "type": "unsubscribe"
+      }
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "ws-envelope"
+        },
+        {
+          "keys": [
+            "id",
+            "ts",
+            "type",
+            "topic"
+          ],
+          "kind": "required_keys"
+        }
+      ],
+      "category": "ws",
+      "event_frame": {
+        "correlation_id": "corr-0001",
+        "id": "00000000-0000-7000-8000-000000000002",
+        "topic": "system.log.<level>",
+        "ts": "2026-01-01T00:00:01Z",
+        "type": "event"
+      },
+      "id": "ws-system-log",
+      "payload": {
+        "id": "example",
+        "topic": "example",
+        "ts": "example",
+        "type": "event"
+      },
+      "schema": "ws-envelope",
+      "schema_sha256": "bf848644c518cf1d72f440cab57a4a94aa337a55a28c2c0af2644a6efdbe00b6",
+      "subscribe_frame": {
+        "correlation_id": "corr-0001",
+        "id": "00000000-0000-7000-8000-000000000001",
+        "topic": "system.log.<level>",
+        "ts": "2026-01-01T00:00:00Z",
+        "type": "subscribe"
+      },
+      "topic": "system.log.{}",
+      "topic_shape": "system.log.{}",
+      "unsubscribe_frame": {
+        "correlation_id": "corr-0001",
+        "id": "00000000-0000-7000-8000-000000000003",
+        "topic": "system.log.<level>",
+        "ts": "2026-01-01T00:00:02Z",
+        "type": "unsubscribe"
+      }
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "auth_required",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "auth_required",
+      "id": "error-auth-required",
+      "payload": {
+        "error": {
+          "code": "auth_required",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "auth_token_rotated",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "auth_token_rotated",
+      "id": "error-auth-token-rotated",
+      "payload": {
+        "error": {
+          "code": "auth_token_rotated",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "not_found",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "not_found",
+      "id": "error-not-found",
+      "payload": {
+        "error": {
+          "code": "not_found",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "invalid_argument",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "invalid_argument",
+      "id": "error-invalid-argument",
+      "payload": {
+        "error": {
+          "code": "invalid_argument",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "engine_not_installed",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "engine_not_installed",
+      "id": "error-engine-not-installed",
+      "payload": {
+        "error": {
+          "code": "engine_not_installed",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "engine_budget_exceeded",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "engine_budget_exceeded",
+      "id": "error-engine-budget-exceeded",
+      "payload": {
+        "error": {
+          "code": "engine_budget_exceeded",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "narration_grounding_failed",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "narration_grounding_failed",
+      "id": "error-narration-grounding-failed",
+      "payload": {
+        "error": {
+          "code": "narration_grounding_failed",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "llm_budget_exhausted",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "llm_budget_exhausted",
+      "id": "error-llm-budget-exhausted",
+      "payload": {
+        "error": {
+          "code": "llm_budget_exhausted",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "llm_provider_unavailable",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "llm_provider_unavailable",
+      "id": "error-llm-provider-unavailable",
+      "payload": {
+        "error": {
+          "code": "llm_provider_unavailable",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "rate_limited",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "rate_limited",
+      "id": "error-rate-limited",
+      "payload": {
+        "error": {
+          "code": "rate_limited",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "unsupported_protocol_version",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "unsupported_protocol_version",
+      "id": "error-unsupported-protocol-version",
+      "payload": {
+        "error": {
+          "code": "unsupported_protocol_version",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+    },
+    {
+      "assertions": [
+        {
+          "kind": "schema",
+          "schema": "error"
+        },
+        {
+          "code": "internal_error",
+          "kind": "error_code"
+        }
+      ],
+      "category": "error",
+      "code": "internal_error",
+      "id": "error-internal-error",
+      "payload": {
+        "error": {
+          "code": "internal_error",
+          "message": "example",
+          "retriable": false
+        }
+      },
+      "schema": "error",
+      "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+    }
+  ],
+  "coverage": {
+    "error_codes_covered": [
+      "auth_required",
+      "auth_token_rotated",
+      "engine_budget_exceeded",
+      "engine_not_installed",
+      "internal_error",
+      "invalid_argument",
+      "llm_budget_exhausted",
+      "llm_provider_unavailable",
+      "narration_grounding_failed",
+      "not_found",
+      "rate_limited",
+      "unsupported_protocol_version"
+    ],
+    "http_endpoints_covered": [
+      "GET /engines",
+      "GET /engines/{}",
+      "GET /games",
+      "GET /games/{}",
+      "GET /positions/{}",
+      "POST /analysis/positions",
+      "POST /engines/{}/analyze",
+      "POST /games",
+      "POST /narration/explain"
+    ],
+    "ws_topics_covered": [
+      "system.health",
+      "system.log.{}"
+    ]
+  },
+  "generated_by": "tools/gen/regen_vectors.py",
+  "protocol_version": "2.0",
+  "spec": "specs/v2.0/chess-coach-protocol-v2.md",
+  "spec_sha256": "7f56c1d75abd5edf5aca1afb32f1b937aede6bd2a8efb61b3983cc6996a482c0"
+}

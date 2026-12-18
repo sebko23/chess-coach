@@ -1,0 +1,24 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "analyze-request"
+    },
+    {
+      "keys": [
+        "fen"
+      ],
+      "kind": "required_keys"
+    }
+  ],
+  "category": "http",
+  "id": "http-post-analysis-positions",
+  "method": "POST",
+  "path_shape": "/analysis/positions",
+  "payload": {
+    "fen": "example"
+  },
+  "role": "request",
+  "schema": "analyze-request",
+  "schema_sha256": "b0624457ad101be18858a34a2074e9f396c5f7e8a1bace4c489fea71774b0ab2"
+}

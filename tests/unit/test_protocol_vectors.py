@@ -14,9 +14,9 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 GEN = REPO / "tools" / "gen"
-VECTORS = REPO / "specs" / "v1.0" / "tests" / "vectors.json"
-CASES = REPO / "specs" / "v1.0" / "tests" / "cases"
-SCHEMAS = REPO / "specs" / "v1.0" / "schemas"
+VECTORS = REPO / "specs" / "v2.0" / "tests" / "vectors.json"
+CASES = REPO / "specs" / "v2.0" / "tests" / "cases"
+SCHEMAS = REPO / "specs" / "v2.0" / "schemas"
 
 sys.path.insert(0, str(GEN))
 
@@ -72,12 +72,14 @@ def test_a_changed_schema_makes_the_vectors_stale() -> None:
     This is the property that makes the suite worth having: it cannot drift
     from the contract it describes.
     """
-    victim = SCHEMAS / "job.schema.json"
+    # v2.0: `job` is a reserved schema no case binds, so mutating it would not
+    # change the regenerated suite. `game` is bound by three cases.
+    victim = SCHEMAS / "game.schema.json"
     original = victim.read_bytes()
     try:
         doc = json.loads(original.decode("utf-8"))
-        doc.setdefault("properties", {})["status"] = {
-            **doc.get("properties", {}).get("status", {}),
+        doc.setdefault("properties", {})["pgn"] = {
+            **doc.get("properties", {}).get("pgn", {}),
             "description": "MUTATED FOR THE TEST",
         }
         victim.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -170,11 +172,24 @@ def test_the_suite_covers_what_it_claims() -> None:
     http = [c for c in cases if c["category"] == "http"]
     ws = [c for c in cases if c["category"] == "ws"]
     err = [c for c in cases if c["category"] == "error"]
-    auth = [c for c in cases if c["category"] == "auth"]
     assert len(http) == len(coverage["http_endpoints_covered"])
     assert len(ws) == len(coverage["ws_topics_covered"])
     assert len(err) == len(coverage["error_codes_covered"])
-    assert len(auth) == len(coverage["auth_modes_covered"])
+    # No auth category: §2 defines one authentication mechanism, and a static
+    # payload vector cannot establish it (it is a live-request property).
+    assert {c["category"] for c in cases} == {"http", "ws", "error"}
+
+
+def test_the_suite_has_no_schema_less_case() -> None:
+    """Every committed case must declare a schema, or it proves nothing.
+
+    The v1.0 suite carried two schema-less "auth mode" cases that the linter
+    could only SKIP; a skipped case is not a conformance case.
+    """
+    suite = json.loads(VECTORS.read_text(encoding="utf-8"))
+    for case in suite["cases"]:
+        assert case.get("schema"), f"{case['id']} declares no schema"
+        assert case.get("category") != "auth", f"{case['id']} is an auth case"
 
 
 def test_every_case_names_a_schema_that_exists() -> None:

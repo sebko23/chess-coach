@@ -1,8 +1,9 @@
 """Protocol models for the four shapes section 15 names but the models package lacks.
 
-Mirrors protocol §4.2 (Job), §4.3 (Game), §4.4 (Position) and §3.3 (WebSocket
-message envelope). The protocol is NORMATIVE; these models mirror it, and the
-schemas generated from them are the published contract.
+Mirrors protocol §4.2 (Job -- reserved for a future version since v2.0), §4.3
+(Game), §4.4 (Position) and §3.3 (WebSocket message envelope). The protocol is
+NORMATIVE; these models mirror it, and the schemas generated from them are the
+published contract.
 
 Written 2026-12-13 for FU-54. The schemas README forbids hand-edited schemas and
 names this generator path (``tools/gen/regen_schemas.py``), so a shape with no
@@ -23,9 +24,14 @@ WSMessageType = Literal["event", "subscribe", "unsubscribe", "ack", "error"]
 
 
 class Job(_ProtocolModel):
-    """Protocol §4.2 job shape.
+    """Reserved future-version job resource (protocol v1.0 §4.2; NOT part of v2.0).
 
-    The spec's shape::
+    Protocol v2.0 removed the job surface from its tables and reserved it for a
+    future version. The model and its schema are retained as reserved
+    future-version artefacts so a later version can reintroduce the shape
+    without inventing it. A v2.0 implementation does not serve this shape.
+
+    The v1.0 shape::
 
         {
           "job_id": "<uuid7>",
@@ -121,7 +127,7 @@ class WSEnvelope(_ProtocolModel):
     id: str = Field(..., description="UUIDv7 frame identifier.")
     ts: str = Field(..., description="Frame timestamp (ISO 8601).")
     type: WSMessageType = Field(..., description="Frame type.")
-    topic: str = Field(..., description="Topic name, e.g. 'jobs.<job_id>'.")
+    topic: str = Field(..., description="Topic name, e.g. 'system.health'.")
     correlation_id: str | None = Field(
         default=None,
         description=(

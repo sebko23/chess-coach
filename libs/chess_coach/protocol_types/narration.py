@@ -117,7 +117,7 @@ class NarrationResponse(BaseModel):
     )
     # FU-5: human-display SAN translation of pv_moves. UCI in pv_moves
     # is authoritative on the wire per
-    # specs/v1.0/chess-coach-protocol-v1.md:42; pv_moves_san is for
+    # specs/v2.0/chess-coach-protocol-v2.md:42; pv_moves_san is for
     # display only and is never authoritative. Length is always
     # aligned 1:1 with pv_moves (same plies, same order).
     pv_moves_san: list[str] = Field(
@@ -127,7 +127,7 @@ class NarrationResponse(BaseModel):
             '(e.g. ["e4", "e5", "Nf3"]), human-display-only. '
             "Authoritative on the wire is pv_moves (UCI); "
             "SAN here is never authoritative "
-            "(specs/v1.0/chess-coach-protocol-v1.md:42). "
+            "(specs/v2.0/chess-coach-protocol-v2.md:42). "
             "Length matches pv_moves 1:1."
         ),
     )

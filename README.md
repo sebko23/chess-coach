@@ -239,7 +239,7 @@ chess-coach/
 │   ├── 17_lazy_eval_graph/   BBF-22 strategic pivot spec + 6000-game stress results
 │   ├── REPO-READINESS.md     Operational guide for new developers
 │   └── CHANGELOG.md          Sprint history (BBF-1 through current)
-├── specs/                    Protocol v1.0.0 spec (CC-BY-4.0)
+├── specs/                    Protocol v1.0.0 (stable) and v2.0.0 (draft) specs (CC-BY-4.0)
 ├── tests/
 │   ├── gold/                 L-2 gold set (PDF→FEN eval data)
 │   └── integration/          End-to-end smoke tests

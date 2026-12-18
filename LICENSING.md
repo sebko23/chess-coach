@@ -11,13 +11,13 @@ CHESS COACH consists of two binary distribution units. They are licensed indepen
 | `apps/desktop/` | `chess-coach-gui.exe` (and equivalent on other OSes) | **GPL-3.0-only** | Fork of [en-croissant](https://github.com/franciscoBSalgueiro/en-croissant) (GPL-3.0-only). License inherited; cannot be relaxed while we keep the fork. |
 | `services/`, `libs/`, `apps/cli/` | `chess-coach-backend.exe` (and equivalent), plus all Python libs | **Apache-2.0** | Original work; communicates with the GUI only via the public protocol; not linked to en-croissant. |
 | `specs/` | The protocol specification document and JSON Schemas | **CC-BY-4.0** | Documentation-of-interface, not code. Licensed permissively so any third party may publish a conforming implementation. |
-| `specs/v1.0/tests/` | Reference test code | **MIT** | Test code is generally useful outside CHESS COACH; permissive license maximizes reuse. |
+| `specs/v1.0/tests/`, `specs/v2.0/tests/` | Reference test code | **MIT** | Test code is generally useful outside CHESS COACH; permissive license maximizes reuse. |
 | `docs/` | All architecture and project documentation | **CC-BY-4.0** | Documentation. |
 | `tests/`, `tools/`, `scripts/`, `infra/` | Internal tooling, tests, CI, build configs | **Apache-2.0** | Same posture as services. |
 
 ## Why the boundary holds
 
-The GUI (`apps/desktop/`) and the Backend (`services/`, `libs/`, `apps/cli/`) communicate **only** through the protocol defined in `specs/v1.0/chess-coach-protocol-v1.md` (CC-BY-4.0), which is:
+The GUI (`apps/desktop/`) and the Backend (`services/`, `libs/`, `apps/cli/`) communicate **only** through the protocol defined in `specs/v1.0/chess-coach-protocol-v1.md` (CC-BY-4.0) — protocol v2.0.0 (`specs/v2.0/chess-coach-protocol-v2.md`) is the draft breaking amendment of the same contract — which is:
 
 - a public, third-party-implementable specification,
 - versioned independently of either binary,

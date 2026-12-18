@@ -1,0 +1,181 @@
+{
+  "$defs": {
+    "PVLine": {
+      "additionalProperties": false,
+      "description": "One principal variation.",
+      "properties": {
+        "depth": {
+          "description": "Depth at which this PV was calculated",
+          "minimum": 1,
+          "title": "Depth",
+          "type": "integer"
+        },
+        "moves": {
+          "description": "UCI moves, e.g. ['e2e4', 'e7e5']",
+          "items": {
+            "type": "string"
+          },
+          "title": "Moves",
+          "type": "array"
+        },
+        "multipv": {
+          "description": "MultiPV index (1-indexed)",
+          "minimum": 1,
+          "title": "Multipv",
+          "type": "integer"
+        },
+        "nodes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Nodes searched",
+          "title": "Nodes"
+        },
+        "nps": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Nodes per second",
+          "title": "Nps"
+        },
+        "score": {
+          "$ref": "#/$defs/Score",
+          "description": "Evaluation from the engine's perspective"
+        },
+        "time_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Search time in milliseconds",
+          "title": "Time Ms"
+        }
+      },
+      "required": [
+        "multipv",
+        "score",
+        "depth",
+        "moves"
+      ],
+      "title": "PVLine",
+      "type": "object"
+    },
+    "Score": {
+      "additionalProperties": false,
+      "description": "Evaluation score \u2014 either centipawns or mate-in-N.",
+      "properties": {
+        "kind": {
+          "description": "`cp` | `mate`",
+          "enum": [
+            "cp",
+            "mate"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "value": {
+          "description": "Centipawn value (always from White's POV), or mate distance in plies",
+          "title": "Value",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "title": "Score",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/sebko23/chess-coach/main/specs/v2.0/schemas/analyze-result.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Canonical analysis result (protocol \u00a76).\n\nThe shape stored in ``engine_analyses`` for caching. In protocol v2.0 the\nsynchronous analysis endpoints return this shape directly; the v1.0\n``engine.<job_id>`` streaming topic is reserved for a future version.",
+  "properties": {
+    "cpu_arch": {
+      "description": "CPU architecture string, e.g. 'x86_64-avx2'",
+      "title": "Cpu Arch",
+      "type": "string"
+    },
+    "depth_reached": {
+      "description": "Maximum depth reached",
+      "minimum": 1,
+      "title": "Depth Reached",
+      "type": "integer"
+    },
+    "engine_id": {
+      "description": "Human-readable engine identifier, e.g. 'sf18'",
+      "title": "Engine Id",
+      "type": "string"
+    },
+    "engine_version": {
+      "description": "Engine version string",
+      "title": "Engine Version",
+      "type": "string"
+    },
+    "fen": {
+      "description": "FEN position that was analysed",
+      "title": "Fen",
+      "type": "string"
+    },
+    "multipv": {
+      "description": "Number of PVs requested",
+      "minimum": 1,
+      "title": "Multipv",
+      "type": "integer"
+    },
+    "pvs": {
+      "description": "Ordered best-to-worst",
+      "items": {
+        "$ref": "#/$defs/PVLine"
+      },
+      "minItems": 1,
+      "title": "Pvs",
+      "type": "array"
+    },
+    "settings_hash": {
+      "description": "Hash of UCI options used",
+      "title": "Settings Hash",
+      "type": "string"
+    },
+    "thread_count": {
+      "description": "Number of search threads used",
+      "minimum": 1,
+      "title": "Thread Count",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "engine_id",
+    "engine_version",
+    "fen",
+    "depth_reached",
+    "multipv",
+    "settings_hash",
+    "cpu_arch",
+    "thread_count",
+    "pvs"
+  ],
+  "title": "analyze-result",
+  "type": "object"
+}

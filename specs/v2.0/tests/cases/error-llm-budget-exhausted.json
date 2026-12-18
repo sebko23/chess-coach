@@ -1,0 +1,24 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "error"
+    },
+    {
+      "code": "llm_budget_exhausted",
+      "kind": "error_code"
+    }
+  ],
+  "category": "error",
+  "code": "llm_budget_exhausted",
+  "id": "error-llm-budget-exhausted",
+  "payload": {
+    "error": {
+      "code": "llm_budget_exhausted",
+      "message": "example",
+      "retriable": false
+    }
+  },
+  "schema": "error",
+  "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+}

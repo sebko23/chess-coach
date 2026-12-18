@@ -1,0 +1,28 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "game"
+    },
+    {
+      "keys": [
+        "id",
+        "pgn",
+        "created_at"
+      ],
+      "kind": "required_keys"
+    }
+  ],
+  "category": "http",
+  "id": "http-get-games-by-id",
+  "method": "GET",
+  "path_shape": "/games/{}",
+  "payload": {
+    "created_at": "example",
+    "id": "example",
+    "pgn": "example"
+  },
+  "role": "response",
+  "schema": "game",
+  "schema_sha256": "6eda5ade36f15d2ddc15e998d3a80fdb5bf78ec667bae8db8c0c18c5a65df318"
+}

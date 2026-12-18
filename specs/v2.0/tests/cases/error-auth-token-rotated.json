@@ -1,0 +1,24 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "error"
+    },
+    {
+      "code": "auth_token_rotated",
+      "kind": "error_code"
+    }
+  ],
+  "category": "error",
+  "code": "auth_token_rotated",
+  "id": "error-auth-token-rotated",
+  "payload": {
+    "error": {
+      "code": "auth_token_rotated",
+      "message": "example",
+      "retriable": false
+    }
+  },
+  "schema": "error",
+  "schema_sha256": "ddc3b770769f58e830dd72a3bdcaf89ef19a3242ee9f3178d014ce467dd683fa"
+}

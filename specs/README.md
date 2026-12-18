@@ -10,14 +10,18 @@ The protocol that the GUI and Backend speak is licensed CC-BY-4.0 — independen
 
 | Path | Contents |
 |---|---|
-| `v1.0/` | Protocol version 1.0.0 (stable). |
-| `v1.0/chess-coach-protocol-v1.md` | The specification document. CC-BY-4.0. |
-| `v1.0/schemas/` | JSON Schemas for every request and response shape. CC-BY-4.0. |
-| `v1.0/tests/` | Conformance test vectors and runner. MIT (test code is generally useful outside this project). |
+| `v1.0/` | Protocol version 1.0.0 (stable, published 2026-05-18; unchanged). |
+| `v1.0/chess-coach-protocol-v1.md` | The v1.0 specification document. CC-BY-4.0. |
+| `v1.0/schemas/` | v1.0 JSON Schemas. CC-BY-4.0. |
+| `v1.0/tests/` | v1.0 conformance test vectors. MIT. |
+| `v2.0/` | Protocol version 2.0.0 (DRAFT — breaking amendment, awaiting counsel review). |
+| `v2.0/chess-coach-protocol-v2.md` | The v2.0 specification document. CC-BY-4.0. |
+| `v2.0/schemas/` | v2.0 JSON Schemas. CC-BY-4.0. |
+| `v2.0/tests/` | v2.0 conformance test vectors. MIT. |
 
 ## Versioning
 
-Semantic versioning (see `v1.0/chess-coach-protocol-v1.md` §9). New major versions get their own directory (e.g. `v2.0/`); minor and patch updates amend the existing directory and update the `CHANGELOG` within it.
+Semantic versioning (see `v1.0/chess-coach-protocol-v1.md` §9, unchanged by 2.0.0). New major versions get their own directory: v2.0.0 is the first, under `v2.0/` while `v1.0/` stays published unchanged; minor and patch updates amend the existing directory and update the `CHANGELOG` within it.
 
 Major versions can coexist: a backend may serve `/v1/...` and `/v2/...` simultaneously.
 

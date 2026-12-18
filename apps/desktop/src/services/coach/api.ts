@@ -793,7 +793,7 @@ export interface components {
             };
             /**
              * Stream
-             * @description If true, open engine.<job_id> WS topic
+             * @description Reserved for a future protocol version: v2.0 has no analysis WebSocket topic and returns the result synchronously.
              * @default false
              */
             stream: boolean;
@@ -1317,7 +1317,7 @@ export interface components {
             pv_moves: string[];
             /**
              * Pv Moves San
-             * @description Top PV line moves in SAN notation (e.g. ["e4", "e5", "Nf3"]), human-display-only. Authoritative on the wire is pv_moves (UCI); SAN here is never authoritative (specs/v1.0/chess-coach-protocol-v1.md:42). Length matches pv_moves 1:1.
+             * @description Top PV line moves in SAN notation (e.g. ["e4", "e5", "Nf3"]), human-display-only. Authoritative on the wire is pv_moves (UCI); SAN here is never authoritative (specs/v2.0/chess-coach-protocol-v2.md:42). Length matches pv_moves 1:1.
              */
             pv_moves_san?: string[];
             /**
