@@ -1,0 +1,32 @@
+{
+  "assertions": [
+    {
+      "kind": "schema",
+      "schema": "engine"
+    },
+    {
+      "keys": [
+        "engine_id",
+        "name",
+        "version",
+        "path",
+        "state"
+      ],
+      "kind": "required_keys"
+    }
+  ],
+  "category": "http",
+  "id": "http-get-engines-by-id",
+  "method": "GET",
+  "path_shape": "/engines/{}",
+  "payload": {
+    "engine_id": "example",
+    "name": "example",
+    "path": "example",
+    "state": "ready",
+    "version": "example"
+  },
+  "role": "response",
+  "schema": "engine",
+  "schema_sha256": "36f55c8d986bdf5ebe2b932ed64922bfa68e9a075d5fefa85c581ddd803c183c"
+}

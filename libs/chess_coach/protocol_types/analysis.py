@@ -37,8 +37,9 @@ class PVLine(_ProtocolModel):
 class AnalysisResult(_ProtocolModel):
     """Canonical analysis result (protocol §6).
 
-    This is the final event emitted on ``engine.<job_id>`` when the analysis
-    is complete, and the shape stored in ``engine_analyses`` for caching.
+    The shape stored in ``engine_analyses`` for caching. In protocol v2.0 the
+    synchronous analysis endpoints return this shape directly; the v1.0
+    ``engine.<job_id>`` streaming topic is reserved for a future version.
     """
 
     engine_id: str = Field(..., description="Human-readable engine identifier, e.g. 'sf18'")
@@ -93,4 +94,10 @@ class AnalysisRequest(_ProtocolModel):
     options: dict[str, str | int | bool] = Field(
         default_factory=dict, description="Extra UCI options within engine bounds"
     )
-    stream: bool = Field(default=False, description="If true, open engine.<job_id> WS topic")
+    stream: bool = Field(
+        default=False,
+        description=(
+            "Reserved for a future protocol version: v2.0 has no analysis "
+            "WebSocket topic and returns the result synchronously."
+        ),
+    )

@@ -2,7 +2,7 @@
 
 Mirror of protocol §3 (envelope conventions) and §10 (error envelope).
 The Pydantic models here are the **single source of truth** that generates
-``specs/v1.0/schemas/*.schema.json`` (Phase 1 onward; generator authored
+``specs/v2.0/schemas/*.schema.json`` (Phase 1 onward; generator authored
 later this commit batch's planning step).
 """
 from __future__ import annotations

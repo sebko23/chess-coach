@@ -18,7 +18,7 @@ Verifies:
   - The response schema's pv_moves_san field appears in OpenAPI export
     (verified separately in the codegen step)
 
-Spec authority: `specs/v1.0/chess-coach-protocol-v1.md:42` (UCI
+Spec authority: `specs/v2.0/chess-coach-protocol-v2.md:42` (UCI
 authoritative on the wire; SAN is an additional field, never
 authoritative).
 """

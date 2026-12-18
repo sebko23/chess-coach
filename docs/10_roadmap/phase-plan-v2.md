@@ -35,8 +35,9 @@ U3, U5, U6, U7, U9 can be answered later (deferred to their respective phases).
 - `memory` + `kb` (merged for Phase 1: SQLite + FTS5 only, no Qdrant)
 - `llm_router` (OpenRouter primary; degraded-mode default since no Redis)
 - `narration` (the grounded-narration pipeline producing coaching prose)
-- `debug` (health, jobs, logs)
-- `jobs` (SQLite-backed job queue; not Celery yet)
+- `debug` (health, logs)
+- `jobs` (SQLite-backed job queue; not Celery yet) — **not part of protocol v2.0**:
+  the job surface is reserved for a future protocol version (FU-60, 2026-12-18)
 
 **Frontend** (one workspace, `apps/desktop/`):
 - Forked from a pinned en-croissant tag.
@@ -363,6 +364,19 @@ Added exit criteria:
   endpoint shapes have no published §15 payload schema (so no derivable vector),
   **5** WS sessions is short of **10**, and **0** narration jobs remain (FU-58).
   Named in the ledger as FU-57.
+  **Correction (2026-12-18, protocol v2.0 amendment): the v2.0 suite supersedes the
+  v1.0 suite as the current contract. The suites were regenerated under
+  `specs/v2.0/` after the two contract decisions (FU-59 = 1-A, FU-60 = 2-B): the
+  job surface is reserved for a future version, §4.7 is the served narration
+  contract. The v2.0 suite has **23** cases (**9** HTTP, **2** WS, **12** error);
+  the two schema-less "auth mode" cases of the v1.0 suite were withdrawn (they
+  named a `local_loopback` mode §2 does not define, and no validator executed
+  their `auth_mode` assertion). The trace linter reports **23 of 23** validate,
+  **0** skipped; **15** of the **18** named-but-unserved endpoint shapes have no
+  published §15 payload schema. The figures above remain
+  the 2026-12-16 measurement of the v1.0 suite, which `specs/v1.0/` keeps
+  published unchanged. The box stays UNCHECKED: the criterion's quantity targets
+  are unmet in both suites.**
 
 ### Phase 8 — additional exit criteria
 

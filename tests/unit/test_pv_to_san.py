@@ -19,7 +19,7 @@ response (human-display-only). The conversion happens in
     (the LLM prompt path keeps raw UCI — that's verified separately in
     `test_prompt_format.py`)
 
-Spec authority: `specs/v1.0/chess-coach-protocol-v1.md:42` (UCI
+Spec authority: `specs/v2.0/chess-coach-protocol-v2.md:42` (UCI
 authoritative on the wire; SAN is an additional field, never
 authoritative).
 """

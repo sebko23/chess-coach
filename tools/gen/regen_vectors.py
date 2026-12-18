@@ -1,9 +1,9 @@
-"""Generate the protocol v1.0 reference test vectors (spec §14).
+"""Generate the protocol v2.0 reference test vectors (spec §14).
 
 The vectors are DERIVED, not hand-written, from the same published sources the
 schemas come from:
 
-* the JSON Schemas in ``specs/v1.0/schemas/`` -- the normative payload shapes (§15);
+* the JSON Schemas in ``specs/v2.0/schemas/`` -- the normative payload shapes (§15);
 * the endpoint table in the protocol's §4;
 * the WS topic table in §5;
 * the error-code table in §10.
@@ -38,9 +38,9 @@ import re
 from pathlib import Path
 from typing import Any
 
-SPEC = Path("specs/v1.0/chess-coach-protocol-v1.md")
-SCHEMA_DIR = Path("specs/v1.0/schemas")
-OUT_DIR = Path("specs/v1.0/tests")
+SPEC = Path("specs/v2.0/chess-coach-protocol-v2.md")
+SCHEMA_DIR = Path("specs/v2.0/schemas")
+OUT_DIR = Path("specs/v2.0/tests")
 VECTORS = OUT_DIR / "vectors.json"
 CASES_DIR = OUT_DIR / "cases"
 
@@ -58,12 +58,12 @@ CASES_DIR = OUT_DIR / "cases"
 # §4 AND passing these vectors, so a vector the reference backend fails is
 # reporting a conformance gap, not a fictional shape.
 #
-# The four added entries each name a §15 schema's own wording in their §4 row:
-#   GET  /games/{}      "Game with parsed moves and headers"      -> game
-#   GET  /jobs/{}       "Returns job status ..."                 -> job
-#   GET  /positions/{}  "Canonicalized FEN view ..."              -> position
-#   POST /games         "Returns the created game"                -> game
-# `position` was published in §15 and used by NO vector before this.
+# The v2.0 entries each name a §15 schema's own wording in their §4 row:
+#   GET  /games/{}          "Game with parsed moves and headers" -> game
+#   GET  /positions/{}      "Canonicalized FEN view ..."         -> position
+#   POST /games             "Returns the created game"            -> game
+#   POST /narration/explain "the narration result"                -> narration-result
+# (v1.0's GET /jobs/{} entry is withdrawn: v2.0 reserves the job surface.)
 ENDPOINT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     # (method, path shape) -> (schema name, role)  role is "request" or "response"
     # --- served by the reference backend and named by §4 ---
@@ -72,9 +72,9 @@ ENDPOINT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("GET", "/games"): ("game", "response"),
     ("POST", "/analysis/positions"): ("analyze-request", "request"),
     ("POST", "/engines/{}/analyze"): ("analyze-request", "request"),
+    ("POST", "/narration/explain"): ("narration-result", "response"),
     # --- named by §4 and described by a §15 schema, not (yet) served ---
     ("GET", "/games/{}"): ("game", "response"),
-    ("GET", "/jobs/{}"): ("job", "response"),
     ("GET", "/positions/{}"): ("position", "response"),
     ("POST", "/games"): ("game", "response"),
 }
@@ -82,14 +82,10 @@ ENDPOINT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
 # The WS topics the protocol names (§5). Each topic's payload is described by the
 # ws-envelope schema; the envelope's own "type" is the frame type.
 WS_TOPICS: dict[str, str] = {
-    # Only the topics whose PAYLOAD has a published schema (§15) carry one. The
-    # protocol publishes nine schemas, and none of them describes the health
-    # snapshot or the log line -- so `system.health` and `system.log.<level>`
-    # get ENVELOPE-ONLY vectors, and that gap is visible in the suite rather
-    # than papered over with an invented shape.
-    "jobs.{}": "job",
-    "engine.{}": "analyze-result",
-    "narration.{}": "narration-result",
+    # v2.0 publishes two topics -- `system.health` and `system.log.<level>` -- and
+    # no §15 schema describes either payload, so both get ENVELOPE-ONLY vectors.
+    # The three job-scoped topics of v1.0 (`jobs.<job_id>`, `engine.<job_id>`,
+    # `narration.<job_id>`) are reserved for a future version and absent from v2.
 }
 
 # The error codes the protocol names (§10). Every one of them is a valid shape of
@@ -100,10 +96,7 @@ ERROR_CODES: list[str] = [
     "not_found",
     "invalid_argument",
     "engine_not_installed",
-    "engine_busy",
     "engine_budget_exceeded",
-    "job_not_found",
-    "job_cancelled",
     "narration_grounding_failed",
     "llm_budget_exhausted",
     "llm_provider_unavailable",
@@ -111,9 +104,6 @@ ERROR_CODES: list[str] = [
     "unsupported_protocol_version",
     "internal_error",
 ]
-
-# The auth modes (§2).
-AUTH_MODES: list[str] = ["bearer_token", "local_loopback"]
 
 
 def _sha256(path: Path) -> str:
@@ -134,8 +124,10 @@ def _schema_digest(name: str) -> str:
 def _norm_path(path: str) -> str:
     """Strip the query and the /v1 prefix; collapse path params to {}."""
     q = path.split("?", 1)[0]
-    if q.startswith("/v1"):
-        q = q[3:]
+    for prefix in ("/v1", "/v2"):
+        if q.startswith(prefix):
+            q = q[3:]
+            break
     q = re.sub(r"\{[^}]*\}", "{}", q)
     return q.rstrip("/") or "/"
 
@@ -445,6 +437,10 @@ def build() -> dict[str, Any]:
     error_schema = _load_schema("error")
     for code in ERROR_CODES:
         example = _example_from_schema(error_schema)
+        # The payload must carry the code the case asserts: a vector whose
+        # payload said "example" while its `error_code` assertion named another
+        # code validated against the schema and proved nothing (FU-65).
+        example["error"]["code"] = code
         _assert_valid(example, error_schema, f"error {code}")
         cases.append(
             {
@@ -461,20 +457,9 @@ def build() -> dict[str, Any]:
             }
         )
 
-    # --- auth vectors, one per mode in §2 ---
-    for mode in AUTH_MODES:
-        cases.append(
-            {
-                "id": f"auth-{mode.replace('_', '-')}",
-                "category": "auth",
-                "mode": mode,
-                "assertions": [{"kind": "auth_mode", "mode": mode}],
-            }
-        )
-
     return {
-        "protocol_version": "1.0",
-        "spec": "specs/v1.0/chess-coach-protocol-v1.md",
+        "protocol_version": "2.0",
+        "spec": "specs/v2.0/chess-coach-protocol-v2.md",
         "spec_sha256": _sha256(SPEC),
         "generated_by": "tools/gen/regen_vectors.py",
         "coverage": {
@@ -486,7 +471,6 @@ def build() -> dict[str, Any]:
                 re.sub(r"\.<[^>]+>", ".{}", t) for t in spec_topics
             ),
             "error_codes_covered": sorted(ERROR_CODES),
-            "auth_modes_covered": sorted(AUTH_MODES),
         },
         "cases": cases,
     }

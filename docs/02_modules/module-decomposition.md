@@ -49,7 +49,7 @@ Language: Python 3.11 unless noted. All agents are FastAPI services running as s
 - Stream incremental results so the GUI updates as analysis progresses.
 
 **Public API**
-- `POST /analysis/games/{game_id}` → returns job_id, starts P2 async job.
+- `POST /analysis/games/{game_id}` → returns the analysis snapshot (protocol v2.0 is synchronous; the job surface is reserved for a future version).
 - `POST /analysis/positions/{fen}` → returns analysis (P1 sync, short).
 - `GET  /analysis/games/{game_id}` → returns latest analysis snapshot.
 - Bus producer: `events.analysis.game.completed`, `events.analysis.position.ready`.

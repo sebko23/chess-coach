@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Generate the protocol v1.0 JSON Schemas from the Pydantic models.
+"""Generate the protocol v2.0 JSON Schemas from the Pydantic models.
 
 The schemas README is the design authority: schemas are GENERATED from the models
-in ``libs/chess_coach/protocol_types/``, committed under ``specs/v1.0/schemas/``,
+in ``libs/chess_coach/protocol_types/``, committed under ``specs/v2.0/schemas/``,
 hand-edits are not accepted, and "the CI build asserts that the schemas committed
 here match the regenerated set".
 
@@ -38,7 +38,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LIBS_DIR = REPO_ROOT / "libs"
-SCHEMA_DIR = REPO_ROOT / "specs" / "v1.0" / "schemas"
+SCHEMA_DIR = REPO_ROOT / "specs" / "v2.0" / "schemas"
 
 # The schema file name -> the model that generates it. The names and the count
 # are fixed by the protocol's Schema Index (spec §15), which lists nine.
@@ -191,7 +191,7 @@ def _schema_document(model: Any, schema_name: str) -> dict[str, Any]:
     doc: dict[str, Any] = model.model_json_schema()
     doc["$id"] = (
         "https://raw.githubusercontent.com/sebko23/chess-coach/"
-        f"main/specs/v1.0/schemas/{schema_name}.schema.json"
+        f"main/specs/v2.0/schemas/{schema_name}.schema.json"
     )
     doc["title"] = schema_name
     doc["$schema"] = "https://json-schema.org/draft/2020-12/schema"
@@ -250,7 +250,7 @@ def _check_all(rendered: dict[str, str]) -> int:
         for p in problems:
             print("  " + p)
         print()
-        print("The schemas are GENERATED (see specs/v1.0/schemas/README.md):")
+        print("The schemas are GENERATED (see specs/v2.0/schemas/README.md):")
         print("fix the Pydantic model, then regenerate with")
         print("    uv run --no-sync python tools/gen/regen_schemas.py")
         return 1

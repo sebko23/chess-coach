@@ -1,6 +1,6 @@
 """Measure the protocol/backend surface agreement that the vectors depend on.
 
-The vectors in ``specs/v1.0/tests/`` cover the surface the protocol and the
+The vectors in ``specs/v2.0/tests/`` cover the surface the protocol and the
 reference backend AGREE on. This script reports the surface where they do NOT,
 so the coverage number in the vector suite can never be read as "the protocol is
 fully implemented".
@@ -27,14 +27,16 @@ import re
 import sys
 from pathlib import Path
 
-SPEC = Path("specs/v1.0/chess-coach-protocol-v1.md")
-VECTORS = Path("specs/v1.0/tests/vectors.json")
+SPEC = Path("specs/v2.0/chess-coach-protocol-v2.md")
+VECTORS = Path("specs/v2.0/tests/vectors.json")
 
 
 def _norm_path(path: str) -> str:
     q = path.split("?", 1)[0]
-    if q.startswith("/v1"):
-        q = q[3:]
+    for prefix in ("/v1", "/v2"):
+        if q.startswith(prefix):
+            q = q[3:]
+            break
     q = re.sub(r"\{[^}]*\}", "{}", q)
     return q.rstrip("/") or "/"
 

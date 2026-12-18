@@ -429,4 +429,10 @@ python -m chess_coach.testkit.run_conformance --target backend --base-url http:/
 
 (This command will be available from Phase 1 onward, once the conformance harness is implemented.)
 
+**Update (2026-12-18, protocol v2.0):** the generated conformance vectors now live in
+two directories: `specs/v1.0/tests/` (the published v1.0 suite, unchanged) and
+`specs/v2.0/tests/` (the current draft contract — 25 generated cases, guarded by the
+`protocol vectors codegen` CI job). The `run_conformance` runner is still not
+implemented; the vectors are data.
+
 A more practical smoke test that exercises the lazy eval-graph path is at `tests/integration/smoke_test.py` — it imports a 5-ply PGN, fetches the eval-graph, and verifies all positions have `score_cp` populated.

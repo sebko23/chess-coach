@@ -55,7 +55,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-SCHEMA_DIR = REPO_ROOT / "specs" / "v1.0" / "schemas"
+SCHEMA_DIR = REPO_ROOT / "specs" / "v2.0" / "schemas"
 
 # The keyword subset this validator implements. A schema that uses anything
 # outside it is rejected, not partially validated.
@@ -362,19 +362,55 @@ def trace_targets(trace: dict[str, Any]) -> tuple[list[tuple[str, Any]], str | N
     return targets, skipped_reason
 
 
+def _error_code_errors(trace: dict[str, Any], label: str) -> list[str]:
+    """Check every ``error_code`` assertion against ``payload.error.code``.
+
+    An ``error_code`` assertion is a claim about the payload, not a label:
+    the vector says "this envelope carries code X", so the validator must
+    compare it with what the payload actually carries. Before FU-65 the
+    assertion loop processed only ``kind == "schema"``, so all 12 error
+    vectors were validated against the schema alone and a payload whose code
+    disagreed with its assertion passed.
+    """
+    errors: list[str] = []
+    payload = trace.get("payload")
+    actual: Any = None
+    if isinstance(payload, dict):
+        detail = payload.get("error")
+        if isinstance(detail, dict):
+            actual = detail.get("code")
+    for assertion in trace.get("assertions") or []:
+        if not isinstance(assertion, dict) or assertion.get("kind") != "error_code":
+            continue
+        asserted = assertion.get("code")
+        if not isinstance(asserted, str) or not asserted:
+            errors.append(f"{label}: an error_code assertion carries no code")
+            continue
+        if actual is None:
+            errors.append(
+                f"{label}: error_code assertion {asserted!r} but the payload has no error.code"
+            )
+        elif actual != asserted:
+            errors.append(
+                f"{label}: error.code is {actual!r}, expected {asserted!r} "
+                f"(the error_code assertion)"
+            )
+    return errors
+
+
 def validate_trace(trace: dict[str, Any], label: str) -> tuple[list[str], str | None]:
     """Validate one trace. Returns (errors, skipped-reason).
 
     An empty error list with a non-None skip reason means the trace was NOT
     validated -- the caller must not count it as a pass.
     """
+    errors: list[str] = _error_code_errors(trace, label)
     targets, skipped_reason = trace_targets(trace)
     if not targets:
-        if skipped_reason is None:
+        if skipped_reason is None and not errors:
             skipped_reason = "declares no schema -- nothing to validate"
-        return [], skipped_reason
+        return errors, (skipped_reason if not errors else None)
 
-    errors: list[str] = []
     for name, instance in targets:
         try:
             schema = load_schema(name)
@@ -478,6 +514,14 @@ def _self_test() -> int:
             "a trace naming a schema that does not exist",
             {"id": "a7", "schema": "no-such-schema", "payload": {}},
             "no schema named",
+        ),
+        (
+            "an error_code assertion that disagrees with the payload",
+            {"id": "a9", "schema": "error",
+             "payload": {"error": {"code": "example", "message": "y", "retriable": False}},
+             "assertions": [{"kind": "schema", "schema": "error"},
+                            {"kind": "error_code", "code": "invalid_argument"}]},
+            "error.code is",
         ),
     ]
 
