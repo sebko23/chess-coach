@@ -5864,7 +5864,7 @@ is still an overclaim in both published contracts.
 
 ## FU-62 — `PracticePanel.tsx` reads `d.text` from the narration response, but the field is `narration`
 
-**Status:** OPEN. Not blocking. Filed 2026-12-18.
+**Status:** RESOLVED 2026-12-19 — the blunder-narration path in `PracticePanel.tsx` now reads the `narration` field the contract names, with a component test in `PracticePanel.test.tsx` that renders the panel in the `incorrect` phase and asserts the narration is shown rather than the "No narration in response" error. Historical context preserved below.
 
 **MEASURED against `2cf2243`.** `apps/desktop/src/components/panels/practice/PracticePanel.tsx`
 (line 199) tests `if (d.text) setBlunderNarration(d.text);` else sets the error

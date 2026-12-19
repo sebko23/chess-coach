@@ -196,7 +196,7 @@ function PracticePanel() {
     })
       .then((r) => r.json())
       .then((d) => {
-        if (d.text) setBlunderNarration(d.text);
+        if (d.narration) setBlunderNarration(d.narration);
         else setBlunderNarrationError("No narration in response");
       })
       .catch((e) => setBlunderNarrationError(String(e)))
