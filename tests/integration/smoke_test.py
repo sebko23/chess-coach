@@ -86,7 +86,7 @@ def _check_health(client: httpx.Client) -> None:
         print(f"  FAIL: HTTP {resp.status_code} {resp.text[:200]}")
         sys.exit(1)
     body = resp.json()
-    status = (body.get("data") or {}).get("status")
+    status = body.get("status")
     if status != "ok":
         print(f"  FAIL: gateway reports status={status!r}, body={body}")
         sys.exit(1)

@@ -288,7 +288,7 @@ runs the migrations. Subsequent runs use the existing DB.
 # Health check (the bearer token must match CHESS_COACH_BACKEND_TOKEN):
 curl -sS http://127.0.0.1:18080/v1/system/health \
   -H "Authorization: Bearer devtoken123"
-# {"data":{"status":"ok",...}}
+# {"status":"ok",...}
 
 # Lazy eval-graph end-to-end (proves the full import + analyses path):
 python tests/integration/smoke_test.py
@@ -366,7 +366,7 @@ docker compose logs -f backend   # follow the logs
 # 3. Smoke test
 curl -sS http://127.0.0.1:18080/v1/system/health \
   -H "Authorization: Bearer devtoken123"
-# {"data":{"status":"ok",...}}
+# {"status":"ok",...}
 
 # 4. Stop
 docker compose down

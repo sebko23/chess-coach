@@ -40,7 +40,7 @@ def _pool(request: Request) -> EnginePool:
 @route_guard
 async def list_engines(pool: EnginePool = Depends(_pool)) -> dict[str, Any]:
     ids = list(pool._specs.keys())
-    return {"data": {"engine_ids": ids}}
+    return {"engine_ids": ids}
 
 
 @router.get("/v1/engines/{engine_id}")
@@ -63,7 +63,7 @@ async def engine_info(engine_id: str, pool: EnginePool = Depends(_pool)) -> dict
     require_engine_available(pool, engine_id)
     try:
         info = await pool.engine_info(engine_id)
-        return {"data": info}
+        return info
     except ValueError:
         raise HTTPException(
             status_code=404,
@@ -109,4 +109,4 @@ async def analyze_position(
             status_code=500,
             detail={"code": ErrorCode.INTERNAL.value, "message": str(e)},
         ) from e
-    return {"data": result.model_dump()}
+    return result.model_dump()

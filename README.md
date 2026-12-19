@@ -176,7 +176,7 @@ Smoke test:
 ```bash
 curl -sS http://127.0.0.1:18080/v1/system/health \
   -H "Authorization: Bearer devtoken123"
-# {"data":{"status":"ok",...}}
+# {"status":"ok",...}
 ```
 
 ### Backend (Docker)

@@ -16,7 +16,6 @@ from fastapi import APIRouter, Depends, Request
 from chess_coach.protocol_types import (
     HealthCheck,
     HealthCheckComponent,
-    OkResponse,
     SystemInfo,
 )
 
@@ -52,33 +51,31 @@ def build_system_router(
 
     @router.get(
         "/info",
-        response_model=OkResponse[SystemInfo],
+        response_model=SystemInfo,
         summary="Backend identity and protocol-version compatibility.",
     )
     @route_guard
     async def system_info(
         _: Annotated[None, Depends(require_bearer)],
-    ) -> OkResponse[SystemInfo]:
-        return OkResponse[SystemInfo](
-            data=SystemInfo(
-                backend_version=backend_version,
-                protocol_min=protocol_min,
-                protocol_max=protocol_max,
-                capabilities=list(capabilities),
-                runtime=dict(runtime_info),
-            )
+    ) -> SystemInfo:
+        return SystemInfo(
+            backend_version=backend_version,
+            protocol_min=protocol_min,
+            protocol_max=protocol_max,
+            capabilities=list(capabilities),
+            runtime=dict(runtime_info),
         )
 
     @router.get(
         "/health",
-        response_model=OkResponse[HealthCheck],
+        response_model=HealthCheck,
         summary="Component health rollup.",
     )
     @route_guard
     async def system_health(
         request: Request,
         _: Annotated[None, Depends(require_bearer)],
-    ) -> OkResponse[HealthCheck]:
+    ) -> HealthCheck:
         # Phase-1 placeholder: only the gateway component reports for now.
         # Other components will register their own health probes as they land.
         gateway_state = request.app.state.gateway
@@ -120,12 +117,10 @@ def build_system_router(
         order = {"ok": 0, "degraded": 1, "unhealthy": 2}
         worst = max(order[c.status] for c in components) if components else 0
         rollup = next(s for s, n in order.items() if n == worst)
-        return OkResponse[HealthCheck](
-            data=HealthCheck(
-                status=rollup,  # type: ignore[arg-type]
-                components=components,
-                uptime_seconds=uptime,
-            )
+        return HealthCheck(
+            status=rollup,  # type: ignore[arg-type]
+            components=components,
+            uptime_seconds=uptime,
         )
 
     return router

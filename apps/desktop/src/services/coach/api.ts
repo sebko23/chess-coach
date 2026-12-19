@@ -1351,14 +1351,6 @@ export interface components {
              */
             total_times_played: number;
         };
-        /** OkResponse[HealthCheck] */
-        OkResponse_HealthCheck_: {
-            data: components["schemas"]["HealthCheck"];
-        };
-        /** OkResponse[SystemInfo] */
-        OkResponse_SystemInfo_: {
-            data: components["schemas"]["SystemInfo"];
-        };
         /** OpeningNode */
         OpeningNode: {
             /** Fen */
@@ -1780,7 +1772,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OkResponse_SystemInfo_"];
+                    "application/json": components["schemas"]["SystemInfo"];
                 };
             };
             /** @description Validation Error */
@@ -1811,7 +1803,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OkResponse_HealthCheck_"];
+                    "application/json": components["schemas"]["HealthCheck"];
                 };
             };
             /** @description Validation Error */
@@ -2100,9 +2092,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        [key: string]: {
-                            [key: string]: number;
-                        };
+                        [key: string]: number;
                     };
                 };
             };

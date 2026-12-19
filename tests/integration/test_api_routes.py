@@ -202,7 +202,8 @@ class TestSystem:
         r = await prod_client.get("/v1/system/info", headers=AUTH)
         assert r.status_code == 200
         body = r.json()
-        info = body.get("data", body)
+        assert "data" not in body
+        info = body
         assert "backend_version" in info
 
     async def test_no_auth_returns_401(self, prod_client):
