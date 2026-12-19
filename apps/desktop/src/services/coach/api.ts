@@ -447,7 +447,7 @@ export interface paths {
          *       - each weight is in 0..65535 (writer raises ``ValueError``)
          *
          *     Both writer exceptions become 400 responses with the protocol
-         *     error envelope (``client.bad_request``). Path-traversal attempts
+         *     error envelope (``invalid_argument``). Path-traversal attempts
          *     (player name with ``.`` or ``/``) are rejected at the boundary
          *     with a 400 before the writer is called.
          *

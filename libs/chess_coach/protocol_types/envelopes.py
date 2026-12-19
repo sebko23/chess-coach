@@ -26,8 +26,8 @@ class ErrorDetail(_ProtocolModel):
 
     code: str = Field(
         ...,
-        description="Stable, dotted error code from the registry (`spec §10`).",
-        examples=["client.bad_request", "engine.timeout"],
+        description="Stable error code from the registry (`spec §10`).",
+        examples=["invalid_argument", "internal_error"],
     )
     message: str = Field(
         ...,

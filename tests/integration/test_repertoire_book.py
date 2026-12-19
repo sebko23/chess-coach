@@ -10,14 +10,14 @@ Coverage (8 tests, all directly traceable to the brief's §3.2 test list):
 
   1. PUT then GET then DELETE — full lifecycle round-trip.
   2. PUT overwrites — second PUT replaces the first.
-  3. GET on no-book — returns 404 with client.not_found.
+  3. GET on no-book — returns 404 with not_found.
   4. DELETE on no-book — returns 200 with ``{"deleted": false, ...}``.
   5. Write-scope required — a read-only token is rejected with 401
      on PUT/DELETE; a write-scope token is accepted.
   6. Player-name normalization — ``/v1/repertoire/default/book`` and
      ``/v1/repertoire/ebassti/book`` resolve to the same file.
   7. Illegal move rejected — PUT body with FEN+UCI mismatch returns
-     400 with client.bad_request.
+     400 with invalid_argument.
   8. Large book round-trip — 10k entries written, read back, all
      decode correctly.
 
@@ -170,7 +170,7 @@ async def test_put_get_delete_lifecycle(_tmp_data_dir, _active_token_lifecycle) 
             "/v1/repertoire/ebassti/book", headers=AUTH_READONLY
         )
         assert r.status_code == 404, r.text
-        assert "client.not_found" in r.text
+        assert "not_found" in r.text
 
 
 # -----------------------------------------------------------------------
@@ -211,7 +211,7 @@ async def test_put_overwrites(_tmp_data_dir, _active_token_lifecycle) -> None:  
 
 
 # -----------------------------------------------------------------------
-# 3. GET on no-book — 404 with client.not_found
+# 3. GET on no-book — 404 with not_found
 # -----------------------------------------------------------------------
 
 
@@ -227,7 +227,7 @@ async def test_get_on_no_book_returns_404(_tmp_data_dir, _active_token_lifecycle
         body = r.json()
         # The exception handler wraps the HTTPException's dict detail
         # in the protocol's error envelope: body["error"]["code"].
-        assert body["error"]["code"] == "client.not_found"
+        assert body["error"]["code"] == "not_found"
         # The dict detail is stringified into the message; the player
         # name is in the message text.
         assert "ebassti" in body["error"]["message"]
@@ -367,7 +367,7 @@ async def test_invalid_player_name_rejected(_tmp_data_dir, _active_token_lifecyc
             headers=AUTH_WRITE,
         )
         assert r.status_code == 400, r.text
-        assert "client.bad_request" in r.text
+        assert "invalid_argument" in r.text
 
 
 # -----------------------------------------------------------------------
@@ -389,7 +389,7 @@ async def test_illegal_move_returns_400(_tmp_data_dir, _active_token_lifecycle) 
             headers=AUTH_WRITE,
         )
         assert r.status_code == 400, r.text
-        assert "client.bad_request" in r.text
+        assert "invalid_argument" in r.text
         assert "legal" in r.text.lower()
 
 

@@ -35,7 +35,7 @@ Blending policy (iv) — no server-side arbitration:
 
 Error handling for bad book paths:
   - Directory path (e.g. caller passes a directory where a ``.bin`` file is
-    expected) -> HTTP 400 with code ``client.bad_request``. Pre-checked via
+    expected) -> HTTP 400 with code ``invalid_argument``. Pre-checked via
     ``os.path.isdir()`` BEFORE ``chess.polyglot.open_reader()`` because on
     Linux that call silently returns an empty reader (the library's
     ``_EmptyMmap`` workaround at ``chess/polyglot.py:330`` swallows the
@@ -43,11 +43,11 @@ Error handling for bad book paths:
     through to the engine-only 200 path. Platform-deterministic 400.
   - ``FileNotFoundError``, ``PermissionError``, ``IsADirectoryError``,
     ``OSError`` from ``open_reader`` -> HTTP 400 with code
-    ``client.bad_request``. The caller supplied the path; failure to
+    ``invalid_argument``. The caller supplied the path; failure to
     read it is caller error, not server error.
   - ``Exception`` from ``find_all`` (catches malformed-but-readable
     .bin files whose entries don't parse) -> HTTP 400 with code
-    ``client.bad_request``, same rationale.
+    ``invalid_argument``, same rationale.
   - Empty / valid .bin with no entry for the queried FEN -> NOT an
     error; the engine-only path runs as if no book was supplied, with
     each item tagged ``source = "engine"``. That is the normal

@@ -5897,7 +5897,7 @@ contract test that pins it.
 
 ## FU-64 — the §10 error codes are snake_case, the registry is dotted, and one code has no live implementation
 
-**Status:** OPEN. Not blocking. Filed 2026-12-18.
+**Status:** RESOLVED 2026-12-19 — the registry now emits the published §10 vocabulary: the 12 §10 codes are flat snake_case `ErrorCode` values (`auth_required`, `not_found`, `invalid_argument`, …), the internal extension codes keep the ADR-0002 dotted form, and `tests/unit/test_error_code_vocabulary.py` asserts the registry's public set equals the §10 table. Historical context preserved below.
 
 **MEASURED against `2cf2243`.** Protocol §10 lists 12 codes after the v2.0.0 amendment
 (`specs/v2.0/chess-coach-protocol-v2.md`, table at line 425 onward); every one is
