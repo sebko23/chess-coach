@@ -5880,7 +5880,7 @@ rather than the error.
 
 ## FU-63 — the response envelope contract says "resource form", but five returns wrap `{"data": …}`
 
-**Status:** OPEN. Not blocking. Filed 2026-12-18.
+**Status:** RESOLVED 2026-12-19 — the wrapper is removed: all seven wrapping returns now answer with the resource directly (protocol §3.1 resource form), `OkResponse` is deleted from the protocol types, `api.ts` is regenerated, and `tests/unit/test_success_envelope.py` pins the absence. Historical context preserved below.
 
 **MEASURED against `2cf2243`.** Protocol §3.1 (line 122) defines **Resource form** as the
 resource returned directly. Five gateway returns wrap it in `{"data": …}` instead:
@@ -5954,3 +5954,24 @@ schema and no payload: they were withdrawn from the v2.0 suite (the `auth`
 category, the hard-coded `AUTH_MODES` list and the `auth_modes_covered`
 coverage claim are gone; §2 defines one bearer-token mechanism, not a
 `local_loopback` mode). A skipped case is not a conformance case.
+
+---
+
+## FU-66 — `TrainingQueuePage` reads `data.cards_created` from `/v1/training/seed-from-blunders`, but the response key is `created`
+
+**Status:** OPEN. Not blocking. Filed 2026-12-19 while unwrapping the FU-63 envelope.
+
+**MEASURED against `c6e738b9`.** `apps/desktop/src/components/panels/training/TrainingQueuePage.tsx`
+(line 406) reads `data.cards_created` after `POST /v1/training/seed-from-blunders`; the
+route (`services/chess_coach/gateway/routes/training.py`, line 233) returns
+`{"created": <int>}`. There is no `cards_created` key anywhere in the backend (`grep`
+finds it only in that frontend line), so the confirmation alert always prints
+`undefined`. The route's own name (`created`, an int) and the frontend's expected name
+differ. FU-63 removed the `{"data": ...}` wrapper from this return (it is now
+`{"created": ...}` at line 233), which does not change this field-name mismatch.
+
+**What is needed.** One field name for the count — the route returns `created`, the
+frontend reads `cards_created`; align one to the other and add a test that the panel's
+confirmation message shows the count rather than `undefined`.
+
+---

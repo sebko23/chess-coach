@@ -256,14 +256,11 @@ def test_pyinstaller_binary_serves_health_endpoint(tmp_path: Path) -> None:
         # Step 4b: Assert shape (per protocol_types/system.py:
         # HealthCheck shape)
         assert isinstance(body, dict), f"health body is not a dict: {body!r}"
-        # /v1/system/health returns {"data": {...}} envelope per
-        # ADR-0002 error envelope. Accept either wrapped or unwrapped
-        # for forward-compat with envelope refactors.
-        payload = (
-            body["data"]
-            if "data" in body and isinstance(body["data"], dict)
-            else body
-        )
+        # /v1/system/health returns the HealthCheck resource directly
+        # (protocol §3.1 resource form; FU-63 removed the old
+        # {"data": {...}} wrapper).
+        assert "data" not in body, f"unexpected data wrapper: {body!r}"
+        payload = body
         assert payload.get("status") in ("ok", "degraded"), (
             f"Unexpected health status: {payload.get('status')!r} "
             f"(body={body!r})"

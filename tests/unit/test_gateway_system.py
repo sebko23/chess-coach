@@ -26,8 +26,9 @@ class TestSystemInfo:
         r = await client.get("/v1/system/info", headers=AUTH)
         assert r.status_code == 200
         body = r.json()
-        assert set(body) == {"data"}
-        d = body["data"]
+        # FU-63: resource form — the payload is the body, with no {"data": ...} wrapper.
+        assert "data" not in body
+        d = body
         assert d["backend_version"]
         assert d["protocol_min"] == "1.0.0"
         assert d["protocol_max"] == "1.0.0"
@@ -52,7 +53,9 @@ class TestSystemHealth:
     async def test_returns_envelope(self, client: httpx.AsyncClient) -> None:
         r = await client.get("/v1/system/health", headers=AUTH)
         assert r.status_code == 200
-        d = r.json()["data"]
+        body = r.json()
+        assert "data" not in body
+        d = body
         assert d["status"] in ("ok", "degraded", "unhealthy")
         names = {c["name"] for c in d["components"]}
         assert "gateway" in names

@@ -7,7 +7,7 @@ later this commit batch's planning step).
 """
 from __future__ import annotations
 
-from typing import Any, Generic, TypeVar
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -16,9 +16,6 @@ class _ProtocolModel(BaseModel):
     """Common config: forbid extra fields so contract drift is loud."""
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
-
-
-T = TypeVar("T", bound=BaseModel)
 
 
 class ErrorDetail(_ProtocolModel):
@@ -56,13 +53,4 @@ class ErrorResponse(_ProtocolModel):
     error: ErrorDetail
 
 
-class OkResponse(_ProtocolModel, Generic[T]):
-    """Outer envelope for successful responses.
-
-    Per protocol §3, success bodies are ``{\"data\": <payload>}``.
-    """
-
-    data: T
-
-
-__all__ = ["ErrorDetail", "ErrorResponse", "OkResponse"]
+__all__ = ["ErrorDetail", "ErrorResponse"]

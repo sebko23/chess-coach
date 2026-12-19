@@ -203,7 +203,7 @@ async def review_card(card_id: str, body: ReviewRequest, request: Request) -> Re
 
 @router.post("/v1/training/seed-from-blunders")
 @route_guard
-async def seed_from_blunders(body: SeedRequest, request: Request) -> dict[str, dict[str, int]]:
+async def seed_from_blunders(body: SeedRequest, request: Request) -> dict[str, int]:
     """Create training cards from blunder positions."""
     settings = request.app.state.gateway.settings
     created = 0
@@ -230,4 +230,4 @@ async def seed_from_blunders(body: SeedRequest, request: Request) -> dict[str, d
             )
             created += 1
         await db.commit()
-    return {"data": {"created": created}}
+    return {"created": created}

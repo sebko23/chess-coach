@@ -9,7 +9,7 @@ these are the **protocol** models.
 from __future__ import annotations
 
 from .analysis import AnalysisRequest, AnalysisResult, EngineCapability, EngineInfo, PVLine, Score
-from .envelopes import ErrorDetail, ErrorResponse, OkResponse
+from .envelopes import ErrorDetail, ErrorResponse
 from .resources import Game, GameMove, Job, Position, WSEnvelope
 from .system import HealthCheck, HealthCheckComponent, HealthStatus, SystemInfo
 
@@ -26,7 +26,6 @@ __all__ = [
     "HealthCheckComponent",
     "HealthStatus",
     "Job",
-    "OkResponse",
     "PVLine",
     "Position",
     "Score",

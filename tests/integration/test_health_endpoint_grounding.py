@@ -127,7 +127,7 @@ class TestHealthEndpointGrounding:
 
             resp = client.get("/v1/system/health", headers=headers)
             assert resp.status_code == 200, resp.text
-            d = resp.json()["data"]
+            d = resp.json()
 
             # 1. narration_grounding component exists.
             components_by_name = {

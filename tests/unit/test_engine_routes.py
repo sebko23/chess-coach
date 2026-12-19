@@ -74,7 +74,8 @@ class TestEngineRoutes:
     def test_get_engine_info(self, client):
         resp = client.get("/v1/engines/stockfish")
         assert resp.status_code == 200
-        info = resp.json()["data"]
+        info = resp.json()
+        assert "data" not in info
         assert info["engine_id"] == "stockfish"
 
     def test_get_engine_info_not_found(self, client):
@@ -89,7 +90,8 @@ class TestEngineRoutes:
         }
         resp = client.post("/v1/engines/stockfish/analyze", json=body)
         assert resp.status_code == 200
-        data = resp.json()["data"]
+        data = resp.json()
+        assert "data" not in data
         assert "pvs" in data
         assert len(data["pvs"]) >= 1
 
@@ -100,7 +102,8 @@ class TestEngineRoutes:
         }
         resp = client.post("/v1/analysis/positions", json=body)
         assert resp.status_code == 200
-        data = resp.json()["data"]
+        data = resp.json()
+        assert "data" not in data
         assert data["engine_id"] == "stockfish"
 
     def test_analyze_unknown_engine(self, client):

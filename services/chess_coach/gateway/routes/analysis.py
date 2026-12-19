@@ -64,4 +64,4 @@ async def analyze_position(
             status_code=500,
             detail={"code": ErrorCode.INTERNAL.value, "message": str(e)},
         ) from e
-    return {"data": result.model_dump()}
+    return result.model_dump()

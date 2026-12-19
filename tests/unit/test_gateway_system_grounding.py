@@ -125,7 +125,7 @@ class TestSystemHealthGrounding:
             "/v1/system/health", headers=AUTH,
         )
         assert r.status_code == 200, r.text
-        d = r.json()["data"]
+        d = r.json()
         names = {c["name"] for c in d["components"]}
         # The new component is registered alongside gateway + storage.
         assert "narration_grounding" in names
@@ -137,7 +137,7 @@ class TestSystemHealthGrounding:
             "/v1/system/health", headers=AUTH,
         )
         assert r.status_code == 200
-        d = r.json()["data"]
+        d = r.json()
         grounding_comp = next(
             c for c in d["components"] if c["name"] == "narration_grounding"
         )
@@ -153,7 +153,7 @@ class TestSystemHealthGrounding:
             "/v1/system/health", headers=AUTH,
         )
         assert r.status_code == 200
-        d = r.json()["data"]
+        d = r.json()
         grounding_comp = next(
             c for c in d["components"] if c["name"] == "narration_grounding"
         )
@@ -172,7 +172,7 @@ class TestSystemHealthGrounding:
         r = await populated_grounding_client.get(
             "/v1/system/health", headers=AUTH,
         )
-        names = {c["name"] for c in r.json()["data"]["components"]}
+        names = {c["name"] for c in r.json()["components"]}
         assert "gateway" in names
         assert "storage" in names
         assert "narration_grounding" in names
