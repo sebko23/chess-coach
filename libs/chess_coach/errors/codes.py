@@ -1,12 +1,16 @@
 """Error-code registry.
 
-Mirror of protocol §10 (specs/v1.0/chess-coach-protocol-v1.md). The protocol
-document is the authoritative source of which codes exist; this module is the
-Python-side enumeration used by the typed exception hierarchy in
-``chess_coach.errors.exceptions``.
+Mirror of protocol §10. The protocol document is the authoritative source of
+which codes exist; this module is the Python-side enumeration used by the
+typed exception hierarchy in ``chess_coach.errors.exceptions``.
 
-ADR-0002 governs how new codes are added: namespaced ``<category>.<sub>.<detail>``;
-adding a code is a minor protocol bump, removing/renaming is a major bump.
+FU-64 (2026-12-19): the gateway emits ``ErrorCode`` values, so the public
+codes carry the published §10 names (``auth_required``, ``not_found``,
+``invalid_argument``, ...) rather than a private dotted vocabulary. The public
+names are pinned to the spec by tests/unit/test_error_code_vocabulary.py, which
+parses the §10 table out of the spec text. Codes that §10 does not name keep
+the ADR-0002 namespaced form (``<category>.<subcategory>.<detail>``) and are
+internal extension codes.
 
 Note: this module is intentionally dependency-free so it can be imported by
 anything (including the gateway's earliest startup hooks).
@@ -19,21 +23,31 @@ from enum import StrEnum
 class ErrorCode(StrEnum):
     """Stable, registered error codes returned to clients in the error envelope."""
 
-    # ----- generic -----
-    INTERNAL = "internal.unexpected"
+    # ----- public protocol §10 codes (snake_case; the published vocabulary) -----
+    UNAUTHORIZED = "auth_required"
+    AUTH_TOKEN_ROTATED = "auth_token_rotated"  # noqa: S105 - a code name, not a credential
+    NOT_FOUND = "not_found"
+    #: Request-body / query validation error (HTTP 400 or 422 both use it).
+    BAD_REQUEST = "invalid_argument"
+    ENGINE_NOT_FOUND = "engine_not_installed"
+    ENGINE_BUDGET_EXCEEDED = "engine_budget_exceeded"
+    NARRATION_GROUNDING_FAILED = "narration_grounding_failed"
+    LLM_BUDGET_EXCEEDED = "llm_budget_exhausted"
+    LLM_PROVIDER_ERROR = "llm_provider_unavailable"
+    RATE_LIMITED = "rate_limited"
+    UNSUPPORTED_VERSION = "unsupported_protocol_version"
+    INTERNAL = "internal_error"
+
+    # ----- internal extension codes (ADR-0002 namespaced; not in §10) ----------
     NOT_IMPLEMENTED = "internal.not_implemented"
     #: A containment/sandbox setup stage failed, so the parser was never
     #: executed. Distinct from a malformed PDF, a missing tool, a parser
     #: failure, a timeout, and a memory-limit hit.
     NETWORK_ISOLATION_SETUP_FAILED = "internal.network_isolation_setup_failed"
-    BAD_REQUEST = "client.bad_request"
-    NOT_FOUND = "client.not_found"
-    UNAUTHORIZED = "client.unauthorized"
+
     FORBIDDEN = "client.forbidden"
     CONFLICT = "client.conflict"
-    RATE_LIMITED = "client.rate_limited"
     PAYLOAD_TOO_LARGE = "client.payload_too_large"
-    UNSUPPORTED_VERSION = "client.unsupported_version"
     #: A stored Polyglot book's bytes are not a valid Polyglot book
     #: (its length is not a multiple of the 16-byte entry size). The
     #: stored file is corrupt, not absent — it must never be reported
@@ -41,12 +55,9 @@ class ErrorCode(StrEnum):
     #: REQUEST) and from NOT_FOUND (no book stored).
     MALFORMED_BOOK = "client.malformed_book"
 
-    # ----- server state -----
     SERVER_UNAVAILABLE = "server.unavailable"
-    VALIDATION_ERROR = "client.validation_error"
 
     # ----- engine domain -----
-    ENGINE_NOT_FOUND = "engine.not_found"
     ENGINE_FAILED_TO_START = "engine.failed_to_start"
     ENGINE_TIMEOUT = "engine.timeout"
     ENGINE_CRASHED = "engine.crashed"
@@ -63,10 +74,7 @@ class ErrorCode(StrEnum):
     CACHE_MISS_TRANSIENT = "cache.miss.transient"
 
     # ----- llm router / narration -----
-    LLM_PROVIDER_ERROR = "llm.provider_error"
-    LLM_BUDGET_EXCEEDED = "llm.budget_exceeded"
     LLM_TIMEOUT = "llm.timeout"
-    NARRATION_GROUNDING_FAILED = "narration.grounding_failed"
     NARRATION_VALIDATION_FAILED = "narration.validation_failed"
 
     # ----- jobs / async -----

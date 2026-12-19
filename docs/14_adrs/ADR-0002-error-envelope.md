@@ -16,7 +16,7 @@ The public protocol (`specs/v1.0/chess-coach-protocol-v1.md` §10) defines an er
    - `details` (dict of structured fields; serializable),
    - `retriable` (bool).
 2. **FastAPI exception handler** (single, central) converts these to the protocol's error envelope. No ad-hoc `HTTPException` outside the gateway layer.
-3. **Error code allocation**. Codes are namespaced `<category>.<subcategory>.<detail>` (e.g. `engine.timeout.deepening`, `cache.miss.transient`). Adding a code is a minor protocol version bump; renaming or removing one is a major bump.
+3. **Error code allocation**. Codes are namespaced `<category>.<subcategory>.<detail>` (e.g. `engine.timeout.deepening`, `cache.miss.transient`). Adding a code is a minor protocol version bump; renaming or removing one is a major bump. *(2026-12-19, FU-64: the **public** error codes are the flat snake_case names of protocol §10 — `auth_required`, `not_found`, `invalid_argument`, … — and the registry's `ErrorCode` values now carry those names; only internal extension codes that §10 does not name keep the namespaced dotted form.)*
 4. **Reserved codes**. The set listed in protocol v1.0 §10 is locked. *(2026-12-18: protocol v2.0.0 removes `engine_busy`, `job_not_found` and `job_cancelled` from §10 as part of the FU-59/FU-60 amendment; this ADR's rule is unchanged and still governs additions.)* New v1.x codes go in a `CODES.md` registry file added to `specs/v1.0/CODES.md` (to be authored at Phase 1) and are listed in the changelog.
 5. **Logging contract**. Every error logged at the gateway boundary includes `request_id`, `code`, and a redacted `message`; `details` is logged at debug level only (it may contain large payloads).
 

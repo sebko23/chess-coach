@@ -15,8 +15,9 @@ from chess_coach.errors import (
 
 class TestErrorCode:
     def test_codes_are_strings(self) -> None:
-        # StrEnum: each member's value is the dotted string.
-        assert str(ErrorCode.BAD_REQUEST) == "client.bad_request"
+        # StrEnum: the public codes are the snake_case names of protocol §10;
+        # codes §10 does not name stay in the ADR-0002 dotted form.
+        assert str(ErrorCode.BAD_REQUEST) == "invalid_argument"
         assert ErrorCode.ENGINE_TIMEOUT.value == "engine.timeout"
 
     def test_codes_are_unique(self) -> None:

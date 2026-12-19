@@ -46,7 +46,7 @@ async def analyze_position(
     except Exception as e:
         raise HTTPException(
             status_code=422,
-            detail={"code": ErrorCode.VALIDATION_ERROR.value, "message": str(e)},
+            detail={"code": ErrorCode.BAD_REQUEST.value, "message": str(e)},
         ) from e
     engine_id = req.engine_id or "stockfish"
     # Phase 8 BBF-2 Fix 3 Part B: return 503 if the engine was never

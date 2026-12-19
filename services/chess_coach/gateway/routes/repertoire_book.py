@@ -200,7 +200,7 @@ class DeleteBookResponse(BaseModel):
 # request body and renders it as 400. The mapping is therefore scoped
 # by construction to the three book endpoints.
 #
-# The error CODE stays ``client.validation_error`` — only the HTTP
+# The error CODE stays ``invalid_argument`` — only the HTTP
 # status is remapped, so the machine-readable contract is unchanged.
 class _BookRoute(APIRoute):
     """An ``APIRoute`` that maps request-validation failures to HTTP 400.
@@ -232,7 +232,7 @@ def _book_validation_error_response(
     return JSONResponse(
         content=ErrorResponse(
             error=ErrorDetail(
-                code=ErrorCode.VALIDATION_ERROR.value,
+                code=ErrorCode.BAD_REQUEST.value,
                 message="Invalid request payload for the book endpoint.",
                 details={"errors": len(exc.errors())},
                 retriable=False,
@@ -366,7 +366,7 @@ async def put_book(
       - each weight is in 0..65535 (writer raises ``ValueError``)
 
     Both writer exceptions become 400 responses with the protocol
-    error envelope (``client.bad_request``). Path-traversal attempts
+    error envelope (``invalid_argument``). Path-traversal attempts
     (player name with ``.`` or ``/``) are rejected at the boundary
     with a 400 before the writer is called.
 

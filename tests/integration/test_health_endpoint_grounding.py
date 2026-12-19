@@ -197,4 +197,4 @@ class TestHealthEndpointGrounding:
             assert resp.status_code == 401
             body = resp.json()
             assert "error" in body
-            assert body["error"]["code"] == "client.unauthorized"
+            assert body["error"]["code"] == "auth_required"
