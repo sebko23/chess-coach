@@ -455,7 +455,7 @@ def _self_test() -> int:
         "schema": "error",
         "payload": {
             "error": {
-                "code": "client.not_found",
+                "code": "not_found",
                 "message": "no such game",
                 "retriable": False,
             }

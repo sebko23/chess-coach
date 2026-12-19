@@ -10,9 +10,9 @@ Coverage:
      book items for UCIs the engine didn't surface.
   4. Engine + book where book has zero entries for the FEN → identical
      to (1). The "book doesn't cover this position" case is NOT an error.
-  5. Book path doesn't exist → HTTP 400 client.bad_request.
-  6. Book path is a directory → HTTP 400 client.bad_request.
-  7. Book path is malformed bytes → HTTP 400 client.bad_request.
+  5. Book path doesn't exist → HTTP 400 invalid_argument.
+  6. Book path is a directory → HTTP 400 invalid_argument.
+  7. Book path is malformed bytes → HTTP 400 invalid_argument.
   8. No auth → HTTP 401 (unchanged from BBF-87.2).
 
 Test strategy: hand-roll a Polyglot ``.bin`` via ``struct.pack`` in a
@@ -100,7 +100,7 @@ def polyglot_bin_empty(tmp_path):
 @pytest.fixture
 def polyglot_bin_garbage(tmp_path):
     """A file with bytes that do not parse as a Polyglot entry. Used to exercise the
-    400 client.bad_request error path for malformed book content."""
+    400 invalid_argument error path for malformed book content."""
     bin_path = str(tmp_path / "garbage.bin")
     with open(bin_path, "wb") as f:
         # Write 16 bytes per "entry" but with random non-Polyglot data.
@@ -361,7 +361,7 @@ async def test_book_has_no_entry_for_fen(monkeypatch, polyglot_bin_empty):
 
 @pytest.mark.asyncio
 async def test_book_path_does_not_exist(monkeypatch):
-    """Nonexistent book path → HTTP 400 with client.bad_request."""
+    """Nonexistent book path → HTTP 400 with invalid_argument."""
     fake_rows = [{"fen": chess.STARTING_FEN, "ply": 1}]
     _make_aiosqlite_patch(monkeypatch, fake_rows)
 
@@ -376,11 +376,11 @@ async def test_book_path_does_not_exist(monkeypatch):
                 headers=AUTH,
             )
         assert r.status_code == 400, r.text
-        # The detail envelope: code=client.bad_request, message mentions polyglot_book_path
+        # The detail envelope: code=invalid_argument, message mentions polyglot_book_path
         # The exact envelope shape depends on how FastAPI serializes HTTPException
         # detail dicts (it should pass through as-is).
         assert "polyglot_book_path" in r.text
-        assert "client.bad_request" in r.text or "bad_request" in r.text
+        assert "invalid_argument" in r.text
     finally:
         import shutil
         shutil.rmtree(tmp_dir, ignore_errors=True)

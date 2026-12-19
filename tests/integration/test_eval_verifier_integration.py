@@ -139,7 +139,7 @@ async def test_no_auth_returns_401(fastapi_app):
         r = await client.get("/v1/eval/verify/v2?depth=10&top_n=1")
     assert r.status_code == 401
     body = r.json()
-    assert body["error"]["code"] == "client.unauthorized"
+    assert body["error"]["code"] == "auth_required"
     assert "Missing Authorization header." in body["error"]["message"]
 
 
@@ -154,5 +154,5 @@ async def test_wrong_bearer_returns_401(fastapi_app):
         )
     assert r.status_code == 401
     body = r.json()
-    assert body["error"]["code"] == "client.unauthorized"
+    assert body["error"]["code"] == "auth_required"
     assert "Invalid bearer token." in body["error"]["message"]

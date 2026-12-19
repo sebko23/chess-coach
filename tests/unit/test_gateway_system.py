@@ -71,7 +71,7 @@ class TestAuthEnforcement:
         body = r.json()
         assert "error" in body
         err = body["error"]
-        assert err["code"] == "client.unauthorized"
+        assert err["code"] == "auth_required"
         assert err["retriable"] is False
         assert err["request_id"]  # echoed/generated
 
@@ -82,11 +82,11 @@ class TestAuthEnforcement:
             "/v1/system/info", headers={"Authorization": "Bearer nope"}
         )
         assert r.status_code == 401
-        assert r.json()["error"]["code"] == "client.unauthorized"
+        assert r.json()["error"]["code"] == "auth_required"
 
     async def test_unknown_route_returns_envelope_404(
         self, client: httpx.AsyncClient
     ) -> None:
         r = await client.get("/v1/system/does-not-exist", headers=AUTH)
         assert r.status_code == 404
-        assert r.json()["error"]["code"] == "client.not_found"
+        assert r.json()["error"]["code"] == "not_found"
