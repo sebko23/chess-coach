@@ -610,13 +610,13 @@
       "id": "error-auth-required",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "auth_required",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     },
     {
       "assertions": [
@@ -634,13 +634,13 @@
       "id": "error-auth-token-rotated",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "auth_token_rotated",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     },
     {
       "assertions": [
@@ -658,13 +658,13 @@
       "id": "error-not-found",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "not_found",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     },
     {
       "assertions": [
@@ -682,13 +682,13 @@
       "id": "error-invalid-argument",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "invalid_argument",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     },
     {
       "assertions": [
@@ -706,13 +706,13 @@
       "id": "error-engine-not-installed",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "engine_not_installed",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     },
     {
       "assertions": [
@@ -730,13 +730,13 @@
       "id": "error-engine-busy",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "engine_busy",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     },
     {
       "assertions": [
@@ -754,13 +754,13 @@
       "id": "error-engine-budget-exceeded",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "engine_budget_exceeded",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     },
     {
       "assertions": [
@@ -778,13 +778,13 @@
       "id": "error-job-not-found",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "job_not_found",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     },
     {
       "assertions": [
@@ -802,13 +802,13 @@
       "id": "error-job-cancelled",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "job_cancelled",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     },
     {
       "assertions": [
@@ -826,13 +826,13 @@
       "id": "error-narration-grounding-failed",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "narration_grounding_failed",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     },
     {
       "assertions": [
@@ -850,13 +850,13 @@
       "id": "error-llm-budget-exhausted",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "llm_budget_exhausted",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     },
     {
       "assertions": [
@@ -874,13 +874,13 @@
       "id": "error-llm-provider-unavailable",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "llm_provider_unavailable",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     },
     {
       "assertions": [
@@ -898,13 +898,13 @@
       "id": "error-rate-limited",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "rate_limited",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     },
     {
       "assertions": [
@@ -922,13 +922,13 @@
       "id": "error-unsupported-protocol-version",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "unsupported_protocol_version",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     },
     {
       "assertions": [
@@ -946,42 +946,16 @@
       "id": "error-internal-error",
       "payload": {
         "error": {
-          "code": "example",
+          "code": "internal_error",
           "message": "example",
           "retriable": false
         }
       },
       "schema": "error",
-      "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
-    },
-    {
-      "assertions": [
-        {
-          "kind": "auth_mode",
-          "mode": "bearer_token"
-        }
-      ],
-      "category": "auth",
-      "id": "auth-bearer-token",
-      "mode": "bearer_token"
-    },
-    {
-      "assertions": [
-        {
-          "kind": "auth_mode",
-          "mode": "local_loopback"
-        }
-      ],
-      "category": "auth",
-      "id": "auth-local-loopback",
-      "mode": "local_loopback"
+      "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
     }
   ],
   "coverage": {
-    "auth_modes_covered": [
-      "bearer_token",
-      "local_loopback"
-    ],
     "error_codes_covered": [
       "auth_required",
       "auth_token_rotated",

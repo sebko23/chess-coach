@@ -364,6 +364,23 @@ jobs:
       - name: Validate the committed vectors against the published schemas
         run: uv run --no-sync python tools/gen/validate_trace.py --trace-dir specs/v2.0/tests/cases
 
+      # FU-65 (2026-12-20): the published v1.0 contract is the version the
+      # live backend advertises (PROTOCOL_MIN/MAX = 1.0.0), so its published
+      # conformance suite must be GATED like v2.0's. The same three checks
+      # the v2.0 block runs, against the v1.0 profile: the generation check,
+      # the coverage measurement and the trace validation against the v1.0
+      # schema set. Before this the v1.0 suite was unenforced by anything
+      # and shipped 15 error payloads whose code was the placeholder
+      # `"example"` while their error_code assertion named a real code.
+      - name: Verify the committed v1.0 vectors match their schemas and spec
+        run: uv run --no-sync python tools/gen/regen_vectors.py --protocol 1.0 --check
+
+      - name: Measure the v1.0 protocol/backend agreement
+        run: uv run --no-sync python tools/gen/check_vector_coverage.py --protocol 1.0
+
+      - name: Validate the committed v1.0 vectors against the v1.0 schemas
+        run: uv run --no-sync python tools/gen/validate_trace.py --schema-dir specs/v1.0/schemas --trace-dir specs/v1.0/tests/cases
+
   frontend-lint-test:
     name: frontend lint + test
     runs-on: ubuntu-latest

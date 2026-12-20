@@ -14,11 +14,11 @@
   "id": "error-auth-required",
   "payload": {
     "error": {
-      "code": "example",
+      "code": "auth_required",
       "message": "example",
       "retriable": false
     }
   },
   "schema": "error",
-  "schema_sha256": "642245f1ca96d06aca5f1801f129333885682e5b553e0fee8b7c73d2f67fc3c1"
+  "schema_sha256": "982b041423f7a88056ca0f38bfda1210634a1278f85abe4e10beb6997c4896b5"
 }

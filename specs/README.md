@@ -10,7 +10,8 @@ The protocol that the GUI and Backend speak is licensed CC-BY-4.0 — independen
 
 | Path | Contents |
 |---|---|
-| `v1.0/` | Protocol version 1.0.0 (stable, published 2026-05-18; unchanged). |
+| `v1.0/` | Protocol version 1.0.0 (stable, published 2026-05-18; the specification document is unchanged). |
+| `v1.0/ERRATUM-2026-12-20.md` | Dated erratum for v1.0.0: corrections to its §3.2 example, schema annotation, conformance vectors and READMEs; the specification document itself is byte-identical. CC-BY-4.0. |
 | `v1.0/chess-coach-protocol-v1.md` | The v1.0 specification document. CC-BY-4.0. |
 | `v1.0/schemas/` | v1.0 JSON Schemas. CC-BY-4.0. |
 | `v1.0/tests/` | v1.0 conformance test vectors. MIT. |
