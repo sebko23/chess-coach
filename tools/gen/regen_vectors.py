@@ -1,4 +1,10 @@
-"""Generate the protocol v2.0 reference test vectors (spec §14).
+"""Generate the protocol reference test vectors (spec §14) for v2.0 or v1.0.
+
+Both published protocol versions drive this generator: ``--protocol 2.0``
+(the default) covers the v2.0.0 draft, ``--protocol 1.0`` covers the
+published, served v1.0 contract. Each version has its own §4/§5/§10
+tables and its own §15 schema set; the shared machinery below derives
+the vectors from whichever profile is selected.
 
 The vectors are DERIVED, not hand-written, from the same published sources the
 schemas come from:
@@ -38,33 +44,20 @@ import re
 from pathlib import Path
 from typing import Any
 
-SPEC = Path("specs/v2.0/chess-coach-protocol-v2.md")
-SCHEMA_DIR = Path("specs/v2.0/schemas")
-OUT_DIR = Path("specs/v2.0/tests")
-VECTORS = OUT_DIR / "vectors.json"
-CASES_DIR = OUT_DIR / "cases"
-
-# The schema each endpoint's payload is described by, keyed by
-# (METHOD, normalised path shape) -> (schema name, role).
+# ---- protocol profiles ----------------------------------------------------
+# Each profile owns ALL of its own mappings: the spec path, the schema
+# directory, the output directory, the endpoint->schema map, the WS topic
+# ->payload-schema map and the §10 error-code list. Nothing is shared and
+# nothing is inherited: selecting one profile replaces every mapping, so a
+# 1.0 -> 2.0 switch cannot leave a 1.0 mapping behind.
 #
-# FU-57 (2026-12-16): this map used to hold ONLY the five shapes the reference
-# backend also serves. That restriction was justified as "a vector for an
-# endpoint that does not exist could not be CAPTURED" -- but this generator
-# never captures anything: it DERIVES every vector from the protocol's own
-# published sources (see the module docstring). A §4 endpoint whose payload
-# §15 publishes a schema for is therefore derivable today, whether or not the
-# reference backend serves it yet -- and that is the point of a *reference*
-# conformance vector: §12 defines Backend conformance as implementing ALL of
-# §4 AND passing these vectors, so a vector the reference backend fails is
-# reporting a conformance gap, not a fictional shape.
-#
-# The v2.0 entries each name a §15 schema's own wording in their §4 row:
+# Each v2.0 endpoint-map entry names a §15 schema's own wording in its §4 row:
 #   GET  /games/{}          "Game with parsed moves and headers" -> game
 #   GET  /positions/{}      "Canonicalized FEN view ..."         -> position
 #   POST /games             "Returns the created game"            -> game
 #   POST /narration/explain "the narration result"                -> narration-result
 # (v1.0's GET /jobs/{} entry is withdrawn: v2.0 reserves the job surface.)
-ENDPOINT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
+_V2_ENDPOINT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     # (method, path shape) -> (schema name, role)  role is "request" or "response"
     # --- served by the reference backend and named by §4 ---
     ("GET", "/engines"): ("engine", "response"),
@@ -79,18 +72,15 @@ ENDPOINT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("POST", "/games"): ("game", "response"),
 }
 
-# The WS topics the protocol names (§5). Each topic's payload is described by the
-# ws-envelope schema; the envelope's own "type" is the frame type.
-WS_TOPICS: dict[str, str] = {
-    # v2.0 publishes two topics -- `system.health` and `system.log.<level>` -- and
-    # no §15 schema describes either payload, so both get ENVELOPE-ONLY vectors.
-    # The three job-scoped topics of v1.0 (`jobs.<job_id>`, `engine.<job_id>`,
-    # `narration.<job_id>`) are reserved for a future version and absent from v2.
-}
+# v2.0 publishes two topics -- `system.health` and `system.log.<level>` -- and
+# no §15 schema describes either payload, so both get ENVELOPE-ONLY vectors.
+# The three job-scoped topics of v1.0 (`jobs.<job_id>`, `engine.<job_id>`,
+# `narration.<job_id>`) are reserved for a future version and absent from v2.
+_V2_WS_TOPICS: dict[str, str] = {}
 
 # The error codes the protocol names (§10). Every one of them is a valid shape of
 # the error envelope, so each gets a vector.
-ERROR_CODES: list[str] = [
+_V2_ERROR_CODES: list[str] = [
     "auth_required",
     "auth_token_rotated",
     "not_found",
@@ -104,6 +94,77 @@ ERROR_CODES: list[str] = [
     "unsupported_protocol_version",
     "internal_error",
 ]
+
+# v1.0 named nine endpoint shapes described by a §15 schema. Its §4 also
+# names `GET /jobs/{}` (the job surface v2.0 reserves), and its three
+# job-scoped WS topics each name a §15 payload schema.
+_V1_ENDPOINT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
+    ("GET", "/engines"): ("engine", "response"),
+    ("GET", "/engines/{}"): ("engine", "response"),
+    ("GET", "/games"): ("game", "response"),
+    ("GET", "/games/{}"): ("game", "response"),
+    ("GET", "/jobs/{}"): ("job", "response"),
+    ("GET", "/positions/{}"): ("position", "response"),
+    ("POST", "/analysis/positions"): ("analyze-request", "request"),
+    ("POST", "/engines/{}/analyze"): ("analyze-request", "request"),
+    ("POST", "/games"): ("game", "response"),
+}
+
+_V1_WS_TOPICS: dict[str, str] = {
+    "engine.{}": "analyze-result",
+    "jobs.{}": "job",
+    "narration.{}": "narration-result",
+}
+
+_V1_ERROR_CODES: list[str] = [
+    "auth_required",
+    "auth_token_rotated",
+    "not_found",
+    "invalid_argument",
+    "engine_not_installed",
+    "engine_busy",
+    "engine_budget_exceeded",
+    "job_not_found",
+    "job_cancelled",
+    "narration_grounding_failed",
+    "llm_budget_exhausted",
+    "llm_provider_unavailable",
+    "rate_limited",
+    "unsupported_protocol_version",
+    "internal_error",
+]
+
+_PROFILES: dict[str, dict[str, Any]] = {
+    "2.0": {
+        "protocol_version": "2.0",
+        "spec": Path("specs/v2.0/chess-coach-protocol-v2.md"),
+        "schema_dir": Path("specs/v2.0/schemas"),
+        "out_dir": Path("specs/v2.0/tests"),
+        "endpoint_schemas": _V2_ENDPOINT_SCHEMAS,
+        "ws_topics": _V2_WS_TOPICS,
+        "error_codes": _V2_ERROR_CODES,
+    },
+    "1.0": {
+        "protocol_version": "1.0",
+        "spec": Path("specs/v1.0/chess-coach-protocol-v1.md"),
+        "schema_dir": Path("specs/v1.0/schemas"),
+        "out_dir": Path("specs/v1.0/tests"),
+        "endpoint_schemas": _V1_ENDPOINT_SCHEMAS,
+        "ws_topics": _V1_WS_TOPICS,
+        "error_codes": _V1_ERROR_CODES,
+    },
+}
+
+PROTOCOL_VERSION = "2.0"
+_DEFAULT = _PROFILES[PROTOCOL_VERSION]
+SPEC = _DEFAULT["spec"]
+SCHEMA_DIR = _DEFAULT["schema_dir"]
+OUT_DIR = _DEFAULT["out_dir"]
+VECTORS = OUT_DIR / "vectors.json"
+CASES_DIR = OUT_DIR / "cases"
+ENDPOINT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = _DEFAULT["endpoint_schemas"]
+WS_TOPICS: dict[str, str] = _DEFAULT["ws_topics"]
+ERROR_CODES: list[str] = _DEFAULT["error_codes"]
 
 
 def _sha256(path: Path) -> str:
@@ -458,8 +519,8 @@ def build() -> dict[str, Any]:
         )
 
     return {
-        "protocol_version": "2.0",
-        "spec": "specs/v2.0/chess-coach-protocol-v2.md",
+        "protocol_version": PROTOCOL_VERSION,
+        "spec": SPEC.as_posix(),
         "spec_sha256": _sha256(SPEC),
         "generated_by": "tools/gen/regen_vectors.py",
         "coverage": {
@@ -525,10 +586,41 @@ def check() -> int:
     return 0
 
 
+def _select_protocol(protocol: str) -> None:
+    """Point the module globals at one protocol profile.
+
+    Every mapping is assigned from the profile unconditionally: each profile
+    owns its endpoint/schema map, its WS topic map and its error-code list, so
+    selecting one profile after another leaves nothing of the previous one.
+    """
+    global PROTOCOL_VERSION, SPEC, SCHEMA_DIR, OUT_DIR, VECTORS, CASES_DIR
+    global ENDPOINT_SCHEMAS, WS_TOPICS, ERROR_CODES
+    if protocol not in _PROFILES:
+        raise SystemExit(
+            f"ERROR: unknown protocol {protocol!r}; choose from {sorted(_PROFILES)}"
+        )
+    PROTOCOL_VERSION = protocol
+    profile = _PROFILES[protocol]
+    SPEC = profile["spec"]
+    SCHEMA_DIR = profile["schema_dir"]
+    OUT_DIR = profile["out_dir"]
+    VECTORS = OUT_DIR / "vectors.json"
+    CASES_DIR = OUT_DIR / "cases"
+    ENDPOINT_SCHEMAS = profile["endpoint_schemas"]
+    WS_TOPICS = profile["ws_topics"]
+    ERROR_CODES = profile["error_codes"]
+
+
 def main() -> int:
     import argparse
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument(
+        "--protocol",
+        default="2.0",
+        choices=sorted(_PROFILES),
+        help="which protocol version to generate (default: 2.0)",
+    )
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
         "--check",
@@ -541,6 +633,7 @@ def main() -> int:
         help="Write the regenerated vectors (default).",
     )
     args = parser.parse_args()
+    _select_protocol(args.protocol)
     if args.check:
         return check()
     return write()

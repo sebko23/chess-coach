@@ -9,8 +9,8 @@ License: **MIT** (test code is broadly reusable; we want third parties to be abl
 ## Status: the vectors are GENERATED
 
 The vectors in this directory are **generated**, not hand-written, by
-`tools/gen/regen_vectors.py`, from the same published sources the JSON Schemas come
-from:
+`tools/gen/regen_vectors.py --protocol 1.0`, from the same published sources the
+JSON Schemas come from:
 
 | source | what it contributes |
 |---|---|
@@ -24,11 +24,15 @@ hand-written vector would be a second, silent copy of the contract, and it could
 drift from the schemas. Regenerate instead:
 
 ```bash
-uv run --no-sync python tools/gen/regen_vectors.py
+uv run --no-sync python tools/gen/regen_vectors.py --protocol 1.0
 ```
 
-CI asserts the committed set matches the regenerated one (`--check`), so a schema
-change that is not reflected in the vectors fails the build.
+`--protocol 1.0` selects the v1.0 profile (the default is `2.0`, under
+`specs/v2.0/`). CI asserts the committed v1.0 set matches the regenerated one
+(`--check --protocol 1.0`), validates it against the v1.0 schemas
+(`tools/gen/validate_trace.py --schema-dir specs/v1.0/schemas --trace-dir
+specs/v1.0/tests/cases`), so a schema change not reflected in the vectors fails
+the build.
 
 ## Layout
 
@@ -63,12 +67,23 @@ consumer can tell **which contract revision** it is testing against — and so a
 payload that no longer validates against the current schema is detectable, not
 merely different.
 
-The categories are `http` (per endpoint), `ws` (per topic), `error` (per code in
-§10) and `auth` (per mode in §2).
+The categories are `http` (per endpoint), `ws` (per topic) and `error` (per code
+in §10). There is no `auth` category: §2 defines one bearer-token mechanism, and
+a payload-schema vector cannot establish it. The two earlier schema-less
+auth-mode cases were withdrawn (no validator executed them; a skipped case is not
+a conformance case).
+
+**The 2026-12-20 erratum** (see `../ERRATUM-2026-12-20.md` §2 and §6) gave the 15
+`error-*.json` payloads the real code each `error_code` assertion names (they
+previously carried the placeholder `"example"`), regenerated the schema digest
+with the corrected `error.schema.json` annotation, and withdrew the two
+schema-less auth-mode cases. The suite has **29** cases (9 HTTP, 5 WS, 15 error)
+and validates 29 of 29 with 0 skipped.
 
 ## Coverage, and what it deliberately does not claim
 
-`tools/gen/check_vector_coverage.py` measures the suite's coverage against **two
+`tools/gen/check_vector_coverage.py --protocol 1.0` measures the suite's coverage
+against **two
 independent sources** — the protocol's own §4/§5 tables, and the reference
 backend's own OpenAPI document — and reports the disagreement.
 

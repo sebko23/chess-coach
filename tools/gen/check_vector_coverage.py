@@ -27,8 +27,23 @@ import re
 import sys
 from pathlib import Path
 
-SPEC = Path("specs/v2.0/chess-coach-protocol-v2.md")
-VECTORS = Path("specs/v2.0/tests/vectors.json")
+_PROFILES: dict[str, tuple[str, str]] = {
+    "2.0": ("specs/v2.0/chess-coach-protocol-v2.md", "specs/v2.0/tests/vectors.json"),
+    "1.0": ("specs/v1.0/chess-coach-protocol-v1.md", "specs/v1.0/tests/vectors.json"),
+}
+
+SPEC = Path(_PROFILES["2.0"][0])
+VECTORS = Path(_PROFILES["2.0"][1])
+
+
+def _profile(protocol: str) -> tuple[Path, Path]:
+    """The (spec, vectors) pair for one protocol profile."""
+    if protocol not in _PROFILES:
+        raise SystemExit(
+            f"ERROR: unknown protocol {protocol!r}; choose from {sorted(_PROFILES)}"
+        )
+    spec, vectors = _PROFILES[protocol]
+    return Path(spec), Path(vectors)
 
 
 def _norm_path(path: str) -> str:
@@ -41,8 +56,8 @@ def _norm_path(path: str) -> str:
     return q.rstrip("/") or "/"
 
 
-def protocol_endpoints() -> set[tuple[str, str]]:
-    text = SPEC.read_text(encoding="utf-8")
+def protocol_endpoints(spec: Path | None = None) -> set[tuple[str, str]]:
+    text = (SPEC if spec is None else spec).read_text(encoding="utf-8")
     sec4 = text.split("## 4. REST Endpoints", 1)[1].split("## 5. WebSocket Topics", 1)[0]
     out: set[tuple[str, str]] = set()
     for line in sec4.splitlines():
@@ -52,8 +67,8 @@ def protocol_endpoints() -> set[tuple[str, str]]:
     return out
 
 
-def protocol_topics() -> set[str]:
-    text = SPEC.read_text(encoding="utf-8")
+def protocol_topics(spec: Path | None = None) -> set[str]:
+    text = (SPEC if spec is None else spec).read_text(encoding="utf-8")
     sec5 = text.split("## 5. WebSocket Topics", 1)[1].split("## 6. ", 1)[0]
     out: set[str] = set()
     for line in sec5.splitlines():
@@ -79,14 +94,27 @@ def live_endpoints() -> set[tuple[str, str]]:
 
 
 def main() -> int:
-    proto_ep = protocol_endpoints()
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument(
+        "--protocol",
+        default="2.0",
+        choices=sorted(_PROFILES),
+        help="which protocol version to measure (default: 2.0)",
+    )
+    args = parser.parse_args()
+    # The profile is invocation-local: main() must not leave a selected
+    # protocol behind in the module globals for the next caller.
+    spec, vectors = _profile(args.protocol)
+    proto_ep = protocol_endpoints(spec)
     live_ep = live_endpoints()
-    proto_tp = protocol_topics()
+    proto_tp = protocol_topics(spec)
 
     covered_ep = set()
     covered_tp = set()
-    if VECTORS.exists():
-        suite = json.loads(VECTORS.read_text(encoding="utf-8"))
+    if vectors.exists():
+        suite = json.loads(vectors.read_text(encoding="utf-8"))
         for entry in suite.get("coverage", {}).get("http_endpoints_covered", []):
             method, _, path = entry.partition(" ")
             covered_ep.add((method, path))

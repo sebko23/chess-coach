@@ -42,6 +42,8 @@ denominator is never silently smaller than the file count.
 Usage:
   python tools/gen/validate_trace.py --trace <file> [<file> ...]
   python tools/gen/validate_trace.py --trace-dir <dir>
+  python tools/gen/validate_trace.py --schema-dir specs/v1.0/schemas \
+                                      --trace-dir specs/v1.0/tests/cases
   python tools/gen/validate_trace.py --list-schemas
   python tools/gen/validate_trace.py --self-test
 """
@@ -89,32 +91,47 @@ class UnsupportedSchema(Exception):
 # --------------------------------------------------------------------------
 # schema loading
 # --------------------------------------------------------------------------
-def schema_path(name: str) -> Path:
+def _resolve_schema_dir(schema_dir: Path | None) -> Path:
+    """The schema directory for THIS call: the explicit one, else the default.
+
+    The directory is invocation-local. A ``--schema-dir`` selection must not
+    mutate process state: an in-process caller that passes nothing must keep
+    validating against the default v2.0 set, not against whatever an earlier
+    call selected.
+    """
+    return SCHEMA_DIR if schema_dir is None else schema_dir
+
+
+def schema_path(name: str, schema_dir: Path | None = None) -> Path:
     """Resolve a schema by its protocol name.
 
     The name is the schema's file stem (what the vectors' assertions carry) or
     its ``title``. Both are accepted because the vectors use one and a human
     writing a trace will use the other.
     """
-    direct = SCHEMA_DIR / f"{name}.schema.json"
+    base = _resolve_schema_dir(schema_dir)
+    direct = base / f"{name}.schema.json"
     if direct.is_file():
         return direct
-    for path in sorted(SCHEMA_DIR.glob("*.schema.json")):
+    for path in sorted(base.glob("*.schema.json")):
         data = json.loads(path.read_text(encoding="utf-8"))
         if data.get("title") == name:
             return path
-    raise FileNotFoundError(f"no schema named {name!r} in {SCHEMA_DIR}")
+    raise FileNotFoundError(f"no schema named {name!r} in {base}")
 
 
-def load_schema(name: str) -> dict[str, Any]:
-    data: Any = json.loads(schema_path(name).read_text(encoding="utf-8"))
+def load_schema(name: str, schema_dir: Path | None = None) -> dict[str, Any]:
+    data: Any = json.loads(
+        schema_path(name, schema_dir).read_text(encoding="utf-8")
+    )
     if not isinstance(data, dict):
         raise UnsupportedSchema(f"schema {name!r} is not a JSON object")
     return data
 
 
-def schema_names() -> list[str]:
-    return sorted(p.name[: -len(".schema.json")] for p in SCHEMA_DIR.glob("*.schema.json"))
+def schema_names(schema_dir: Path | None = None) -> list[str]:
+    base = _resolve_schema_dir(schema_dir)
+    return sorted(p.name[: -len(".schema.json")] for p in base.glob("*.schema.json"))
 
 
 def _check_keywords(schema: Any, where: str = "schema") -> None:
@@ -398,11 +415,18 @@ def _error_code_errors(trace: dict[str, Any], label: str) -> list[str]:
     return errors
 
 
-def validate_trace(trace: dict[str, Any], label: str) -> tuple[list[str], str | None]:
+def validate_trace(
+    trace: dict[str, Any],
+    label: str,
+    schema_dir: Path | None = None,
+) -> tuple[list[str], str | None]:
     """Validate one trace. Returns (errors, skipped-reason).
 
     An empty error list with a non-None skip reason means the trace was NOT
     validated -- the caller must not count it as a pass.
+
+    ``schema_dir`` is invocation-local: pass the directory to validate against,
+    or ``None`` for the default v2.0 schema set.
     """
     errors: list[str] = _error_code_errors(trace, label)
     targets, skipped_reason = trace_targets(trace)
@@ -413,7 +437,7 @@ def validate_trace(trace: dict[str, Any], label: str) -> tuple[list[str], str | 
 
     for name, instance in targets:
         try:
-            schema = load_schema(name)
+            schema = load_schema(name, schema_dir)
         except FileNotFoundError as exc:
             errors.append(f"{label}: {exc}")
             continue
@@ -605,17 +629,28 @@ def main(argv: list[str] | None = None) -> int:
                         help="a captured trace to validate (repeatable)")
     parser.add_argument("--trace-dir", action="append", metavar="DIR",
                         help="a directory of captured traces to validate (repeatable)")
+    parser.add_argument("--schema-dir", metavar="DIR",
+                        help="directory holding the *.schema.json set to validate against "
+                             "(default: the v2.0 schema directory)")
     parser.add_argument("--list-schemas", action="store_true",
                         help="list the schema names this linter can validate against")
     parser.add_argument("--self-test", action="store_true",
                         help="prove the linter rejects broken traces, then exit")
     args = parser.parse_args(argv)
 
+    schema_dir: Path | None = None
+    if args.schema_dir:
+        candidate = Path(args.schema_dir)
+        if not candidate.is_dir():
+            print(f"ERROR: no such schema directory: {args.schema_dir}", file=sys.stderr)
+            return 2
+        schema_dir = candidate
+
     if args.self_test:
         return _self_test()
 
     if args.list_schemas:
-        for name in schema_names():
+        for name in schema_names(schema_dir):
             print(name)
         return 0
 
@@ -644,7 +679,7 @@ def main(argv: list[str] | None = None) -> int:
         if not isinstance(trace, dict):
             all_errors.append(f"{path}: a trace must be a JSON object")
             continue
-        errors, skip_reason = validate_trace(trace, path.name)
+        errors, skip_reason = validate_trace(trace, path.name, schema_dir)
         all_errors.extend(errors)
         if errors:
             continue
@@ -661,7 +696,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"OK: {validated} of {len(paths)} trace(s) validate against the published "
-        f"schemas ({len(schema_names())} schemas available); "
+        f"schemas ({len(schema_names(schema_dir))} schemas available); "
         f"{len(skipped)} skipped"
     )
     for message in skipped:

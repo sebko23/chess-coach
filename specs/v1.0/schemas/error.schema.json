@@ -5,10 +5,10 @@
       "description": "The error payload returned in non-2xx HTTP responses.\n\nShape mirrors protocol \u00a710. Field names match the spec exactly.",
       "properties": {
         "code": {
-          "description": "Stable, dotted error code from the registry (`spec \u00a710`).",
+          "description": "Stable error code from the registry (`spec \u00a710`).",
           "examples": [
-            "client.bad_request",
-            "engine.timeout"
+            "invalid_argument",
+            "internal_error"
           ],
           "title": "Code",
           "type": "string"

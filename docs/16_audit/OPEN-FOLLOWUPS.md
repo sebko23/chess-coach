@@ -5921,7 +5921,7 @@ the published code list and the registry agree on the same names.
 
 ## FU-65 — the v1.0 error vectors assert `error_code` but carry `"example"`, and v1.0 §3.2 contradicts its own error schema
 
-**Status:** OPEN. Not blocking. Filed 2026-12-18 during the PR #245 audit.
+**Status:** RESOLVED 2026-12-20 — the dated v1.0 erratum `specs/v1.0/ERRATUM-2026-12-20.md` carries the corrections while the published v1.0.0 specification document stays byte-identical (SHA-256 `22435f46…`); all 15 v1.0 error vectors now carry the code their `error_code` assertion names, the error schema's stale dotted wording is corrected, the three v1-only codes (`engine_busy`, `job_not_found`, `job_cancelled`) are explicitly accounted for, the stale v1.0 README claims are corrected, the generator/linter/coverage tools take `--protocol 1.0` / `--schema-dir specs/v1.0/schemas`, and CI gates the v1.0 suite (29 of 29, 0 skipped). Historical context preserved below.
 
 **MEASURED against the PR #245 head.** Two inherited defects of the v1.0 tree,
 both reproduced on `main` before the v2.0 amendment and still present in the
