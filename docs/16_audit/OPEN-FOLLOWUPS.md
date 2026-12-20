@@ -5959,7 +5959,7 @@ coverage claim are gone; §2 defines one bearer-token mechanism, not a
 
 ## FU-66 — `TrainingQueuePage` reads `data.cards_created` from `/v1/training/seed-from-blunders`, but the response key is `created`
 
-**Status:** OPEN. Not blocking. Filed 2026-12-19 while unwrapping the FU-63 envelope.
+**Status:** RESOLVED 2026-12-19 — the seed confirmation now reads the `created` key the route returns (`POST /v1/training/seed-from-blunders` answers `{"created": <int>}`), and the handler no longer escapes its interpolations, so the alert prints the count instead of the literal `${data.cards_created}` text; `TrainingQueuePage.test.tsx` renders the page and asserts the alert reads "Created 3 training cards from blunders!". Historical context preserved below.
 
 **MEASURED against `c6e738b9`.** `apps/desktop/src/components/panels/training/TrainingQueuePage.tsx`
 (line 406) reads `data.cards_created` after `POST /v1/training/seed-from-blunders`; the

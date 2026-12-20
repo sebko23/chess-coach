@@ -401,9 +401,9 @@ export default function TrainingQueuePage() {
         headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify({}),
       });
-      if (!res.ok) throw new Error(`Seed: \${res.status}`);
+      if (!res.ok) throw new Error(`Seed: ${res.status}`);
       const data = await res.json();
-      alert(`Created \${data.cards_created} training cards from blunders!`);
+      alert(`Created ${data.created} training cards from blunders!`);
       fetchQueue();
     } catch (e: any) {
       setError(e.message || String(e));
