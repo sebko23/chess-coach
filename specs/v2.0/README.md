@@ -7,7 +7,7 @@ DRAFT 2.0.0 — breaking amendment, awaiting OSS counsel review. Supersedes prot
 | File | Description |
 |---|---|
 | `chess-coach-protocol-v2.md` | The specification. Authoritative for v2.x. CC-BY-4.0. |
-| `schemas/` | JSON Schemas for every documented request and response. CC-BY-4.0. |
+| `schemas/` | JSON Schemas for the payload shapes §15 lists; not every §4 endpoint has a schema document. CC-BY-4.0. |
 | `tests/` | Conformance test runner and test vectors. MIT. |
 | `CHANGELOG.md` | Per-version changelog. _(to be authored at Phase 1)_ |
 | `CODES.md` | Error-code registry, mirroring spec §10 plus growth procedure. _(to be authored at Phase 1; see `docs/14_adrs/ADR-0002-error-envelope.md`)_ |

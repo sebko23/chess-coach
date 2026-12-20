@@ -5835,7 +5835,7 @@ here rather than fixed.
 
 ## FU-61 — §15 claims a schema for "every payload in §4-§6"; nine files cover five endpoint bindings
 
-**Status:** OPEN. Not blocking. Filed 2026-12-17 by the FU-57 re-derivation.
+**Status:** RESOLVED for the v2.0 scope (2026-12-19) — §15's scope sentence in `specs/v2.0/` now says what the nine published schemas cover and that not every §4 endpoint has one (it previously said "every payload in §4–§6"), and the two v2.0 READMEs that repeated the claim are corrected the same way. `specs/v1.0/` is the published, counsel-cleared contract and is left unchanged, so its identical sentence stays as a **v1.0 residual** of the same class FU-65 records (v1.0 frozen; v2.0 is the superseding contract). Historical context preserved below.
 
 **MEASURED against `5e3e1db3`.**
 

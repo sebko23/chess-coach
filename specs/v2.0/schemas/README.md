@@ -1,6 +1,6 @@
 # JSON Schemas — Protocol v2.0
 
-One `*.schema.json` per documented request/response shape, drawing from spec §3 (Envelope Conventions) and §4 (REST Endpoints).
+One `*.schema.json` per payload shape §15 lists, drawing from spec §3 (Envelope Conventions) and §4 (REST Endpoints). Not one per §4 endpoint: an endpoint whose payload §4 describes in prose only has no schema document.
 
 The nine files below are the ones the protocol's Schema Index (§15) names. Under
 v2.0, `job.schema.json` is retained as a **reserved future-version schema**: the job

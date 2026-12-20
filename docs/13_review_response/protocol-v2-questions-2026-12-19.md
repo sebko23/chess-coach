@@ -49,7 +49,7 @@ added in the commit that published protocol v1.0.0 (2026-05-18), and **no later
 commit has modified that file** (0 commits in its history since; 0-line diff
 against `main` — later commits under `specs/v1.0/` added only the schemas and test
 vectors alongside it). `specs/v2.0/chess-coach-protocol-v2.md` is 553 lines /
-27,527 bytes. Diff v1 → v2: 86 lines added, 92 removed
+27,949 bytes. Diff v1 → v2: 87 lines added, 93 removed
 (`git diff --no-index --numstat`).
 
 ### 1.2 What the amendment changes, and what it leaves byte-identical
@@ -96,8 +96,11 @@ of the extracted section):
   added.
 - **§3.3** — the `correlation_id` example sentence no longer mentions a job.
 - **§6** — the `stream` field leaves the analysis request example and is reserved.
-- **§4.1, §1.4, §9, §11, §12, §15, §16** — version numbers, the reserved `/v3/…`
+- **§4.1, §1.4, §9, §11, §12, §16** — version numbers, the reserved `/v3/…`
   namespace, conformance labels, paths, changelog. No new obligation.
+- **§15** — the scope sentence now says what the nine published schemas cover and that not
+  every §4 endpoint has one (it previously said "for every payload in §4–§6"). Accuracy
+  only: no new obligation, no schema added or removed.
 
 Counts: endpoints 30 → 24 (7 removed, 1 added); WS topics 5 → 2; error codes
 15 → 12; schemas 9 → 9 (same nine names; every `$id` moved to the v2.0 path, and
@@ -237,8 +240,8 @@ the right scope for this amendment, or would you extend it (for example to §4.7
 | fact | value | measured how |
 |---|---|---|
 | v1.0.0 document | 559 lines, 26,548 bytes; STABLE; unchanged since publication (2026-05-18) | diff over `specs/v1.0/chess-coach-protocol-v1.md` |
-| v2.0.0 draft | 553 lines, 27,527 bytes; `Status: DRAFT 2.0.0` | file in `specs/v2.0/` |
-| diff v1 → v2 | 86 lines added, 92 removed | line diff |
+| v2.0.0 draft | 553 lines, 27,949 bytes; `Status: DRAFT 2.0.0` | file in `specs/v2.0/` |
+| diff v1 → v2 | 87 lines added, 93 removed | line diff |
 | byte-identical sections | §1.1–1.3, §1.5, §2 & §2.1, §4.3, §4.4, §5.1, §7, §13; Appendix A except the version string | per-section SHA-256 |
 | endpoints | 30 → 24 (7 removed: 3 `/jobs`, 2 debug-job, 2 narration; 1 added: `POST /narration/explain`) | §4 tables parsed from both documents |
 | WS topics | 5 → 2 (`system.health`, `system.log.<level>` remain) | §5 tables parsed |

@@ -677,5 +677,5 @@
   "generated_by": "tools/gen/regen_vectors.py",
   "protocol_version": "2.0",
   "spec": "specs/v2.0/chess-coach-protocol-v2.md",
-  "spec_sha256": "7f56c1d75abd5edf5aca1afb32f1b937aede6bd2a8efb61b3983cc6996a482c0"
+  "spec_sha256": "2eaa8e71426325835cc1b3843af5ba394c265c74e5706dd374769c911db4f857"
 }
