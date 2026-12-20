@@ -507,7 +507,7 @@ it requires the conformance runner against a running Backend.
 
 ## 15. Schema Index
 
-Machine-readable JSON Schema documents for every payload in §4–§6 are published alongside this specification:
+Machine-readable JSON Schema documents are published alongside this specification for the shapes listed below: the §3 envelope types (`error`, `ws-envelope`), the §6 engine-analysis request and result (`analyze-request`, `analyze-result`), the `engine`, `game`, `position` and `narration-result` payloads, and the reserved `job` resource (§4.2). Not every §4 endpoint has a published schema: where an endpoint's payload is described in prose only (for example the `POST /narration/explain` request body), no schema document exists.
 
 ```
 /specs/v2.0/schemas/
