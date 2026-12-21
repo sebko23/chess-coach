@@ -14,6 +14,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Annotated
 
+import httpx
 from fastapi import APIRouter, Depends, Request
 
 from chess_coach.protocol_types import (
@@ -97,13 +98,34 @@ def _llm_key_configured() -> bool:
     return key_from_keyring or bool(os.environ.get("OPENROUTER_API_KEY"))
 
 
-def _check_qdrant(qdrant_url: str) -> tuple[str, str | None]:
-    """In-memory Qdrant is reported ``degraded`` (ephemeral store); a
-    configured URL is reported ``ok``. This is a configuration check, not
-    a network probe, so it never blocks the health request."""
+async def _check_qdrant(
+    qdrant_url: str, api_key: str = ""
+) -> tuple[str, str | None]:
+    """Live, bounded Qdrant readiness probe.
+
+    ``":memory:"`` is a configuration fact, reported ``degraded``
+    (ephemeral store). A configured URL is probed at ``/healthz`` with a
+    short timeout: a transport error or non-2xx response is reported
+    ``unhealthy``. Indistinguishable-from-config checks are NOT enough —
+    an unreachable vector store must not read as healthy (PR-B1 blocker 2).
+    The API key is sent as a header only and never logged or echoed.
+    """
     if qdrant_url == ":memory:":
         return "degraded", (
             "Qdrant is in-memory (ephemeral); the knowledge base resets on restart"
+        )
+    url = qdrant_url.rstrip("/") + "/healthz"
+    headers = {"api-key": api_key} if api_key else {}
+    try:
+        async with httpx.AsyncClient(timeout=1.0) as client:
+            response = await client.get(url, headers=headers)
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
+        return "unhealthy", (
+            f"Qdrant unreachable at {qdrant_url}: {type(exc).__name__}"
+        )
+    if response.status_code >= 400:
+        return "unhealthy", (
+            f"Qdrant at {qdrant_url} returned HTTP {response.status_code}"
         )
     return "ok", None
 
@@ -167,7 +189,9 @@ def build_system_router(
             getattr(request.app.state, "engine_pool", None)
         )
         llm_configured = _llm_key_configured()
-        qdrant_status, qdrant_message = _check_qdrant(settings.qdrant_url)
+        qdrant_status, qdrant_message = await _check_qdrant(
+            settings.qdrant_url, settings.qdrant_api_key
+        )
 
         components = [
             HealthCheckComponent(name="gateway", status="ok"),

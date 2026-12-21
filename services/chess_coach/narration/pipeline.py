@@ -226,7 +226,7 @@ class NarrationOutput:
     score_display: str
     pv_moves_san: list[str] = field(default_factory=list)
     corpus_entry_id: str | None = None
-    source: str = "llm"  # "llm" | "template" — see NarrationResult.source
+    source: str = "template"  # "llm" | "template" (see NarrationResult)
 
 def _build_correction_prompt(last_error: str) -> str:
     """Build the correction instruction for retry attempts.
@@ -352,6 +352,13 @@ class NarrationPipeline:
                     error_parts.append(
                         f"Grounding citations not in matched corpus "
                         f"entry: {', '.join(validation.grounding_failures)}"
+                    )
+                if validation.unbacked_claims:
+                    error_parts.append(
+                        "Engine/evaluation claims with no engine evaluation "
+                        f"available: {', '.join(validation.unbacked_claims)}. "
+                        "State no evaluation; do not claim a score, advantage, "
+                        "or best move."
                     )
                 last_error = "; ".join(error_parts)
                 last_narration = narration
