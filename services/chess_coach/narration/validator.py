@@ -150,6 +150,8 @@ def validate_citations(
     narration: str,
     result: AnalysisResult,
     grounding_match: Any = None,
+    *,
+    score_known: bool = True,
 ) -> ValidationResult:
     """Validate citations in a narration.
 
@@ -159,10 +161,16 @@ def validate_citations(
     corpus entry's narrative_explanation via a word-LCS
     similarity check. When None, the grounding check is
     skipped (no FEN match -- no grounding block was injected).
+
+    `score_known=False` means the AnalysisResult carries only a
+    placeholder score (synthetic path, no eval_cp): there are no
+    ground-truth evaluations, so any <eval> claim is a failure.
     """
     vr = ValidationResult()
     ground_moves = _collect_ground_truth_moves(result)
-    ground_scores = [_score_to_tuple(pv.score) for pv in result.pvs]
+    ground_scores = (
+        [_score_to_tuple(pv.score) for pv in result.pvs] if score_known else []
+    )
 
     # --- move validation ---
     for claimed in _MOVE_RE.findall(narration):

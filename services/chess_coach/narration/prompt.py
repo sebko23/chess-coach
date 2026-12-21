@@ -47,16 +47,28 @@ def build_user_prompt(
     result: AnalysisResult,
     *,
     grounding_block: str = "",
+    score_known: bool = True,
 ) -> str:
     """Build the user prompt from the engine analysis + optional grounding.
 
     `grounding_block` (BBF-87.1) is prepended to the engine analysis when
     non-empty. The LLM is told via the system prompt that grounding
     sentences should be wrapped in <grounding>...</grounding> tags.
+
+    `score_known=False` means the caller supplied no evaluation (the
+    synthetic path without eval_cp): the placeholder PVLine's "+0.00"
+    must not be shown to the model as ground truth, so the prompt says
+    no evaluation is available instead.
     """
     parts: list[str] = []
     if grounding_block:
         parts.append(grounding_block)
-    parts.append("ENGINE ANALYSIS (ground truth — cite only from this):")
-    parts.append(format_analysis_for_prompt(result))
+    if score_known:
+        parts.append("ENGINE ANALYSIS (ground truth — cite only from this):")
+        parts.append(format_analysis_for_prompt(result))
+    else:
+        parts.append(
+            "NO ENGINE EVALUATION IS AVAILABLE for this position. "
+            "Do not state or imply any evaluation, advantage, or best move."
+        )
     return "\n\n".join(parts)

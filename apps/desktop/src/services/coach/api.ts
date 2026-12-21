@@ -1329,6 +1329,11 @@ export interface components {
             narration_id: string;
             /** Grounded */
             grounded: boolean;
+            /**
+             * Source
+             * @default llm
+             */
+            source: string;
             /** Created At */
             created_at: string;
         };

@@ -258,11 +258,21 @@ class TestExplainSimple:
         assert result.pv_moves == []
 
     async def test_explain_simple_without_eval_cp(self):
+        # PR-B1: no eval_cp means no evaluation exists; the placeholder
+        # "+0.00" must not be reported as if the engine had spoken.
         router = await _make_router(["Interesting structure."])
         pipeline = NarrationPipeline(router=router)
         result = await pipeline.explain_simple(fen=START_FEN, eval_cp=None)
-        assert result.score_display == "+0.00"
+        assert result.score_display == ""
         assert not result.narration.startswith("Stockfish evaluates")
+
+    async def test_explain_simple_without_eval_cp_template_does_not_claim_zero(self):
+        router = await _make_router([LLMUnavailableError("no LLM")])
+        pipeline = NarrationPipeline(router=router)
+        result = await pipeline.explain_simple(fen=START_FEN, eval_cp=None)
+        assert "+0.00" not in result.narration
+        assert result.score_display == ""
+        assert result.source == "template"
 
     async def test_explain_simple_llm_unavailable_returns_template(self):
         router = await _make_router([LLMUnavailableError("no LLM")])

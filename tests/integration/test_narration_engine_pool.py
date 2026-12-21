@@ -22,7 +22,11 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest_asyncio
 
-from chess_coach.narration.pipeline import NarrationOutput, NarrationPipeline
+from chess_coach.narration.pipeline import (
+    NarrationOutput,
+    NarrationPipeline,
+    NarrationResult,
+)
 
 # FEN used throughout this test module.
 _STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
@@ -82,12 +86,13 @@ async def engine_pool_client() -> httpx.AsyncClient:
 
     # Mock the narration pipeline so we can assert which method runs.
     mock_pipeline = MagicMock(spec=NarrationPipeline)
-    # explain() returns (narration_text, corpus_entry_id) — match the
-    # pipeline's actual signature at services/chess_coach/narration/pipeline.py:139.
+    # explain() returns a NarrationResult (narration, corpus_entry_id,
+    # source) — match the pipeline's actual signature.
     mock_pipeline.explain = AsyncMock(
-        return_value=(
-            "Try <move>e4</move> with eval <eval>+0.38</eval>.",
-            None,  # corpus_entry_id
+        return_value=NarrationResult(
+            narration="Try <move>e4</move> with eval <eval>+0.38</eval>.",
+            corpus_entry_id=None,
+            source="llm",
         )
     )
     mock_pipeline.explain_simple = AsyncMock(

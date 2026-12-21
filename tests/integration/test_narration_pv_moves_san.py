@@ -29,7 +29,11 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest_asyncio
 
-from chess_coach.narration.pipeline import NarrationOutput, NarrationPipeline
+from chess_coach.narration.pipeline import (
+    NarrationOutput,
+    NarrationPipeline,
+    NarrationResult,
+)
 
 _STARTING_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
 
@@ -94,9 +98,10 @@ async def fu5_engine_client() -> httpx.AsyncClient:
 
     mock_pipeline = MagicMock(spec=NarrationPipeline)
     mock_pipeline.explain = AsyncMock(
-        return_value=(
-            "Try <move>e4</move> with eval <eval>+0.38</eval>.",
-            None,  # corpus_entry_id
+        return_value=NarrationResult(
+            narration="Try <move>e4</move> with eval <eval>+0.38</eval>.",
+            corpus_entry_id=None,
+            source="llm",
         )
     )
     # Synthetic path returns empty PVs and empty score.

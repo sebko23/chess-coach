@@ -7,8 +7,11 @@ Both require bearer auth per protocol §2; the gateway holds the active token.
 """
 from __future__ import annotations
 
+import os
+import sqlite3
 import time
 from collections.abc import Callable, Mapping
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
@@ -26,6 +29,83 @@ from ..route_guard import route_guard
 #: entry count. Returns ``None`` when the pipeline has not been
 #: initialised yet (e.g. very early health probes). BBF-86.6.
 GroundingSizeFn = Callable[[], int | None]
+
+#: Components that report a FEATURE state, not a service fault: a missing
+#: optional OpenRouter key and an ephemeral in-memory Qdrant are both
+#: supported configurations (engine-only narration, no vector KB). They
+#: are listed in ``components`` so the GUI can show a setup pill, but they
+#: do not flip the overall rollup — which stays the worst-of over the
+#: components that must work for the gateway to do its job.
+_INFORMATIONAL_COMPONENTS = frozenset({"llm", "qdrant"})
+
+
+def _check_storage(sqlite_path: Path) -> tuple[str, str | None]:
+    """A real, cheap storage probe: open the DB read-only and SELECT 1.
+
+    Returns ``(status, message)``. A missing file is reported as
+    ``degraded`` ("not initialised yet") rather than ``unhealthy`` so a
+    fresh data directory does not read as a fault.
+    """
+    if not sqlite_path.exists():
+        return "degraded", "database not initialised yet"
+    try:
+        conn = sqlite3.connect(
+            f"file:{sqlite_path}?mode=ro", uri=True, timeout=1.0
+        )
+        try:
+            conn.execute("SELECT 1").fetchone()
+        finally:
+            conn.close()
+    except sqlite3.Error as exc:
+        return "unhealthy", f"database unreadable: {exc}"
+    return "ok", None
+
+
+def _check_engine(pool: object) -> tuple[str, str | None]:
+    """``ok`` iff the pool has a live Stockfish slot; otherwise
+    ``degraded`` with an actionable message."""
+    if pool is None:
+        # Mirrors the grounding_size_fn=None convention: an unwired pool
+        # means this process never ran the engine init (tests that bypass
+        # the lifespan), not that the engine is missing.
+        return "ok", None
+    try:
+        available = bool(pool.is_available("stockfish"))  # type: ignore[attr-defined]
+    except Exception:  # noqa: BLE001 - a probe must never fail the request
+        available = False
+    if available:
+        return "ok", None
+    return "degraded", (
+        "Stockfish not available: install a Stockfish binary on PATH or "
+        "set CHESS_COACH_STOCKFISH_PATH"
+    )
+
+
+def _llm_key_configured() -> bool:
+    """Presence-only check for the OpenRouter key.
+
+    Reads the OS keyring (production path) then the env var (dev path).
+    NEVER returns, logs, or embeds the key itself.
+    """
+    key_from_keyring = False
+    try:
+        from chess_coach.keychain import get_secret
+
+        key_from_keyring = bool(get_secret("OPENROUTER_API_KEY", dev_fallback=False))
+    except Exception:  # noqa: BLE001 - keyring backend may be unavailable
+        key_from_keyring = False
+    return key_from_keyring or bool(os.environ.get("OPENROUTER_API_KEY"))
+
+
+def _check_qdrant(qdrant_url: str) -> tuple[str, str | None]:
+    """In-memory Qdrant is reported ``degraded`` (ephemeral store); a
+    configured URL is reported ``ok``. This is a configuration check, not
+    a network probe, so it never blocks the health request."""
+    if qdrant_url == ":memory:":
+        return "degraded", (
+            "Qdrant is in-memory (ephemeral); the knowledge base resets on restart"
+        )
+    return "ok", None
 
 
 def build_system_router(
@@ -79,10 +159,42 @@ def build_system_router(
         # Phase-1 placeholder: only the gateway component reports for now.
         # Other components will register their own health probes as they land.
         gateway_state = request.app.state.gateway
+        settings = gateway_state.settings
         uptime = max(0.0, time.monotonic() - gateway_state.started_at)
+
+        storage_status, storage_message = _check_storage(settings.sqlite_path)
+        engine_status, engine_message = _check_engine(
+            getattr(request.app.state, "engine_pool", None)
+        )
+        llm_configured = _llm_key_configured()
+        qdrant_status, qdrant_message = _check_qdrant(settings.qdrant_url)
+
         components = [
             HealthCheckComponent(name="gateway", status="ok"),
-            HealthCheckComponent(name="storage", status="ok"),
+            HealthCheckComponent(
+                name="storage",
+                status=storage_status,  # type: ignore[arg-type]
+                message=storage_message,
+            ),
+            HealthCheckComponent(
+                name="engine",
+                status=engine_status,  # type: ignore[arg-type]
+                message=engine_message,
+            ),
+            HealthCheckComponent(
+                name="llm",
+                status="ok" if llm_configured else "degraded",
+                message=(
+                    None
+                    if llm_configured
+                    else "No OpenRouter key set; narration uses engine-only fallback"
+                ),
+            ),
+            HealthCheckComponent(
+                name="qdrant",
+                status=qdrant_status,  # type: ignore[arg-type]
+                message=qdrant_message,
+            ),
         ]
         # BBF-86.6: surface a `narration_grounding` component whose
         # status reflects the in-process GroundingIndex entry count.
@@ -113,9 +225,14 @@ def build_system_router(
                     message=grounding_message,
                 )
             )
-        # Rollup: worst-of by severity.
+        # Rollup: worst-of by severity over the components that must work
+        # for the gateway to do its job (informational feature flags are
+        # excluded — see _INFORMATIONAL_COMPONENTS).
         order = {"ok": 0, "degraded": 1, "unhealthy": 2}
-        worst = max(order[c.status] for c in components) if components else 0
+        rollup_components = [
+            c for c in components if c.name not in _INFORMATIONAL_COMPONENTS
+        ]
+        worst = max(order[c.status] for c in rollup_components) if rollup_components else 0
         rollup = next(s for s, n in order.items() if n == worst)
         return HealthCheck(
             status=rollup,  # type: ignore[arg-type]
