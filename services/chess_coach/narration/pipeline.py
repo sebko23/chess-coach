@@ -279,10 +279,24 @@ class NarrationPipeline:
         path produced the text ("llm" or "template").
 
         ``score_known=False`` means the AnalysisResult carries a
-        placeholder score (synthetic route path with no ``eval_cp``):
-        the prompt says no evaluation is available, the validator
-        rejects any <eval> claim, and the template omits the score.
+        placeholder score (synthetic route path with no ``eval_cp``).
+        With no engine evaluation there is nothing to validate prose
+        against, so the pipeline does not consult the LLM at all and
+        returns the deterministic template (``source="template"``).
+        That is the structural contract: no model prose can be emitted
+        from a path with no engine ground truth, whatever wording it
+        would have used.
         """
+        if not score_known:
+            # No engine evaluation => nothing prose can be validated
+            # against. Skip the model; the deterministic template is the
+            # only output that cannot claim an engine result.
+            return NarrationResult(
+                narration=_template_fallback(result, score_known=False),
+                corpus_entry_id=None,
+                source="template",
+            )
+
         # BBF-87.1: look up the FEN in the v2 corpus. The
         # grounding block is prepended to the user prompt so the
         # LLM sees it before the engine analysis.
@@ -293,7 +307,7 @@ class NarrationPipeline:
         )
         grounding_block = build_grounding_block(match)
         user_prompt = build_user_prompt(
-            result, grounding_block=grounding_block, score_known=score_known,
+            result, grounding_block=grounding_block,
         )
         corpus_entry_id = match.entry_id if match else None
         last_narration: str | None = None
@@ -325,7 +339,6 @@ class NarrationPipeline:
                 narration = await self._router.complete(messages)
                 validation = validate_citations(
                     narration, result, grounding_match=match,
-                    score_known=score_known,
                 )
                 if validation.valid:
                     return NarrationResult(
@@ -352,13 +365,6 @@ class NarrationPipeline:
                     error_parts.append(
                         f"Grounding citations not in matched corpus "
                         f"entry: {', '.join(validation.grounding_failures)}"
-                    )
-                if validation.unbacked_claims:
-                    error_parts.append(
-                        "Engine/evaluation claims with no engine evaluation "
-                        f"available: {', '.join(validation.unbacked_claims)}. "
-                        "State no evaluation; do not claim a score, advantage, "
-                        "or best move."
                     )
                 last_error = "; ".join(error_parts)
                 last_narration = narration

@@ -37,58 +37,6 @@ class ValidationResult:
     missing_evals: list[str] = field(default_factory=list)
     bad_notation: list[tuple[str, str]] = field(default_factory=list)
     grounding_failures: list[str] = field(default_factory=list)
-    unbacked_claims: list[str] = field(default_factory=list)
-
-
-# PR-B1 blocker 1: when no engine evaluation is available
-# (score_known=False) the <eval>/<move> tag checks only see tagged
-# claims. An LLM can still assert a fabricated engine verdict in
-# ordinary prose ("Stockfish evaluates this position as +9.99 and
-# e2e4 is best"). These patterns mark untagged evaluation, score,
-# advantage, mate, result, and best-move claims as validation
-# failures on that path so the output is retried and, if still
-# unbacked, replaced by the template (source="template").
-_UNBACKED_CLAIM_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
-    (re.compile(r"(?:^|\s)[+-]\d+(?:\.\d+)?\b"), "signed numeric evaluation"),
-    (re.compile(r"\b\d+\.\d+\b"), "decimal evaluation"),
-    (
-        re.compile(r"\b(?:centipawns?|cp|score)\b", re.IGNORECASE),
-        "score claim",
-    ),
-    (re.compile(r"\bmate\s+in\s+\d+\b|#\d+\b", re.IGNORECASE), "mate claim"),
-    (
-        re.compile(r"\bevaluat(?:e|es|ed|ion|ions|ing)\b", re.IGNORECASE),
-        "evaluation claim",
-    ),
-    (re.compile(r"\badvantage\b", re.IGNORECASE), "advantage claim"),
-    (
-        re.compile(
-            r"\bbest\s+(?:move|line|continuation)\b|\bbest\s+is\b|\bis\s+best\b",
-            re.IGNORECASE,
-        ),
-        "best-move claim",
-    ),
-    (re.compile(r"\b(?:winning|losing)\b", re.IGNORECASE), "result claim"),
-    (re.compile(r"\bstockfish\b", re.IGNORECASE), "engine attribution"),
-)
-
-#: A truthful disclaimer that no evaluation exists is not an
-#: unbacked claim; strip it before scanning so compliant model text
-#: ("No engine evaluation is available...") is not flagged.
-_NO_EVAL_DISCLAIMER_RE = re.compile(
-    r"\bno\s+(?:engine\s+)?evaluation\s+is\s+available\b",
-    re.IGNORECASE,
-)
-
-
-def _find_unbacked_claims(narration: str) -> list[str]:
-    """Return the distinct untagged engine-claim labels found in text."""
-    scanned = _NO_EVAL_DISCLAIMER_RE.sub(" ", narration)
-    found: list[str] = []
-    for pattern, label in _UNBACKED_CLAIM_PATTERNS:
-        if pattern.search(scanned) and label not in found:
-            found.append(label)
-    return found
 
 
 def _normalize_move(fen: str, san: str) -> str | None:
@@ -202,8 +150,6 @@ def validate_citations(
     narration: str,
     result: AnalysisResult,
     grounding_match: Any = None,
-    *,
-    score_known: bool = True,
 ) -> ValidationResult:
     """Validate citations in a narration.
 
@@ -213,16 +159,10 @@ def validate_citations(
     corpus entry's narrative_explanation via a word-LCS
     similarity check. When None, the grounding check is
     skipped (no FEN match -- no grounding block was injected).
-
-    `score_known=False` means the AnalysisResult carries only a
-    placeholder score (synthetic path, no eval_cp): there are no
-    ground-truth evaluations, so any <eval> claim is a failure.
     """
     vr = ValidationResult()
     ground_moves = _collect_ground_truth_moves(result)
-    ground_scores = (
-        [_score_to_tuple(pv.score) for pv in result.pvs] if score_known else []
-    )
+    ground_scores = [_score_to_tuple(pv.score) for pv in result.pvs]
 
     # --- move validation ---
     for claimed in _MOVE_RE.findall(narration):
@@ -255,14 +195,6 @@ def validate_citations(
             ):
                 vr.missing_evals.append(raw_eval.strip())
 
-    # --- no-evaluation path: reject untagged engine claims ---
-    # With score_known=False there is no engine analysis to validate
-    # against, so any evaluation/advantage/score/best-move claim in
-    # prose is unbacked. Tagged <eval> checks above already fail; this
-    # closes the untagged prose route (PR-B1 blocker 1).
-    if not score_known:
-        vr.unbacked_claims = _find_unbacked_claims(narration)
-
     # --- grounding citation validation (BBF-87.1) ---
     # Only run if a grounding match was provided. Otherwise the
     # LLM had no grounding block in the prompt, so we don't
@@ -284,7 +216,6 @@ def validate_citations(
         and len(vr.missing_evals) == 0
         and len(vr.bad_notation) == 0
         and len(vr.grounding_failures) == 0
-        and len(vr.unbacked_claims) == 0
     )
     return vr
 
@@ -299,6 +230,5 @@ __all__ = [
     "_word_tokens",
     "_lcs_word_count",
     "_grounding_similarity_ok",
-    "_find_unbacked_claims",
     "validate_citations",
 ]

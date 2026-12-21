@@ -1,28 +1,28 @@
 """PR-B1 (Beta-1) — honest narration fallback and live health probes.
 
 Test provenance (PR #253 review blocker 3). Every test carries one
-category in its docstring, and the category is verified by replaying
+category in its docstring. The categories were verified by replaying
 this file against the pre-PR-B1 base
-(225db2c48bcf05146733160de4c1eeeb6e7d9325) and reading the failure:
+(225db2c48bcf05146733160de4c1eeeb6e7d9325) with JUnit classification:
 
-* ``pre-fix regression`` — fails on the base at the behavioral
-  assertion, never merely because ``source``/``NarrationResult`` or the
-  ``score_known`` keyword is absent. Route-level tests use a local
-  dual-contract result object; nothing here imports ``NarrationResult``.
+* ``pre-fix regression`` — fails on the base at the behavioral assertion.
 * ``positive control`` — passes on the base already; guards behaviour
   that must not regress.
-* ``new-API guard`` — cannot run on the base by construction (additive
-  ``source`` field, the ``score_known`` keyword, or the live Qdrant HTTP
-  probe module attribute). Excluded from the pre-fix claim on purpose.
+* ``new-API guard`` — collects and executes on the base, then fails there
+  because the required new API surface is absent: the additive ``source``
+  response field, or the Qdrant HTTP probe (``_check_qdrant`` and the
+  module's ``httpx`` client). It is NOT claimed to be a pre-fix regression.
 
 Behavioural defects covered:
 
-1. No engine evaluation present (synthetic path, no ``eval_cp``): the
-   template rendered the placeholder PVLine's ``+0.00`` as "Stockfish
-   evaluates this position as +0.00.", and the validator only checked
-   ``<eval>``/``<move>`` tags, so untagged prose such as "The evaluation
-   is +9.99 and e2e4 is best." passed validation and was reported as
-   grounded.
+1. No engine evaluation present (synthetic path, no ``eval_cp``). With no
+   evaluation there is nothing to validate prose against, so the pipeline
+   must not ask the LLM at all: it returns the deterministic template
+   (``source="template"``). Any wording — "The evaluation is +9.99",
+   "The engine prefers e4.", "White is slightly better." — then cannot
+   become ``source="llm"`` / ``grounded=True``. (Before this PR the
+   template rendered the placeholder PVLine's ``+0.00`` as an engine
+   verdict, and the LLM path accepted any prose.)
 2. ``grounded`` was a prose-prefix guess (``not narration.startswith(...)``)
    rather than the pipeline's own statement. ``NarrationPipeline.explain``
    now returns ``NarrationResult`` carrying ``source`` ("llm" | "template");
@@ -30,8 +30,9 @@ Behavioural defects covered:
 3. ``GET /v1/system/health`` hardcoded ``storage: "ok"`` and reported
    nothing about the engine, the LLM key, or Qdrant. It now probes
    storage (read-only SELECT 1), engine availability, LLM key presence
-   (boolean only), and Qdrant with a bounded live ``/healthz`` request
-   (a configured-but-unreachable URL is ``unhealthy``).
+   (boolean only), and Qdrant with a bounded live ``/healthz`` request.
+   Only ``200 <= status < 300`` is healthy; a configured URL's userinfo
+   is never echoed in a message.
 """
 from __future__ import annotations
 
@@ -51,6 +52,21 @@ from chess_coach.protocol_types.analysis import AnalysisResult, PVLine, Score
 VALID = "unit-test-bearer"
 AUTH = {"Authorization": f"Bearer {VALID}"}
 _FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+_TEMPLATE_NO_EVAL = "No engine evaluation is available for this position."
+
+# Untagged statements an LLM could produce that assert a result, an
+# advantage, a preferred move or a score. None of them may survive the
+# no-evaluation path.
+FALSE_CLAIM_PARAPHRASES = (
+    "The evaluation is +9.99 and e2e4 is best.",
+    "The engine prefers e4.",
+    "White is slightly better.",
+    "White is favored.",
+    "The position is clearly better for White.",
+    "White has a winning advantage.",
+    "Mate in 3 for White.",
+    "Stockfish rates this as clearly better for Black.",
+)
 
 
 @pytest.fixture(autouse=True)
@@ -110,7 +126,7 @@ class _Outcome:
     """Dual-contract pipeline result: 2-tuple on the base, attributes at head.
 
     Lets one route-level test exercise both revisions without importing
-    the new ``NarrationResult`` type (blocker 3).
+    the new ``NarrationResult`` type.
     """
 
     def __init__(self, narration: str, corpus_entry_id: str | None = None,
@@ -153,6 +169,28 @@ async def no_key_client() -> httpx.AsyncClient:
         yield c
 
 
+def _patch_qdrant_http(monkeypatch: pytest.MonkeyPatch, handler) -> object:
+    """Replace the system module's httpx with one routing through ``handler``."""
+    from chess_coach.gateway.routes import system as system_mod
+
+    real_client = httpx.AsyncClient
+
+    def _fake_client(**kwargs: object) -> httpx.AsyncClient:
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return real_client(**kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(
+        system_mod,
+        "httpx",
+        SimpleNamespace(
+            AsyncClient=_fake_client,
+            HTTPError=httpx.HTTPError,
+            InvalidURL=httpx.InvalidURL,
+        ),
+    )
+    return system_mod
+
+
 # --------------------------------------------------------------------------- #
 # 1. No fabricated evaluation on the evaluation-less path
 # --------------------------------------------------------------------------- #
@@ -175,59 +213,55 @@ class TestNoFabricatedEvaluation:
         assert b["score_display"] == ""
         assert b["grounded"] is False
 
-    async def test_untagged_false_engine_claim_is_rejected_without_eval(
-        self,
-    ) -> None:
-        """pre-fix regression — blocker 1: untagged prose claim was accepted.
+    async def test_no_eval_path_never_consults_the_llm(self) -> None:
+        """pre-fix regression — base asked the LLM and returned its prose.
 
-        The router returns a fabricated evaluation statement on the
-        evaluation-less path. Pre-fix the validator saw no <eval> tag,
-        passed it, and the route returned the false claim as grounded.
+        Structural contract: with no engine evaluation there is nothing to
+        validate a claim against, so the pipeline does not call the model
+        at all. Every false-claim paraphrase must come back as the
+        deterministic template with source "template".
         """
-        app = _migrated_app()
-        app.state.engine_pool = MagicMock(analyze=AsyncMock(return_value=_analysis()))
-        router = MagicMock()
-        router.complete = AsyncMock(
-            return_value="The evaluation is +9.99 and e2e4 is best."
-        )
-        app.state.narration_pipeline = NarrationPipeline(router=router)
-        transport = httpx.ASGITransport(app=app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
-            r = await c.post(
-                "/v1/narration/explain",
-                json={"fen": _FEN, "move_san": "e4"},
-                headers=AUTH,
+        for paraphrase in FALSE_CLAIM_PARAPHRASES:
+            router = MagicMock()
+            router.complete = AsyncMock(return_value=paraphrase)
+            pipeline = NarrationPipeline(router=router)
+            out = await pipeline.explain_simple(fen=_FEN, eval_cp=None)
+            assert router.complete.await_count == 0, (
+                f"LLM consulted with no evaluation for {paraphrase!r}"
             )
-        assert r.status_code == 200, r.text
-        b = r.json()
-        assert "+9.99" not in b["narration"]
-        assert b["grounded"] is False
-        assert b["score_display"] == ""
+            assert out.source == "template"
+            assert out.narration == _TEMPLATE_NO_EVAL
+            assert paraphrase not in out.narration
 
-    def test_untagged_claim_labels_are_flagged(self) -> None:
-        """new-API guard — the ``score_known`` keyword does not exist on base."""
-        vr = validate_citations(
-            "The evaluation is +9.99 and e2e4 is best.",
-            _placeholder_analysis(),
-            grounding_match=None,
-            score_known=False,
-        )
-        assert not vr.valid
-        assert vr.unbacked_claims
-
-    def test_truthful_no_eval_disclaimer_is_not_flagged(self) -> None:
-        """new-API guard — the ``score_known`` keyword does not exist on base."""
-        vr = validate_citations(
-            "No engine evaluation is available for this position.",
-            _placeholder_analysis(),
-            grounding_match=None,
-            score_known=False,
-        )
-        assert vr.valid
-        assert vr.unbacked_claims == []
+    async def test_route_no_eval_never_returns_model_claim(self) -> None:
+        """pre-fix regression — base returned the LLM's claim as grounded."""
+        for paraphrase in ("The evaluation is +9.99 and e2e4 is best.",
+                           "The engine prefers e4.",
+                           "White is slightly better."):
+            app = _migrated_app()
+            app.state.engine_pool = MagicMock(
+                analyze=AsyncMock(return_value=_analysis())
+            )
+            router = MagicMock()
+            router.complete = AsyncMock(return_value=paraphrase)
+            app.state.narration_pipeline = NarrationPipeline(router=router)
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://test"
+            ) as c:
+                r = await c.post(
+                    "/v1/narration/explain",
+                    json={"fen": _FEN, "move_san": "e4"},
+                    headers=AUTH,
+                )
+            assert r.status_code == 200, r.text
+            b = r.json()
+            assert paraphrase not in b["narration"], paraphrase
+            assert b["grounded"] is False, paraphrase
+            assert b["score_display"] == ""
 
     def test_tagged_eval_still_rejected_without_eval(self) -> None:
-        """positive control — tagged <eval> was already rejected pre-fix."""
+        """positive control — base already rejected the out-of-tolerance tag."""
         vr = validate_citations(
             "The eval is <eval>+9.99</eval>.",
             _placeholder_analysis(),
@@ -508,9 +542,7 @@ class TestHealthProbes:
         assert by_name["qdrant"]["status"] == "degraded"
         assert body["status"] == "ok"
 
-    async def test_qdrant_unreachable_is_not_healthy(
-        self, monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
+    async def test_qdrant_unreachable_is_not_healthy(self) -> None:
         """pre-fix regression — blocker 2: unreachable URL read as healthy.
 
         Port 1 on loopback refuses immediately, so this is a real
@@ -545,30 +577,63 @@ class TestHealthProbes:
     async def test_qdrant_reachable_reports_ok(
         self, monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """new-API guard — the system module has no HTTP client on base."""
-        from chess_coach.gateway.routes import system as system_mod
-
-        real_client = httpx.AsyncClient
+        """new-API guard — the base system module has no HTTP client."""
         seen: list[str] = []
 
         def _handler(request: httpx.Request) -> httpx.Response:
             seen.append(str(request.url))
             return httpx.Response(200, json={"status": "ok"})
 
-        def _fake_client(**kwargs: object) -> httpx.AsyncClient:
-            kwargs["transport"] = httpx.MockTransport(_handler)
-            return real_client(**kwargs)  # type: ignore[arg-type]
-
-        monkeypatch.setattr(
-            system_mod,
-            "httpx",
-            SimpleNamespace(
-                AsyncClient=_fake_client,
-                HTTPError=httpx.HTTPError,
-                InvalidURL=httpx.InvalidURL,
-            ),
-        )
+        system_mod = _patch_qdrant_http(monkeypatch, _handler)
         status, message = await system_mod._check_qdrant("http://qdrant.local:6333")
         assert status == "ok"
         assert message is None
         assert seen == ["http://qdrant.local:6333/healthz"]
+
+    async def test_qdrant_only_2xx_is_healthy(
+        self, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """new-API guard — status handling only exists in the new probe."""
+        for code in (200, 204):
+            system_mod = _patch_qdrant_http(
+                monkeypatch, lambda req, c=code: httpx.Response(c, json={})
+            )
+            status, _ = await system_mod._check_qdrant("http://qdrant.local:6333")
+            assert status == "ok", f"HTTP {code} should be ok"
+        for code in (302, 304, 400, 500):
+            system_mod = _patch_qdrant_http(
+                monkeypatch, lambda req, c=code: httpx.Response(c, json={})
+            )
+            status, message = await system_mod._check_qdrant("http://qdrant.local:6333")
+            assert status == "unhealthy", f"HTTP {code} must not read as healthy"
+            assert f"HTTP {code}" in (message or "")
+
+    async def test_qdrant_timeout_is_unhealthy(
+        self, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """new-API guard — the base system module has no HTTP client."""
+
+        def _raise_timeout(request: httpx.Request) -> httpx.Response:
+            raise httpx.ReadTimeout("timed out", request=request)
+
+        system_mod = _patch_qdrant_http(monkeypatch, _raise_timeout)
+        status, message = await system_mod._check_qdrant("http://qdrant.local:6333")
+        assert status == "unhealthy"
+        assert "ReadTimeout" in (message or "")
+
+    async def test_qdrant_credential_url_is_not_echoed(
+        self, monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """new-API guard — the base system module has no HTTP client."""
+        sentinel = "password-SENTINEL-MUST-NOT-LEAK"
+
+        def _raise_connect(request: httpx.Request) -> httpx.Response:
+            raise httpx.ConnectError("refused", request=request)
+
+        system_mod = _patch_qdrant_http(monkeypatch, _raise_connect)
+        url = f"http://user:{sentinel}@127.0.0.1:1/"
+        status, message = await system_mod._check_qdrant(url)
+        assert status == "unhealthy"
+        assert sentinel not in (message or "")
+        assert "user" not in (message or "")
+        assert "127.0.0.1:1" in (message or "")

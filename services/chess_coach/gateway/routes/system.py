@@ -13,6 +13,7 @@ import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlsplit
 
 import httpx
 from fastapi import APIRouter, Depends, Request
@@ -98,6 +99,27 @@ def _llm_key_configured() -> bool:
     return key_from_keyring or bool(os.environ.get("OPENROUTER_API_KEY"))
 
 
+def _display_endpoint(qdrant_url: str) -> str:
+    """Return a credential-free display form of the configured URL.
+
+    A configured URL may carry ``user:password@`` userinfo. Health
+    messages are shown in the UI and may be logged, so the raw URL must
+    never be echoed. Only scheme, host, port and path are kept.
+    """
+    try:
+        parts = urlsplit(qdrant_url)
+    except ValueError:
+        return "configured Qdrant endpoint"
+    if not parts.scheme or not parts.hostname:
+        return "configured Qdrant endpoint"
+    host = parts.hostname
+    if ":" in host:  # IPv6 literal
+        host = f"[{host}]"
+    port = f":{parts.port}" if parts.port else ""
+    path = parts.path or ""
+    return f"{parts.scheme}://{host}{port}{path}"
+
+
 async def _check_qdrant(
     qdrant_url: str, api_key: str = ""
 ) -> tuple[str, str | None]:
@@ -105,27 +127,28 @@ async def _check_qdrant(
 
     ``":memory:"`` is a configuration fact, reported ``degraded``
     (ephemeral store). A configured URL is probed at ``/healthz`` with a
-    short timeout: a transport error or non-2xx response is reported
-    ``unhealthy``. Indistinguishable-from-config checks are NOT enough —
-    an unreachable vector store must not read as healthy (PR-B1 blocker 2).
-    The API key is sent as a header only and never logged or echoed.
+    short timeout: a transport error or a non-2xx response is reported
+    ``unhealthy``. Only ``200 <= status < 300`` is healthy — a 304 (or
+    any other status) is NOT ready. Messages never contain URL userinfo
+    or the API key (PR-B1 blocker 2).
     """
     if qdrant_url == ":memory:":
         return "degraded", (
             "Qdrant is in-memory (ephemeral); the knowledge base resets on restart"
         )
     url = qdrant_url.rstrip("/") + "/healthz"
+    display = _display_endpoint(qdrant_url)
     headers = {"api-key": api_key} if api_key else {}
     try:
         async with httpx.AsyncClient(timeout=1.0) as client:
             response = await client.get(url, headers=headers)
     except (httpx.HTTPError, httpx.InvalidURL) as exc:
         return "unhealthy", (
-            f"Qdrant unreachable at {qdrant_url}: {type(exc).__name__}"
+            f"Qdrant unreachable at {display}: {type(exc).__name__}"
         )
-    if response.status_code >= 400:
+    if not (200 <= response.status_code < 300):
         return "unhealthy", (
-            f"Qdrant at {qdrant_url} returned HTTP {response.status_code}"
+            f"Qdrant at {display} returned HTTP {response.status_code}"
         )
     return "ok", None
 
