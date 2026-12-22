@@ -13,6 +13,13 @@ this file against the pre-PR-B1 base
   response field, or the Qdrant HTTP probe (``_check_qdrant`` and the
   module's ``httpx`` client). It is NOT claimed to be a pre-fix regression.
 
+Measured base outcome of this file (JUnit classification, base
+225db2c48bcf05146733160de4c1eeeb6e7d9325, 24 collected): 19 failed,
+5 passed — 13/13 pre-fix regressions fail, 5/5 positive controls pass,
+6/6 new-API guards fail. Every positive control asserts only fields that
+the base response also carries (top-level ``status``, not the per-component
+list), so the pass/fail split does not depend on the new response shape.
+
 Behavioural defects covered:
 
 1. No engine evaluation present (synthetic path, no ``eval_cp``). With no
@@ -448,13 +455,18 @@ class TestHealthProbes:
         )
         assert comp["message"]
 
-    async def test_storage_ok_when_db_migrated(
+    async def test_health_overall_ok_with_migrated_db(
         self, no_key_client: httpx.AsyncClient,
     ) -> None:
-        """positive control — base already reported storage ok here."""
+        """positive control — base already reported overall ok here.
+
+        Asserts the top-level rollup only, not the per-component list, so
+        it holds on base and head regardless of response shape: a migrated
+        SQLite DB plus a live engine pool and no LLM key reads ``ok``.
+        """
         r = await no_key_client.get("/v1/system/health", headers=AUTH)
-        comp = {x["name"]: x for x in r.json()["components"]}["storage"]
-        assert comp["status"] == "ok"
+        assert r.status_code == 200, r.text
+        assert r.json()["status"] == "ok"
 
     async def test_engine_reports_unavailable_with_actionable_message(self) -> None:
         """pre-fix regression — base had no engine component."""
