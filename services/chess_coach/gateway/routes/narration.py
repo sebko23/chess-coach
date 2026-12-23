@@ -43,6 +43,19 @@ def _pipeline(request: Request) -> Any:
     return request.app.state.narration_pipeline
 
 
+def _fallback_narration(move_san: str | None, eval_cp: int | None) -> str:
+    """Deterministic text for a request the LLM could not answer.
+
+    Never invents an evaluation: with no eval_cp the text says so instead
+    of rendering "0 centipawns" (pre-PR-B1 behaviour) which a tester read
+    as an engine verdict.
+    """
+    prefix = f"Position after {move_san or 'the last move'}. "
+    if eval_cp is None:
+        return prefix + "No engine evaluation is available for this position."
+    return prefix + f"Evaluation: {eval_cp} centipawns."
+
+
 def _engine_pool(request: Request) -> Any:
     """Return the engine pool wired into the gateway app state.
 
@@ -107,6 +120,7 @@ class NarrationRouteResponse(NarrationResponse):
     """
     narration_id: str
     grounded: bool
+    source: str = "llm"  # "llm" | "template" — how the text was produced
     created_at: str
 
 
@@ -178,18 +192,21 @@ async def explain_position(
                 ),
                 engine_id,
             )
-            text, corpus_entry_id = await pipeline.explain(analysis)
+            # The engine analysis is the real ground truth; format it now
+            # so a later LLM failure can still return its PV.
             pv_moves, pv_moves_san, score_display = _format_pv_fields(analysis)
-            # Pipeline returns (narration_str, corpus_entry_id); wrap
-            # into NarrationOutput shape with the real PV from analysis.
+            outcome = await pipeline.explain(analysis)
+            # The pipeline reports how it produced the text (llm vs
+            # template); grounded is that statement, not a prefix guess.
             output = NarrationOutput(
-                narration=text,
+                narration=outcome.narration,
                 pv_moves=pv_moves,
                 pv_moves_san=pv_moves_san,
                 score_display=score_display,
-                corpus_entry_id=corpus_entry_id,
+                corpus_entry_id=outcome.corpus_entry_id,
+                source=outcome.source,
             )
-            grounded = not output.narration.startswith("Stockfish evaluates this position as")
+            grounded = outcome.source == "llm"
         except LLMUnavailableError as exc:
             # LLM is unavailable (no API key, network down, OpenRouter 5xx).
             # Synthesize a minimal narration so the client gets *some* text
@@ -203,11 +220,11 @@ async def explain_position(
                 exc,
             )
             output = NarrationOutput(
-                narration=f"Position after {body.move_san or 'the last move'}. "
-                          f"Evaluation: {body.eval_cp or 0} centipawns.",
-                pv_moves=[],
-                pv_moves_san=[],  # FU-5: explicit for symmetry with engine-backed success path
-                score_display="",
+                narration=_fallback_narration(body.move_san, body.eval_cp),
+                pv_moves=pv_moves,
+                pv_moves_san=pv_moves_san,
+                score_display=score_display,
+                source="template",
             )
             grounded = False
         except (ValueError, pydantic.ValidationError) as exc:
@@ -220,11 +237,11 @@ async def explain_position(
                 exc,
             )
             output = NarrationOutput(
-                narration=f"Position after {body.move_san or 'the last move'}. "
-                          f"Evaluation: {body.eval_cp or 0} centipawns.",
+                narration=_fallback_narration(body.move_san, body.eval_cp),
                 pv_moves=[],
                 pv_moves_san=[],  # FU-5: explicit for symmetry with engine-backed success path
                 score_display="",
+                source="template",
             )
             grounded = False
         # NOTE: EngineHungError, EngineTimeoutError, RuntimeError, and
@@ -242,15 +259,15 @@ async def explain_position(
                 fen=body.fen,
                 eval_cp=body.eval_cp,
             )
-            grounded = not output.narration.startswith("Stockfish evaluates this position as")
+            grounded = output.source == "llm"
         except LLMUnavailableError as exc:
             logger.warning("narration pipeline LLM-unavailable for fen=%s: %s", body.fen[:20], exc)
             output = NarrationOutput(
-                narration=f"Position after {body.move_san or 'the last move'}. "
-                          f"Evaluation: {body.eval_cp or 0} centipawns.",
+                narration=_fallback_narration(body.move_san, body.eval_cp),
                 pv_moves=[],
                 pv_moves_san=[],  # FU-5: explicit for symmetry with engine-backed success path
                 score_display="",
+                source="template",
             )
             grounded = False
         except (ValueError, pydantic.ValidationError) as exc:
@@ -260,11 +277,11 @@ async def explain_position(
                 exc,
             )
             output = NarrationOutput(
-                narration=f"Position after {body.move_san or 'the last move'}. "
-                          f"Evaluation: {body.eval_cp or 0} centipawns.",
+                narration=_fallback_narration(body.move_san, body.eval_cp),
                 pv_moves=[],
                 pv_moves_san=[],  # FU-5: explicit for symmetry with engine-backed success path
                 score_display="",
+                source="template",
             )
             grounded = False
 
@@ -313,6 +330,7 @@ async def explain_position(
         fen=body.fen,
         narration=output.narration,
         grounded=grounded,
+        source=output.source,
         created_at=now,
         pv_moves=output.pv_moves,
         pv_moves_san=output.pv_moves_san,

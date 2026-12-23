@@ -161,15 +161,44 @@ def _format_pv_fields(
     return uci_list, san_list, score_str
 
 
-def _template_fallback(result: AnalysisResult) -> str:
+def _template_fallback(result: AnalysisResult, *, score_known: bool = True) -> str:
+    """Deterministic narration rendered purely from the analysis.
+
+    ``score_known=False`` means the caller supplied no evaluation (the
+    synthetic route path with ``eval_cp=None``): the template must not
+    render a score that does not exist. Before PR-B1 it printed
+    "+0.00" from a placeholder PVLine, which a tester read as an engine
+    verdict.
+    """
     if not result.pvs:
         return "No analysis lines available."
     _uci_moves, san_moves, score = _format_pv_fields(result)
     moves_str = " ".join(san_moves)
+    if not score_known:
+        return "No engine evaluation is available for this position."
     return (
         f"Stockfish evaluates this position as {score}."
         f" The best continuation is {moves_str}."
     )
+
+
+@dataclass(frozen=True)
+class NarrationResult:
+    """Outcome of ``NarrationPipeline.explain``.
+
+    ``source`` is the pipeline's own statement of how the text was
+    produced: ``"llm"`` means citation-validated model output;
+    ``"template"`` means the deterministic fallback above. The route
+    derives ``grounded`` from this, not from the prose's first words.
+    """
+
+    narration: str
+    corpus_entry_id: str | None
+    source: str  # "llm" | "template"
+
+    def __iter__(self):  # type: ignore[no-untyped-def]
+        """Keep ``narration, corpus_entry_id = explain(...)`` unpacking working."""
+        return iter((self.narration, self.corpus_entry_id))
 
 
 @dataclass(frozen=True)
@@ -197,6 +226,7 @@ class NarrationOutput:
     score_display: str
     pv_moves_san: list[str] = field(default_factory=list)
     corpus_entry_id: str | None = None
+    source: str = "template"  # "llm" | "template" (see NarrationResult)
 
 def _build_correction_prompt(last_error: str) -> str:
     """Build the correction instruction for retry attempts.
@@ -234,14 +264,39 @@ class NarrationPipeline:
         self._router = router or LLMRouter()
         self._grounding = grounding
 
-    async def explain(self, result: AnalysisResult) -> tuple[str, str | None]:
-        """Return (narration, corpus_entry_id).
+    async def explain(
+        self,
+        result: AnalysisResult,
+        *,
+        score_known: bool = True,
+    ) -> NarrationResult:
+        """Return a NarrationResult.
 
         The narration string is always non-empty (falls back to
         template on LLM failure or after MAX_ATTEMPTS). The
         corpus_entry_id is the v2 entry that grounded this
-        narration, or None if no FEN match.
+        narration, or None if no FEN match. ``source`` says which
+        path produced the text ("llm" or "template").
+
+        ``score_known=False`` means the AnalysisResult carries a
+        placeholder score (synthetic route path with no ``eval_cp``).
+        With no engine evaluation there is nothing to validate prose
+        against, so the pipeline does not consult the LLM at all and
+        returns the deterministic template (``source="template"``).
+        That is the structural contract: no model prose can be emitted
+        from a path with no engine ground truth, whatever wording it
+        would have used.
         """
+        if not score_known:
+            # No engine evaluation => nothing prose can be validated
+            # against. Skip the model; the deterministic template is the
+            # only output that cannot claim an engine result.
+            return NarrationResult(
+                narration=_template_fallback(result, score_known=False),
+                corpus_entry_id=None,
+                source="template",
+            )
+
         # BBF-87.1: look up the FEN in the v2 corpus. The
         # grounding block is prepended to the user prompt so the
         # LLM sees it before the engine analysis.
@@ -286,7 +341,11 @@ class NarrationPipeline:
                     narration, result, grounding_match=match,
                 )
                 if validation.valid:
-                    return narration, corpus_entry_id
+                    return NarrationResult(
+                        narration=narration,
+                        corpus_entry_id=corpus_entry_id,
+                        source="llm",
+                    )
 
                 error_parts: list[str] = []
                 if validation.missing_moves:
@@ -312,10 +371,18 @@ class NarrationPipeline:
                 logger.debug("Attempt %d failed validation: %s", attempt, last_error)
             except LLMUnavailableError:
                 logger.warning("LLM unavailable — returning template fallback")
-                return _template_fallback(result), corpus_entry_id
+                return NarrationResult(
+                    narration=_template_fallback(result, score_known=score_known),
+                    corpus_entry_id=corpus_entry_id,
+                    source="template",
+                )
 
         logger.warning("%d attempts exhausted — returning template fallback", MAX_ATTEMPTS)
-        return _template_fallback(result), corpus_entry_id
+        return NarrationResult(
+            narration=_template_fallback(result, score_known=score_known),
+            corpus_entry_id=corpus_entry_id,
+            source="template",
+        )
 
     async def explain_simple(
         self,
@@ -379,12 +446,19 @@ class NarrationPipeline:
             thread_count=1,
             pvs=pvs,
         )
-        text, corpus_entry_id = await self.explain(result)
+        score_known = eval_cp is not None
+        outcome = await self.explain(result, score_known=score_known)
         pv_moves_uci, pv_moves_san, score_display = _format_pv_fields(result)
+        if not score_known:
+            # The placeholder PVLine exists only because AnalysisResult
+            # requires pvs min_length=1. It is not an evaluation: do not
+            # report its "+0.00" as if the engine had spoken.
+            score_display = ""
         return NarrationOutput(
-            narration=text,
+            narration=outcome.narration,
             pv_moves=pv_moves_uci,
             pv_moves_san=pv_moves_san,
             score_display=score_display,
-            corpus_entry_id=corpus_entry_id,
+            corpus_entry_id=outcome.corpus_entry_id,
+            source=outcome.source,
         )

@@ -89,11 +89,25 @@ def _populated_pipeline() -> NarrationPipeline:
     return pipeline
 
 
+def _initialise_storage(app: FastAPI) -> None:
+    """Create the migrated SQLite DB the way the lifespan would.
+
+    These tests bypass the FastAPI lifespan, so without this the health
+    endpoint's storage probe finds no database and reports `degraded`.
+    A gateway that serves requests has always run migrations.
+    """
+    from chess_coach.storage import migrate
+
+    settings = app.state.gateway.settings
+    migrate(settings.sqlite_path, backups_dir=settings.backups_dir)
+
+
 @pytest_asyncio.fixture
 async def empty_grounding_client(
     app: FastAPI, tmp_path: Path,
 ) -> httpx.AsyncClient:
     """Build an app whose narration pipeline has an empty GroundingIndex."""
+    _initialise_storage(app)
     app.state.narration_pipeline = _empty_pipeline(tmp_path)
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(
@@ -107,6 +121,7 @@ async def populated_grounding_client(
     app: FastAPI,
 ) -> httpx.AsyncClient:
     """Build an app whose narration pipeline has a populated GroundingIndex."""
+    _initialise_storage(app)
     app.state.narration_pipeline = _populated_pipeline()
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(

@@ -20,7 +20,11 @@ from unittest.mock import AsyncMock, MagicMock
 import httpx
 import pytest_asyncio
 
-from chess_coach.narration.pipeline import NarrationOutput, NarrationPipeline
+from chess_coach.narration.pipeline import (
+    NarrationOutput,
+    NarrationPipeline,
+    NarrationResult,
+)
 
 
 @pytest_asyncio.fixture
@@ -69,6 +73,13 @@ async def engine_client() -> httpx.AsyncClient:
     mock_pool.analyze = AsyncMock(return_value=mock_result)
     app.state.engine_pool = mock_pool
     mock_pipeline = MagicMock(spec=NarrationPipeline)
+    mock_pipeline.explain = AsyncMock(
+        return_value=NarrationResult(
+            narration="The position is equal. Standard opening principles apply.",
+            corpus_entry_id=None,
+            source="llm",
+        )
+    )
     mock_pipeline.explain_simple = AsyncMock(
         return_value=NarrationOutput(
             narration="The position is equal. Standard opening principles apply.",
@@ -108,8 +119,9 @@ class TestNarration:
         assert r.status_code == 200
         assert "pv_moves" in body
         assert "score_display" in body
-        assert body["pv_moves"] == []
-        assert body["score_display"] == ""
+        # The engine-backed path returns the mock engine result's PV and score.
+        assert body["pv_moves"] == ["e2e4", "e7e5"]
+        assert body["score_display"] == "+0.50"
 
     async def test_no_auth_returns_401(self, engine_client):
         r = await engine_client.post(
