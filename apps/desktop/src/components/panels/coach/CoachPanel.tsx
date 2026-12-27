@@ -393,7 +393,18 @@ export default function CoachPanel() {
       window.history.replaceState(window.history.state, "", window.location.pathname);
     }
   }, [handoff]);
-  const liveFen = handoff.fen ?? boardFen;
+  // The handed position overrides the live board only until the board moves:
+  // once the live FEN changes to another known position, the panel follows it.
+  const [handoffFen, setHandoffFen] = useState<string | null>(handoff.fen);
+  const lastBoardFen = useRef<string | null>(null);
+  useEffect(() => {
+    if (boardFen === null) return;
+    if (lastBoardFen.current !== null && boardFen !== lastBoardFen.current) {
+      setHandoffFen(null);
+    }
+    lastBoardFen.current = boardFen;
+  }, [boardFen]);
+  const liveFen = handoffFen ?? boardFen;
   // Game ID from first training card or current board game
   const [evalGraphGameId, setEvalGraphGameId] = useState<string | null>(null);
 
@@ -526,7 +537,7 @@ export default function CoachPanel() {
         // Only pair the handed move with the handed FEN: narrating it
         // against a different position would ground a move/position mismatch.
         const moveSan =
-          debouncedFen === handoff.fen && handoff.move
+          debouncedFen === handoffFen && handoff.move
             ? handoff.move
             : (pointAtPly?.move_san ?? null);
         const evalCp = pointAtPly ? pointAtPly.score_cp_white : null;
@@ -570,7 +581,7 @@ export default function CoachPanel() {
     return () => {
       cancelled = true;
     };
-  }, [baseUrl, token, debouncedFen, setDescriptor, handoff]);
+  }, [baseUrl, token, debouncedFen, setDescriptor, handoff, handoffFen]);
 
   return (
     <Container size="md" py="xl">

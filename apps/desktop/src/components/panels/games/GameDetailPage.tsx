@@ -1,6 +1,6 @@
 ﻿"use no memo";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Badge,
@@ -31,19 +31,26 @@ import type { components } from "@/services/coach/api";
 import { pgnFens } from "@/utils/pgnFens";
 import type { FC } from "react";
 
-interface EvalPoint {
+// The wire shape of GET /v1/games/{id}/eval-graph (OpenAPI EvalPoint): ply,
+// score_cp, score_mate, move_san, classification. One row per position of THIS
+// game (including ply 0, the starting position), ordered by ply.
+type EvalPoint = components["schemas"]["EvalPoint"];
+
+/**
+ * A row of the Blunders & Mistakes table. Built from this game's own eval
+ * graph — the wire's per-position classification — plus the position FEN
+ * computed from the PGN (the eval graph carries no FEN).
+ */
+interface CriticalMoment {
   ply: number;
-  score_cp: number | null;
-  score_mate: number | null;
+  fen: string;
   move_san: string | null;
-  classification: string | null;
+  classification: string;
+  score_cp: number | null;
 }
 
-// The wire shape of GET /v1/blunders/by-fen (OpenAPI BlunderOut): position_id,
-// fen, game_id, ply, score_cp, classification, cp_delta. It carries NO move_san
-// — the move for a row is looked up from the eval-graph point at the same ply.
-type BlunderOut = components["schemas"]["BlunderOut"];
-type BlunderEnvelope = components["schemas"]["BlunderEnvelope"];
+/** Classifications that mark a critical moment for the Coach/Practice bridge. */
+const CRITICAL_CLASSIFICATIONS = new Set(["blunder", "mistake", "inaccuracy"]);
 
 const CLASSIFICATION_COLORS: Record<string, string> = {
   blunder: "red",
@@ -62,7 +69,6 @@ const GameDetailPage: FC = () => {
 
   const [pgn, setPgn] = useState<string | null>(null);
   const [evalPoints, setEvalPoints] = useState<EvalPoint[]>([]);
-  const [blunders, setBlunders] = useState<BlunderOut[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showPgn, setShowPgn] = useState(false);
@@ -71,6 +77,30 @@ const GameDetailPage: FC = () => {
   const [computeResult, setComputeResult] = useState<string | null>(null);
   const [computeError, setComputeError] = useState<string | null>(null);
 
+  // Critical moments for this game: the eval-graph rows the wire classifies as
+  // blunder/mistake/inaccuracy. Derived from the game's own eval points (and
+  // the PGN for the position FENs) — never from a single-FEN lookup, which
+  // matches the same FEN across every game in the database.
+  const blunders = useMemo<CriticalMoment[]>(() => {
+    if (!pgn || evalPoints.length === 0) return [];
+    const fens = pgnFens(pgn);
+    const rows: CriticalMoment[] = [];
+    for (const point of evalPoints) {
+      const classification = point.classification;
+      if (!classification || !CRITICAL_CLASSIFICATIONS.has(classification)) continue;
+      const fen = fens[point.ply];
+      if (!fen) continue;
+      rows.push({
+        ply: point.ply,
+        fen,
+        move_san: point.move_san ?? null,
+        classification,
+        score_cp: point.score_cp ?? null,
+      });
+    }
+    return rows;
+  }, [pgn, evalPoints]);
+
   const fetchDetail = useCallback(async () => {
     if (!baseUrl || !token || !gameId) return;
     setLoading(true);
@@ -78,38 +108,17 @@ const GameDetailPage: FC = () => {
     try {
       const headers = { Authorization: `Bearer ${token}` };
 
-      // Fetch PGN
+      // Fetch PGN — the route answers text/plain (PlainTextResponse), not JSON.
       const pgnResp = await fetch(`${baseUrl}/v1/games/${gameId}/pgn`, { headers });
       if (!pgnResp.ok) throw new Error(`PGN: HTTP ${pgnResp.status}`);
-      const pgnData = await pgnResp.json();
-      const pgnText: string = pgnData.pgn ?? "";
+      const pgnText = await pgnResp.text();
       setPgn(pgnText);
 
-      // Fetch eval graph
-      let evalData: EvalPoint[] = [];
+      // Fetch eval graph (list[EvalPoint], one row per position, ply 0 first).
       const evalResp = await fetch(`${baseUrl}/v1/games/${gameId}/eval-graph`, { headers });
       if (evalResp.ok) {
-        evalData = await evalResp.json();
-        setEvalPoints(evalData);
-      }
-
-      // Fetch blunders for the first analysed position. The by-fen route
-      // matches positions.fen, so it needs a real position FEN — computed
-      // from the PGN with the positions-table convention (ply N = after move
-      // N) — never the SAN move the previous code passed as `fen`.
-      const fens = pgnFens(pgnText);
-      if (evalData.length > 0) {
-        const firstFen = fens[evalData[0].ply];
-        if (firstFen) {
-          const blunderResp = await fetch(
-            `${baseUrl}/v1/blunders/by-fen?fen=${encodeURIComponent(firstFen)}`,
-            { headers },
-          );
-          if (blunderResp.ok) {
-            const blunderData = (await blunderResp.json()) as BlunderEnvelope;
-            setBlunders(blunderData.blunders ?? []);
-          }
-        }
+        const points: EvalPoint[] = await evalResp.json();
+        setEvalPoints(points);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load game details");
@@ -280,59 +289,54 @@ const GameDetailPage: FC = () => {
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
-                {blunders.map((b) => {
-                  // BlunderOut has no move_san: the move that reached the
-                  // position is on the eval-graph point at the same ply.
-                  const moveSan = evalPoints.find((p) => p.ply === b.ply)?.move_san ?? null;
-                  return (
-                    <Table.Tr key={b.position_id}>
-                      <Table.Td>{b.ply}</Table.Td>
-                      <Table.Td>
-                        <Text ff="monospace">{moveSan ?? "—"}</Text>
-                      </Table.Td>
-                      <Table.Td>
-                        <Badge
-                          color={CLASSIFICATION_COLORS[b.classification ?? ""] ?? "gray"}
+                {blunders.map((b) => (
+                  <Table.Tr key={b.ply}>
+                    <Table.Td>{b.ply}</Table.Td>
+                    <Table.Td>
+                      <Text ff="monospace">{b.move_san ?? "—"}</Text>
+                    </Table.Td>
+                    <Table.Td>
+                      <Badge
+                        color={CLASSIFICATION_COLORS[b.classification] ?? "gray"}
+                        variant="light"
+                      >
+                        {b.classification}
+                      </Badge>
+                    </Table.Td>
+                    <Table.Td>
+                      {b.score_cp != null ? `${(b.score_cp / 100).toFixed(2)}` : "—"}
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap={4} wrap="nowrap">
+                        <Button
+                          size="xs"
                           variant="light"
+                          onClick={() =>
+                            navigate({
+                              to: "/coach",
+                              search: { fen: b.fen, move: b.move_san ?? undefined },
+                            })
+                          }
                         >
-                          {b.classification ?? "—"}
-                        </Badge>
-                      </Table.Td>
-                      <Table.Td>
-                        {b.score_cp != null ? `${(b.score_cp / 100).toFixed(2)}` : "—"}
-                      </Table.Td>
-                      <Table.Td>
-                        <Group gap={4} wrap="nowrap">
-                          <Button
-                            size="xs"
-                            variant="light"
-                            onClick={() =>
-                              navigate({
-                                to: "/coach",
-                                search: { fen: b.fen, move: moveSan ?? undefined },
-                              })
-                            }
-                          >
-                            Explain this move
-                          </Button>
-                          <Button
-                            size="xs"
-                            variant="light"
-                            color="grape"
-                            onClick={() =>
-                              navigate({
-                                to: "/practice",
-                                search: { fen: b.fen },
-                              })
-                            }
-                          >
-                            Practice this position
-                          </Button>
-                        </Group>
-                      </Table.Td>
-                    </Table.Tr>
-                  );
-                })}
+                          Explain this move
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="light"
+                          color="grape"
+                          onClick={() =>
+                            navigate({
+                              to: "/practice",
+                              search: { fen: b.fen },
+                            })
+                          }
+                        >
+                          Practice this position
+                        </Button>
+                      </Group>
+                    </Table.Td>
+                  </Table.Tr>
+                ))}
               </Table.Tbody>
             </Table>
           </Card.Section>
