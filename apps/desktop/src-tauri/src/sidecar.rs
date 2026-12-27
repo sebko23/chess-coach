@@ -9,6 +9,10 @@
 //!    `CHESS_COACH_DATA_DIR`, so both sides agree by construction.
 //!
 //! 2. [`spawn_backend`] launches the bundled `chess-coach-gateway` sidecar.
+//!    The child is pinned to loopback (`CHESS_COACH_HOST=127.0.0.1`) unless
+//!    the caller already set `CHESS_COACH_HOST` — the gateway's default
+//!    bind (`0.0.0.0`) is for Docker and triggers a Windows Firewall prompt
+//!    in a desktop install.
 //!
 //! Protocol note (`specs/v1.0/chess-coach-protocol-v1.md` §1.5, "No Co-process
 //! Coupling"): the protocol does NOT require either side to spawn or supervise
@@ -30,6 +34,20 @@ use std::os::windows::process::CommandExt;
 /// The gateway uses `SettingsConfigDict(env_prefix="CHESS_COACH_")`, so this is
 /// the exact variable that overrides its `data_dir` setting.
 pub const DATA_DIR_ENV: &str = "CHESS_COACH_DATA_DIR";
+
+/// The environment variable the Python gateway reads for the address it binds.
+///
+/// Like [`DATA_DIR_ENV`], the gateway's `SettingsConfigDict(env_prefix =
+/// "CHESS_COACH_")` maps `CHESS_COACH_HOST` onto its `host` setting. That
+/// setting defaults to `0.0.0.0` — right for Docker, wrong for a desktop
+/// install: it exposes the API on the LAN and makes Windows Firewall prompt
+/// the tester. The spawned sidecar is pinned to loopback unless the user set
+/// `CHESS_COACH_HOST` themselves.
+pub const HOST_ENV: &str = "CHESS_COACH_HOST";
+
+/// The address a desktop-spawned sidecar binds when the user set no
+/// `CHESS_COACH_HOST` of their own.
+pub const LOOPBACK_HOST: &str = "127.0.0.1";
 
 /// The sidecar executable's base name, without the platform target triple.
 ///
@@ -269,6 +287,21 @@ fn target_triple() -> &'static str {
     env!("TAURI_ENV_TARGET_TRIPLE")
 }
 
+/// The `CHESS_COACH_HOST` value to hand the spawned sidecar, or `None` to
+/// leave the inherited environment alone.
+///
+/// `Command` inherits the parent environment, so an explicit override the
+/// user set reaches the child without this function touching it. Only when
+/// nothing is set do we pin loopback: the gateway's own default (`0.0.0.0`)
+/// is for Docker, and a desktop tester is not running Docker.
+fn child_host_override() -> Option<&'static str> {
+    if std::env::var_os(HOST_ENV).is_some() {
+        None
+    } else {
+        Some(LOOPBACK_HOST)
+    }
+}
+
 /// Launch the bundled backend sidecar.
 ///
 /// The child's stdout and stderr are redirected to
@@ -313,6 +346,9 @@ pub fn spawn_backend(app_handle: tauri::AppHandle) -> Result<u32, String> {
         .map_err(|e| format!("cannot duplicate the sidecar log handle: {e}"))?;
 
     let mut command = Command::new(&exe);
+    if let Some(host) = child_host_override() {
+        command.env(HOST_ENV, host);
+    }
     command
         .env(DATA_DIR_ENV, &dir)
         .stdin(Stdio::null())
@@ -362,6 +398,43 @@ mod tests {
             None => std::env::remove_var(DATA_DIR_ENV),
         }
         result
+    }
+
+    /// Run a closure with `CHESS_COACH_HOST` set to `value` (`None` = unset),
+    /// then restore the previous value — the override is process-global.
+    fn with_host<T>(value: Option<&str>, body: impl FnOnce() -> T) -> T {
+        let _guard = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let previous = std::env::var_os(HOST_ENV);
+        match value {
+            Some(v) => std::env::set_var(HOST_ENV, v),
+            None => std::env::remove_var(HOST_ENV),
+        }
+        let result = body();
+        match previous {
+            Some(v) => std::env::set_var(HOST_ENV, v),
+            None => std::env::remove_var(HOST_ENV),
+        }
+        result
+    }
+
+    #[test]
+    fn the_spawned_sidecar_binds_loopback_by_default() {
+        with_host(None, || {
+            assert_eq!(child_host_override(), Some(LOOPBACK_HOST));
+            assert_eq!(LOOPBACK_HOST, "127.0.0.1");
+        });
+    }
+
+    #[test]
+    fn an_explicit_host_override_is_respected() {
+        // Command inherits the parent env: when the user chose a host, the
+        // spawn must not overwrite it, so no override is applied.
+        with_host(Some("0.0.0.0"), || {
+            assert_eq!(child_host_override(), None);
+        });
+        with_host(Some("192.168.1.20"), || {
+            assert_eq!(child_host_override(), None);
+        });
     }
 
     #[test]

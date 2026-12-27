@@ -44,6 +44,7 @@ import { EvalBar } from "./EvalBar";
 import { currentGameIdAtom } from "@/state/atoms";
 import { SuggestionList, type EvalPoint } from "./SuggestionList";
 import { commands } from "@/bindings";
+import { startBundledBackend } from "@/utils/sidecar";
 
 /**
  * Default FEN — used as fallback when no board tab is open.
@@ -143,32 +144,9 @@ function ConnectionStatus() {
     setStarting(true);
     setError(null);
     try {
-      const result = await commands.spawnBackend();
-      if (result.status === "error") {
-        setError(result.error);
-      } else {
-        // The sidecar writes its descriptor once it binds. Poll for it rather
-        // than sleeping a fixed interval: a backend that dies during startup
-        // (a port already in use, a missing dependency) would otherwise be
-        // reported as silence.
-        const deadline = Date.now() + 15000;
-        let found = false;
-        while (Date.now() < deadline) {
-          await new Promise((resolve) => setTimeout(resolve, 500));
-          const descriptor = await commands.readBackendDescriptor();
-          if (descriptor.status === "ok" && descriptor.data) {
-            found = true;
-            break;
-          }
-        }
-        await loadDescriptor(setDescriptor);
-        if (!found) {
-          setError(
-            "The bundled backend did not start. Its output is in the sidecar.log file next to the " +
-              "connection descriptor (in the backend data directory).",
-          );
-        }
-      }
+      const failure = await startBundledBackend();
+      await loadDescriptor(setDescriptor);
+      if (failure) setError(failure);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

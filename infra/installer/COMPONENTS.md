@@ -16,7 +16,7 @@ The Windows installer is produced by `pnpm build` in `apps/desktop/`, which runs
 | Component | What it is | Licence |
 |---|---|---|
 | CHESS COACH GUI | The Tauri desktop shell, a fork of `en-croissant` | GPL-3.0-only |
-| `chess-coach-gateway` | The backend sidecar, a PyInstaller one-file build of `services/chess_coach/gateway/` | MIT (project's own code) |
+| `chess-coach-gateway` | The backend sidecar, a PyInstaller one-file build of `services/chess_coach/gateway/` | Apache-2.0 (see LICENSING.md and pyproject.toml) |
 | Third-party Python packages | Installed into the sidecar by PyInstaller from `uv.lock` | Per package (see `uv.lock`) |
 | Rust crates | Linked into the GUI binary; versions pinned by `apps/desktop/src-tauri/Cargo.lock` | Per crate (see `Cargo.lock`) |
 

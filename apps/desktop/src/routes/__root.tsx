@@ -18,6 +18,7 @@ import useSWRImmutable from "swr/immutable";
 import { match } from "ts-pattern";
 import type { Dirs } from "@/App";
 import AboutModal from "@/components/About";
+import BackendOfflineBanner from "@/components/BackendOfflineBanner";
 import { SideBar } from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
 import { activeTabAtom, nativeBarAtom, tabsAtom } from "@/state/atoms";
@@ -348,6 +349,7 @@ function RootLayout() {
         <SideBar />
       </AppShell.Navbar>
       <AppShell.Main>
+        <BackendOfflineBanner />
         <Outlet />
       </AppShell.Main>
     </AppShell>

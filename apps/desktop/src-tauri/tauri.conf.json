@@ -27,7 +27,7 @@
       }
     },
     "publisher": "CHESS COACH",
-    "shortDescription": "Grandmaster-level autonomous chess coaching platform.",
+    "shortDescription": "Local, engine-grounded chess review and practice assistant.",
     "longDescription": "",
     "macOS": {
       "entitlements": null,
@@ -73,7 +73,7 @@
     "withGlobalTauri": false,
     "windows": [
       {
-        "title": "En Croissant",
+        "title": "Chess Coach",
         "visible": false,
         "decorations": true
       }
