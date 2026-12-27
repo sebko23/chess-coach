@@ -6005,8 +6005,26 @@ and no `13.0.1` exists. There is nothing to pin to.
 2026-12-22T00:26:04Z; the `pip-audit` job passed on the PR #253 head at
 2026-12-22T00:01:37Z, ~24 minutes earlier. `uv.lock` is byte-identical
 between `225db2c4` and `8eb5ad98` (`git rev-parse` of both blobs match), so
-the locked code did not change — the advisory database did. `pillow` is
-reached only through `pdf2image` (`pillow` is a required dependency of it).
+the locked code did not change — the advisory database did.
+
+**Reachability, measured.** `pillow` is not declared in `pyproject.toml`. In
+the lock its only requirer is `pdf2image` (`pillow` is a required dependency
+of it). In the source tree `PIL` is also imported directly:
+`services/chess_coach/pdf_ocr/subprocess_runner.py:87` has a top-level
+`from PIL import Image`, reachable via the top-level import at
+`services/chess_coach/gateway/routes/pdf_ingest.py:41`, and
+`scripts/pdftomd_probe.py:221` and `:334` import it lazily. So the package is
+reached by the application code, not only by `pdf2image`.
+
+**The vulnerable API is not called.** The advisory (CWE-190) is an
+`ImageMath` integer-divide/modulo overflow: `INT32_MIN / -1` on a mode-`I`
+image obtainable from a crafted TIFF; the advisory cites upstream
+`src/_imagingmath.c` lines 86/89/125-126, which is pillow's tree, not this
+one. In this repository `ImageMath` appears in **0** Python sources
+(`git grep -c ImageMath -- '*.py'` → no hits; the only match is this ledger
+entry). That is a reachability observation about the tree, not grounds for a
+green gate: `pip-audit --strict` flags the locked version whether or not the
+API is used.
 
 **Not remediable by this repository while the advisory stands.** The options
 are (a) wait for an upstream `pillow` release and pin it, (b) an accepted
