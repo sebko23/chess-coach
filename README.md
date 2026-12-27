@@ -1,19 +1,24 @@
 # CHESS COACH
 
-**Grandmaster-level autonomous chess coaching platform.**
+**Local, engine-grounded chess review and practice assistant.**
 
 A Python FastAPI backend (`services/`) plus a Tauri/React desktop GUI
 (`apps/desktop/`, forked from [en-croissant](https://github.com/franciscoBSalgueiro/en-croissant))
-that gives ground-truth Stockfish analyses and grounded coaching narration
+that gives Stockfish analyses and engine-grounded coaching narration
 for your chess games. The backend does no pre-compute; analyses are computed
 lazily on first view and cached in the local SQLite DB.
+
+**What leaves your machine:** nothing by default. Optional AI narration sends
+the position and engine data to OpenRouter only when you configure a key;
+experimental PDF OCR sends page images to chessvision.ai; Stockfish is a
+binary you install yourself (it is not bundled).
 
 ## Who is this for?
 
 CHESS COACH is a chess game analysis tool, not a chess engine. It
 binds a Stockfish binary to a self-hosted FastAPI backend so you can
-get ground-truth engine evaluations of your games, plus grounded
-narration (when the LLM is wired up).
+get Stockfish engine evaluations of your games, plus grounded
+narration (when an optional LLM key is configured).
 
 Concrete audiences:
 
