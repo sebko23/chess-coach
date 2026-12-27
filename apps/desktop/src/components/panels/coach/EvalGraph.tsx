@@ -19,20 +19,9 @@ import {
   blunderResultAtom,
   BLUNDER_COLORS,
 } from "@/state/atoms/coach";
+import { toDisplayEvalPoint, type DisplayEvalPoint, type WireEvalPoint } from "@/utils/evalPoints";
 
-interface EvalPoint {
-  ply: number;
-  move_san: string | null;
-  score_cp_white: number;
-  best_move: string | null;
-  is_mate: boolean;
-  display_score?: number;
-}
-
-interface EvalGraphData {
-  game_id: string;
-  points: EvalPoint[];
-}
+type ChartPoint = DisplayEvalPoint & { display_score: number };
 
 /** Custom tooltip showing move details on hover. */
 function EvalTooltip({
@@ -40,51 +29,49 @@ function EvalTooltip({
   payload,
 }: {
   active?: boolean;
-  payload?: Array<{ payload: EvalPoint }>;
+  payload?: Array<{ payload: ChartPoint }>;
 }) {
   if (!active || !payload?.length) return null;
   const d = payload[0].payload;
   return (
     <Card withBorder p="xs" style={{ fontSize: 12 }}>
       <Text size="xs" fw={700}>
-        Ply {d.ply}: {d.move_san ?? "starting"}
+        Ply {d.ply}: {d.move_san || "starting"}
       </Text>
       <Text size="xs" c={d.score_cp_white >= 0 ? "green" : "red"}>
-        {d.is_mate ? (d.score_cp_white > 0 ? "M" : "-M") : String(d.display_score ?? "")}cp
+        {d.is_mate ? (d.score_cp_white >= 0 ? "Mate" : "-Mate") : `${String(d.display_score)}cp`}
       </Text>
-      {d.best_move && (
-        <Text size="xs" c="dimmed">
-          Best: {d.best_move}
-        </Text>
-      )}
     </Card>
   );
 }
 
-export default function EvalGraph() {
+export default function EvalGraph({ gameId }: { gameId?: string | null }) {
   const baseUrl = useAtomValue(backendBaseUrlAtom);
   const token = useAtomValue(backendTokenAtom);
   const blunderResult = useAtomValue(blunderResultAtom);
-  const [data, setData] = useState<EvalGraphData | null>(null);
-
-  const gameId = blunderResult?.game_id ?? null;
+  const [points, setPoints] = useState<WireEvalPoint[] | null>(null);
 
   useEffect(() => {
     if (!baseUrl || !token || !gameId) {
-      setData(null);
+      setPoints(null);
       return;
     }
     let cancelled = false;
     const fetchGraph = async () => {
       try {
+        // GET /v1/games/{id}/eval-graph returns list[EvalPoint] directly
+        // (ply, score_cp, score_mate, move_san, classification).
         const resp = await fetch(`${baseUrl}/v1/games/${gameId}/eval-graph`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (!cancelled && resp.ok) {
-          setData(await resp.json());
+          const data: unknown = await resp.json();
+          setPoints(Array.isArray(data) ? (data as WireEvalPoint[]) : null);
+        } else if (!cancelled) {
+          setPoints(null);
         }
       } catch {
-        if (!cancelled) setData(null);
+        if (!cancelled) setPoints(null);
       }
     };
     fetchGraph();
@@ -93,7 +80,10 @@ export default function EvalGraph() {
     };
   }, [baseUrl, token, gameId]);
 
-  if (!data || !data?.points || data.points.length < 2) return null;
+  if (!points || points.length < 2) return null;
+
+  // Display points are White POV (the wire scores are side-to-move POV).
+  const displayPoints = points.map(toDisplayEvalPoint);
 
   // Find blunder positions from blunderResult for overlay markers
   const blunderPlies = new Map<number, string>();
@@ -103,20 +93,20 @@ export default function EvalGraph() {
     }
   }
 
-  // Clamp extreme values for readable Y-axis (cap at +-3000)
-  const chartData = data.points.map((p) => ({
+  // Clamp extreme values for readable Y-axis (cap +-1000 cp)
+  const chartData: ChartPoint[] = displayPoints.map((p) => ({
     ...p,
     display_score: Math.max(-1000, Math.min(1000, p.score_cp_white)),
   }));
 
   // Build blunder markers
-  const blunderDots = data.points
+  const blunderDots = chartData
     .filter((p) => blunderPlies.has(p.ply))
     .map((p) => (
       <ReferenceDot
         key={p.ply}
         x={p.ply}
-        y={Math.max(-1000, Math.min(1000, p.score_cp_white))}
+        y={p.display_score}
         r={5}
         fill={BLUNDER_COLORS[blunderPlies.get(p.ply)!] ?? "gray"}
         stroke="white"

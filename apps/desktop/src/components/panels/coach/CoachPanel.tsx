@@ -42,7 +42,8 @@ import type { NarrationResult, BlunderByFenResult } from "@/state/atoms/coach";
 import EvalGraph from "./EvalGraph";
 import { EvalBar } from "./EvalBar";
 import { currentGameIdAtom } from "@/state/atoms";
-import { SuggestionList, type EvalPoint } from "./SuggestionList";
+import { SuggestionList, type EvalPoint as SuggestionEvalPoint } from "./SuggestionList";
+import { toDisplayEvalPoint, wireScoreToWhitePov, type WireEvalPoint } from "@/utils/evalPoints";
 import { commands } from "@/bindings";
 import { startBundledBackend } from "@/utils/sidecar";
 import { parseHandoff } from "@/utils/handoff";
@@ -242,12 +243,14 @@ function parseScoreDisplay(s: string): { cp: number; isMate: boolean } {
 
 function NarrationResultView({
   result,
+  gameId,
   evalPoints,
   currentPly,
   onPlyClick,
 }: {
   result: NarrationResult;
-  evalPoints: EvalPoint[];
+  gameId: string | null;
+  evalPoints: SuggestionEvalPoint[];
   currentPly: number;
   onPlyClick: (ply: number) => void;
 }) {
@@ -352,7 +355,7 @@ function NarrationResultView({
           </Group>
         );
       })()}
-      <EvalGraph />
+      <EvalGraph gameId={gameId} />
 
       {result.fen && (
         <Group gap="xs" justify="flex-end">
@@ -371,7 +374,7 @@ function NarrationResultView({
 export default function CoachPanel() {
   const baseUrl = useAtomValue(backendBaseUrlAtom);
   const token = useAtomValue(backendTokenAtom);
-  const [evalPoints, setEvalPoints] = useState<EvalPoint[]>([]);
+  const [evalPoints, setEvalPoints] = useState<WireEvalPoint[]>([]);
   const [currentPly, setCurrentPly] = useState(0);
   const gameId = useAtomValue(currentGameIdAtom);
   const [result, setResult] = useAtom(narrationResultAtom);
@@ -488,15 +491,17 @@ export default function CoachPanel() {
     let cancelled = false;
     const fetchEval = async () => {
       try {
-        const resp = await fetch(`${baseUrl}/v1/games/${gameId}/eval-graph?limit=100`, {
+        const resp = await fetch(`${baseUrl}/v1/games/${gameId}/eval-graph`, {
           headers: { Authorization: `Bearer ${token}` } as HeadersInit,
         });
         if (!cancelled && resp.ok) {
-          const data = await resp.json();
-          setEvalPoints(data.points || []);
+          // The wire returns list[EvalPoint] directly (no {points} envelope).
+          const data: unknown = await resp.json();
+          const points: WireEvalPoint[] = Array.isArray(data) ? (data as WireEvalPoint[]) : [];
+          setEvalPoints(points);
           // Set current ply from the game data if available
-          if (data.points && data.points.length > 0) {
-            setCurrentPly(data.points[data.points.length - 1]?.ply ?? 0);
+          if (points.length > 0) {
+            setCurrentPly(points[points.length - 1]?.ply ?? 0);
           }
         }
       } catch {
@@ -540,7 +545,9 @@ export default function CoachPanel() {
           debouncedFen === handoffFen && handoff.move
             ? handoff.move
             : (pointAtPly?.move_san ?? null);
-        const evalCp = pointAtPly ? pointAtPly.score_cp_white : null;
+        // eval_cp is White POV in the narration request; the wire score is
+        // side-to-move POV, so convert it here.
+        const evalCp = pointAtPly ? wireScoreToWhitePov(pointAtPly) : null;
         const gamePhase = currentPly > 0 ? deriveGamePhase(currentPly) : null;
         return fetchNarration(baseUrl, token, debouncedFen!, moveSan, evalCp, gamePhase);
       };
@@ -629,7 +636,8 @@ export default function CoachPanel() {
         {result && !loading && (
           <NarrationResultView
             result={result}
-            evalPoints={evalPoints}
+            gameId={gameId}
+            evalPoints={evalPoints.map(toDisplayEvalPoint)}
             currentPly={currentPly}
             onPlyClick={setCurrentPly}
           />

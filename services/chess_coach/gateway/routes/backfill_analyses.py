@@ -36,6 +36,7 @@ import chess.pgn
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
+from chess_coach.analysis.classifier import EvalSample, classify_game
 from chess_coach.gateway.engine_availability import require_engine_available
 
 from ..auth import require_bearer
@@ -222,6 +223,54 @@ async def _existing_analysis_ids(
     return {row[0] for row in await cur.fetchall()}
 
 
+async def _classify_game_analyses(
+    db: aiosqlite.Connection, game_id: str, depth: int
+) -> int:
+    """Recompute classification/cp_delta for one game's rows; return update count.
+
+    Uses the shared ``chess_coach.analysis.classifier`` pass (same one the
+    eval-graph route runs). Also rewrites legacy rows whose classification is
+    still the old placeholder ``"book"``; the update is idempotent.
+    """
+    cur = await db.execute(
+        "SELECT p.ply, p.id, a.score_cp, a.score_mate, a.classification, a.cp_delta "
+        "FROM positions p JOIN analyses a ON a.position_id = p.id "
+        "  AND a.engine_id = 'stockfish' AND a.depth = ? "
+        "WHERE p.game_id = ? ORDER BY p.ply ASC",
+        (depth, game_id),
+    )
+    rows: list[Any] = list(await cur.fetchall())
+    if not rows:
+        return 0
+    by_ply = {row[0]: row for row in rows}
+    results = classify_game(
+        [EvalSample(ply=row[0], score_cp=row[2], score_mate=row[3]) for row in rows]
+    )
+    updates: list[tuple[str, float, str]] = []
+    for result in results:
+        if result.classification is None:
+            continue
+        row = by_ply.get(result.ply)
+        if row is None:
+            continue
+        if row[4] == result.classification and row[5] == result.cp_delta:
+            continue
+        updates.append(
+            (
+                result.classification,
+                float(result.cp_delta) if result.cp_delta is not None else 0.0,
+                row[1],
+            )
+        )
+    if updates:
+        await db.executemany(
+            "UPDATE analyses SET classification = ?, cp_delta = ? "
+            "WHERE position_id = ? AND engine_id = 'stockfish' AND depth = ?",
+            [(cls, delta, position_id, depth) for cls, delta, position_id in updates],
+        )
+    return len(updates)
+
+
 @router.post(
     "/backfill-analyses",
     response_model=BackfillResponse,
@@ -363,6 +412,7 @@ async def backfill_analyses(
                 # else: INSERT OR IGNORE returned rowcount 0 — duplicate,
                 # not a failure; the analysis is present.
 
+            await _classify_game_analyses(db, game_id, body.depth)
             await db.commit()
             games_processed += 1
 
