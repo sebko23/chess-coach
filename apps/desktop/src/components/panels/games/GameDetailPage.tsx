@@ -29,6 +29,7 @@ import { backendBaseUrlAtom, backendTokenAtom } from "@/state/atoms/coach";
 import EvalGraph from "@/components/panels/coach/EvalGraph";
 import type { components } from "@/services/coach/api";
 import { pgnFens } from "@/utils/pgnFens";
+import { wireScoreToWhitePov } from "@/utils/evalPoints";
 import type { FC } from "react";
 
 // The wire shape of GET /v1/games/{id}/eval-graph (OpenAPI EvalPoint): ply,
@@ -47,6 +48,7 @@ interface CriticalMoment {
   move_san: string | null;
   classification: string;
   score_cp: number | null;
+  score_mate: number | null;
 }
 
 /** Classifications that mark a critical moment for the Coach/Practice bridge. */
@@ -96,6 +98,7 @@ const GameDetailPage: FC = () => {
         move_san: point.move_san ?? null,
         classification,
         score_cp: point.score_cp ?? null,
+        score_mate: point.score_mate ?? null,
       });
     }
     return rows;
@@ -262,7 +265,7 @@ const GameDetailPage: FC = () => {
             Evaluation Graph
           </Title>
           {evalPoints.length > 0 ? (
-            <EvalGraph />
+            <EvalGraph gameId={gameId} />
           ) : (
             <Text c="dimmed" size="sm">
               No evaluation data available.
@@ -304,7 +307,15 @@ const GameDetailPage: FC = () => {
                       </Badge>
                     </Table.Td>
                     <Table.Td>
-                      {b.score_cp != null ? `${(b.score_cp / 100).toFixed(2)}` : "—"}
+                      {b.score_mate != null
+                        ? wireScoreToWhitePov({ ply: b.ply, score_mate: b.score_mate }) > 0
+                          ? "Mate"
+                          : "-Mate"
+                        : b.score_cp != null
+                          ? (
+                              wireScoreToWhitePov({ ply: b.ply, score_cp: b.score_cp }) / 100
+                            ).toFixed(2)
+                          : "—"}
                     </Table.Td>
                     <Table.Td>
                       <Group gap={4} wrap="nowrap">

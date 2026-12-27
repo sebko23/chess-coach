@@ -22,6 +22,7 @@ import aiosqlite
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
+from chess_coach.analysis.classifier import EvalSample, classify_game
 from chess_coach.errors.codes import ErrorCode
 from chess_coach.gateway.auth import require_bearer
 from chess_coach.gateway.engine_availability import require_engine_available
@@ -311,7 +312,7 @@ async def get_eval_graph(
         db.row_factory = aiosqlite.Row
         cur = await db.execute(
             "SELECT p.ply, p.fen, p.id AS position_id, a.score_cp, a.score_mate, "
-            "p.move_san, a.classification "
+            "p.move_san, a.classification, a.cp_delta "
             "FROM positions p "
             "LEFT JOIN analyses a ON a.position_id = p.id "
             "  AND a.engine_id = 'stockfish' AND a.depth = ? "
@@ -335,8 +336,12 @@ async def get_eval_graph(
     # The Stockfish calls themselves are serialized by the pool's semaphore.
     missing: list[tuple[str, int, str]] = []
     out_by_ply: dict[int, dict[str, Any]] = {}
+    persisted: dict[int, tuple[Any, Any]] = {}
+    position_by_ply: dict[int, str] = {}
     for r in rows:
         ply = r["ply"]
+        persisted[ply] = (r["classification"], r["cp_delta"])
+        position_by_ply[ply] = r["position_id"]
         if r["score_cp"] is None and r["score_mate"] is None:
             missing.append((r["position_id"], ply, r["fen"]))
             out_by_ply[ply] = {
@@ -405,7 +410,7 @@ async def get_eval_graph(
             db.row_factory = aiosqlite.Row
             cur = await db.execute(
                 # Only placeholder tokens are interpolated; IDs/depth are bound below.
-                f"SELECT position_id, score_cp, score_mate, classification "  # noqa: S608
+                f"SELECT position_id, score_cp, score_mate, classification, cp_delta "  # noqa: S608
                 f"FROM analyses WHERE position_id IN ({placeholders}) "
                 f"AND engine_id = 'stockfish' AND depth = ?",
                 (*position_ids, depth),
@@ -418,6 +423,7 @@ async def get_eval_graph(
                 except (ValueError, IndexError):
                     continue
                 if ply in out_by_ply:
+                    persisted[ply] = (r["classification"], r["cp_delta"])
                     out_by_ply[ply] = {
                         "ply": ply,
                         "score_cp": r["score_cp"],
@@ -425,5 +431,47 @@ async def get_eval_graph(
                         "move_san": out_by_ply[ply]["move_san"],
                         "classification": r["classification"],
                     }
+
+    # Classify the game's moves from the side-to-move POV scores and persist
+    # classification + cp_delta. This also recomputes legacy cached rows
+    # (pre-classifier rows carry classification "book" / cp_delta 0) and is
+    # idempotent: a second call finds the stored values already equal.
+    classifications = classify_game(
+        [
+            EvalSample(
+                ply=r["ply"],
+                score_cp=out_by_ply[r["ply"]]["score_cp"],
+                score_mate=out_by_ply[r["ply"]]["score_mate"],
+            )
+            for r in rows
+        ]
+    )
+    updates: list[tuple[str, float, str]] = []
+    for result in classifications:
+        if result.ply not in out_by_ply or result.classification is None:
+            continue
+        point = out_by_ply[result.ply]
+        point["classification"] = result.classification
+        current_class, current_delta = persisted.get(result.ply, (None, None))
+        if current_class == result.classification and current_delta == result.cp_delta:
+            continue
+        update_position_id = position_by_ply.get(result.ply)
+        if update_position_id is None:
+            continue
+        updates.append(
+            (
+                result.classification,
+                float(result.cp_delta) if result.cp_delta is not None else 0.0,
+                update_position_id,
+            )
+        )
+    if updates:
+        async with aiosqlite.connect(db_path) as db:
+            await db.executemany(
+                "UPDATE analyses SET classification = ?, cp_delta = ? "
+                "WHERE position_id = ? AND engine_id = 'stockfish' AND depth = ?",
+                [(cls, delta, pid, depth) for cls, delta, pid in updates],
+            )
+            await db.commit()
 
     return [cast(EvalPoint, out_by_ply[r["ply"]]) for r in rows]
