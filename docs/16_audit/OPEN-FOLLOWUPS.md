@@ -5975,3 +5975,47 @@ frontend reads `cards_created`; align one to the other and add a test that the p
 confirmation message shows the count rather than `undefined`.
 
 ---
+
+
+## FU-67 — `pillow` 13.0.0 carries GHSA-rr9w-vmjp-9cg9 (CVE-2026-137940) with NO published fix; `pip-audit --strict` cannot go green while it is locked
+
+**Identified:** 2026-12-27, during the post-PR-#253 audit triage. The
+`pip-audit (Python dep vulnerability scan)` job in
+`.github/workflows/security-audit.yml` is red at the merged `main` commit
+`8eb5ad98` with two findings; this entry covers the one that cannot be fixed.
+
+**Finding, as the gate reports it** (`pip-audit --strict --requirement
+requirements-ci.txt`, exit 1):
+
+| Package | Locked | Vulnerable range | First patched | Advisory | Severity |
+|---|---|---|---|---|---|
+| `pillow` | 13.0.0 | `<= 13.0.0` (`last_affected 13.0.0`) | **none** | `GHSA-rr9w-vmjp-9cg9` / `CVE-2026-137940` | **moderate** |
+
+**Severity, measured — moderate, not high.** GitHub's advisory API reports
+`severity: medium` and OSV's `database_specific.severity` is `MODERATE`.
+Stated explicitly because the two pnpm advisories fixed in the same change
+are `high`, and `pip-audit --strict` flags regardless of severity.
+
+**No fix exists.** The advisory record's `first_patched_version` is `null`
+and its range event is `last_affected: 13.0.0`, not `fixed:`. PyPI's
+`info.version` for `pillow` is `13.0.0` — the highest published release —
+and no `13.0.1` exists. There is nothing to pin to.
+
+**Why it is red now and was green before.** The advisory was published
+2026-12-22T00:26:04Z; the `pip-audit` job passed on the PR #253 head at
+2026-12-22T00:01:37Z, ~24 minutes earlier. `uv.lock` is byte-identical
+between `225db2c4` and `8eb5ad98` (`git rev-parse` of both blobs match), so
+the locked code did not change — the advisory database did. `pillow` is
+reached only through `pdf2image` (`pillow` is a required dependency of it).
+
+**Not remediable by this repository while the advisory stands.** The options
+are (a) wait for an upstream `pillow` release and pin it, (b) an accepted
+risk with the reachability recorded, or (c) suppress the advisory — (c) is a
+gate weakening and is refused. **No gate was weakened**: the workflow is
+byte-identical, `--strict` is intact, and no ignore flag or allowlist was
+introduced.
+
+**Status:** OPEN — blocked on an upstream `pillow` fix. `pip-audit --strict`
+will exit 1 until then.
+
+---
