@@ -26,6 +26,7 @@ import {
 } from "@tabler/icons-react";
 import { useNavigate } from "@tanstack/react-router";
 import { backendBaseUrlAtom, backendTokenAtom } from "@/state/atoms/coach";
+import { CHESSVISION_EGRESS_NOTICE } from "@/utils/narrationTrust";
 import { useAtomValue } from "jotai";
 
 interface DiagramSummary {
@@ -145,6 +146,9 @@ export default function PdfIngestPage() {
         Upload a PDF with chess diagrams to automatically detect, OCR, and import positions into
         your game database.
       </Text>
+      <Alert color="orange" variant="light" icon={<IconInfoCircle size={16} />} mb="md">
+        <Text size="sm">{CHESSVISION_EGRESS_NOTICE}</Text>
+      </Alert>
 
       {/* Drag-and-drop zone */}
       <Paper

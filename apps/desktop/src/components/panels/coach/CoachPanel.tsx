@@ -45,6 +45,12 @@ import { currentGameIdAtom } from "@/state/atoms";
 import { SuggestionList, type EvalPoint } from "./SuggestionList";
 import { commands } from "@/bindings";
 import { startBundledBackend } from "@/utils/sidecar";
+import { parseHandoff } from "@/utils/handoff";
+import {
+  narrationTrust,
+  OPENROUTER_EGRESS_NOTICE,
+  showsOpenRouterEgress,
+} from "@/utils/narrationTrust";
 
 /**
  * Default FEN — used as fallback when no board tab is open.
@@ -246,6 +252,7 @@ function NarrationResultView({
   onPlyClick: (ply: number) => void;
 }) {
   const blunderResult = useAtomValue(blunderResultAtom);
+  const trust = narrationTrust(result);
   return (
     <Stack gap="md">
       <Card withBorder>
@@ -255,6 +262,9 @@ function NarrationResultView({
             Coach Analysis
           </Title>
           <Badge variant="outline">depth {result.depth_reached}</Badge>
+          <Badge variant="light" color={trust.color}>
+            {trust.label}
+          </Badge>
           {blunderResult?.position_classification && (
             <Badge
               size="lg"
@@ -267,6 +277,12 @@ function NarrationResultView({
             </Badge>
           )}
         </Group>
+
+        {showsOpenRouterEgress(result) && (
+          <Text size="xs" c="dimmed" mb="sm">
+            {OPENROUTER_EGRESS_NOTICE}
+          </Text>
+        )}
 
         <Text size="md" style={{ lineHeight: 1.7, whiteSpace: "pre-wrap" }}>
           {renderNarration(result.narration)}
@@ -364,7 +380,31 @@ export default function CoachPanel() {
   const [blunderResult, setBlunderResult] = useAtom(blunderResultAtom);
   const [blunderLoading, setBlunderLoading] = useAtom(blunderLoadingAtom);
   const setDescriptor = useSetAtom(backendDescriptorAtom);
-  const liveFen = useAtomValue(boardFenAtom); // null = no board tab yet
+  const boardFen = useAtomValue(boardFenAtom); // null = no board tab yet
+  // GameDetailPage -> Coach handoff (PR-B3): /coach?fen=...&move=...
+  // Consumed ONCE at mount — re-reading window.location.search every render
+  // would pin the panel to the handed FEN — and stripped from the URL so a
+  // later visit to /coach does not re-apply it.
+  const [handoff] = useState(() =>
+    parseHandoff(typeof window !== "undefined" ? window.location.search : ""),
+  );
+  useEffect(() => {
+    if (handoff.fen || handoff.move) {
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+    }
+  }, [handoff]);
+  // The handed position overrides the live board only until the board moves:
+  // once the live FEN changes to another known position, the panel follows it.
+  const [handoffFen, setHandoffFen] = useState<string | null>(handoff.fen);
+  const lastBoardFen = useRef<string | null>(null);
+  useEffect(() => {
+    if (boardFen === null) return;
+    if (lastBoardFen.current !== null && boardFen !== lastBoardFen.current) {
+      setHandoffFen(null);
+    }
+    lastBoardFen.current = boardFen;
+  }, [boardFen]);
+  const liveFen = handoffFen ?? boardFen;
   // Game ID from first training card or current board game
   const [evalGraphGameId, setEvalGraphGameId] = useState<string | null>(null);
 
@@ -494,7 +534,12 @@ export default function CoachPanel() {
         // which case we send nulls and the backend falls back to a generic
         // narration for the FEN alone.
         const pointAtPly = evalPoints.find((p) => p.ply === currentPly);
-        const moveSan = pointAtPly?.move_san ?? null;
+        // Only pair the handed move with the handed FEN: narrating it
+        // against a different position would ground a move/position mismatch.
+        const moveSan =
+          debouncedFen === handoffFen && handoff.move
+            ? handoff.move
+            : (pointAtPly?.move_san ?? null);
         const evalCp = pointAtPly ? pointAtPly.score_cp_white : null;
         const gamePhase = currentPly > 0 ? deriveGamePhase(currentPly) : null;
         return fetchNarration(baseUrl, token, debouncedFen!, moveSan, evalCp, gamePhase);
@@ -536,7 +581,7 @@ export default function CoachPanel() {
     return () => {
       cancelled = true;
     };
-  }, [baseUrl, token, debouncedFen, setDescriptor]);
+  }, [baseUrl, token, debouncedFen, setDescriptor, handoff, handoffFen]);
 
   return (
     <Container size="md" py="xl">
@@ -554,6 +599,11 @@ export default function CoachPanel() {
         </Group>
 
         <ConnectionStatus />
+
+        <Text size="xs" c="dimmed">
+          Optional AI narration sends this position and engine analysis to OpenRouter. Engine-only
+          analysis stays local.
+        </Text>
 
         {loading && (
           <Box py="xl" style={{ textAlign: "center" }}>

@@ -14,10 +14,12 @@ import {
 } from "@mantine/core";
 import { useHotkeys } from "@mantine/hooks";
 import {
+  IconActivity,
   IconBook,
   IconBrush,
   IconChess,
   IconFlag,
+  IconFlask,
   IconFolder,
   IconKeyboard,
   IconMouse,
@@ -51,6 +53,7 @@ import {
   showConsecutiveArrowsAtom,
   showCoordinatesAtom,
   showDestsAtom,
+  showExperimentalFeaturesAtom,
   showVariationArrowsAtom,
   snapArrowsAtom,
   spellCheckAtom,
@@ -70,6 +73,7 @@ import PiecesSelect from "./PiecesSelect";
 import RepertoireMinGamesSetting from "./RepertoireMinGamesSetting";
 import classes from "./SettingsPage.module.css";
 import SettingsSwitch from "./SettingsSwitch";
+import SetupDiagnosticsCard from "@/components/SetupDiagnosticsCard";
 import SoundSelect from "./SoundSelect";
 import ThemeButton from "./ThemeButton";
 import VolumeSlider from "./VolumeSlider";
@@ -83,7 +87,9 @@ type SettingCategory =
   | "keybinds"
   | "directories"
   | "repertoire"
-  | "privacy";
+  | "privacy"
+  | "beta"
+  | "diagnostics";
 
 interface SettingItem {
   id: string;
@@ -615,6 +621,16 @@ export default function Page() {
         keywords: ["telemetry", "privacy", "analytics", "tracking"],
         render: () => <TelemetrySwitch />,
       },
+      // Beta settings (PR-B3)
+      {
+        id: "experimental-features",
+        category: "beta",
+        title: "Show experimental features",
+        description:
+          "Show the experimental destinations (Profile, Repertoire, Training, PDF, Lichess, Files, Databases, Engines) in the sidebar.",
+        keywords: ["experimental", "sidebar", "navigation", "beta"],
+        render: () => <SettingsSwitch atom={showExperimentalFeaturesAtom} />,
+      },
     ],
     [
       t,
@@ -693,6 +709,16 @@ export default function Page() {
         title: t("Settings.Privacy"),
         description: t("Settings.Privacy.Desc"),
         icon: <IconShield size="1rem" />,
+      },
+      beta: {
+        title: "Beta",
+        description: "Beta-1 navigation and experimental features.",
+        icon: <IconFlask size="1rem" />,
+      },
+      diagnostics: {
+        title: "Diagnostics",
+        description: "Backend, engine and narration status.",
+        icon: <IconActivity size="1rem" />,
       },
     }),
     [t],
@@ -834,6 +860,12 @@ export default function Page() {
             <Tabs.Tab value="privacy" leftSection={<IconShield size="1rem" />}>
               {t("Settings.Privacy")}
             </Tabs.Tab>
+            <Tabs.Tab value="beta" leftSection={<IconFlask size="1rem" />}>
+              Beta
+            </Tabs.Tab>
+            <Tabs.Tab value="diagnostics" leftSection={<IconActivity size="1rem" />}>
+              Diagnostics
+            </Tabs.Tab>
           </Tabs.List>
           <Stack flex={1} px="md">
             <ScrollArea>
@@ -952,6 +984,26 @@ export default function Page() {
                     {t("Settings.Privacy.Desc")}
                   </Text>
                   {renderCategorySettings("privacy")}
+                </Tabs.Panel>
+
+                <Tabs.Panel value="beta">
+                  <Text size="lg" fw={500} className={classes.title}>
+                    Beta
+                  </Text>
+                  <Text size="xs" c="dimmed" mt={3} mb="lg">
+                    Beta-1 navigation and experimental features.
+                  </Text>
+                  {renderCategorySettings("beta")}
+                </Tabs.Panel>
+
+                <Tabs.Panel value="diagnostics">
+                  <Text size="lg" fw={500} className={classes.title}>
+                    Setup &amp; Diagnostics
+                  </Text>
+                  <Text size="xs" c="dimmed" mt={3} mb="lg">
+                    Live status for the backend, Stockfish and optional AI narration.
+                  </Text>
+                  <SetupDiagnosticsCard />
                 </Tabs.Panel>
               </Card>
             </ScrollArea>

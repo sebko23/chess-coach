@@ -19,6 +19,7 @@ import { match } from "ts-pattern";
 import type { Dirs } from "@/App";
 import AboutModal from "@/components/About";
 import BackendOfflineBanner from "@/components/BackendOfflineBanner";
+import SetupStatusBanner from "@/components/SetupStatusBanner";
 import { SideBar } from "@/components/Sidebar";
 import TopBar from "@/components/TopBar";
 import { activeTabAtom, nativeBarAtom, tabsAtom } from "@/state/atoms";
@@ -350,6 +351,7 @@ function RootLayout() {
       </AppShell.Navbar>
       <AppShell.Main>
         <BackendOfflineBanner />
+        <SetupStatusBanner />
         <Outlet />
       </AppShell.Main>
     </AppShell>

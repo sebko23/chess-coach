@@ -87,8 +87,8 @@ const GamesPage: FC = () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
-      const pgn: string = data.pgn;
+      // The route answers text/plain (PlainTextResponse), not JSON.
+      const pgn = await resp.text();
 
       await createTab({
         tab: {

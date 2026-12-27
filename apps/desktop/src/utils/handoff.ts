@@ -1,0 +1,24 @@
+/**
+ * Query-string handoff between pages (PR-B3).
+ *
+ * GameDetailPage navigates to `/coach?fen=...&move=...` or `/practice?fen=...`
+ * so the destination panel opens on the exact critical position. The route
+ * files declare the same shape in `validateSearch`; the panels read it from
+ * `window.location.search` at mount (the panels also render outside a router
+ * context in component tests).
+ */
+export interface PageHandoff {
+    fen: string | null;
+    move: string | null;
+}
+
+/** Parse `fen` / `move` from a location search string. Blank values -> null. */
+export function parseHandoff(search: string): PageHandoff {
+    const params = new URLSearchParams(search);
+    const fen = params.get("fen");
+    const move = params.get("move");
+    return {
+        fen: fen && fen.trim() ? fen : null,
+        move: move && move.trim() ? move : null,
+    };
+}

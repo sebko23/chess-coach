@@ -2,22 +2,24 @@
 import { AppShellSection, Stack, Tooltip } from "@mantine/core";
 import {
   type Icon,
+  IconBinaryTree,
+  IconBooks,
   IconBrain,
   IconChess,
+  IconCloudDownload,
   IconCpu,
   IconDatabase,
   IconFiles,
   IconList,
-  IconBinaryTree,
-  IconBooks,
-  IconCloudDownload,
   IconSettings,
   IconTarget,
   IconUser,
 } from "@tabler/icons-react";
 import { Link, useMatchRoute } from "@tanstack/react-router";
 import cx from "clsx";
+import { useAtomValue } from "jotai";
 import { useTranslation } from "react-i18next";
+import { showExperimentalFeaturesAtom } from "@/state/atoms";
 import classes from "./Sidebar.module.css";
 
 interface NavbarLinkProps {
@@ -43,41 +45,51 @@ function NavbarLink({ url, icon: Icon, label }: NavbarLinkProps) {
   );
 }
 
-const linksdata = [
+export interface NavLink {
+  icon: Icon;
+  label: string;
+  url: string;
+}
+
+// The Beta-1 core loop: Board · Games · Coach · Practice (Settings is pinned).
+export const CORE_LINKS: NavLink[] = [
   { icon: IconChess, label: "Board", url: "/" },
+  { icon: IconList, label: "Games", url: "/games" },
   { icon: IconBrain, label: "Coach", url: "/coach" },
   { icon: IconTarget, label: "Practice", url: "/practice" },
+];
+
+// Hidden behind Settings → Beta → "Show experimental features" (default off).
+export const EXPERIMENTAL_LINKS: NavLink[] = [
   { icon: IconUser, label: "Profile", url: "/profile" },
-  { icon: IconList, label: "Games", url: "/games" },
   { icon: IconBinaryTree, label: "Repertoire", url: "/repertoire" },
   { icon: IconBooks, label: "Training", url: "/training" },
   { icon: IconFiles, label: "PDF", url: "/pdf" },
   { icon: IconCloudDownload, label: "Lichess", url: "/lichess" },
   { icon: IconFiles, label: "Files", url: "/files" },
-  {
-    icon: IconDatabase,
-    label: "Databases",
-    url: "/databases",
-  },
+  { icon: IconDatabase, label: "Databases", url: "/databases" },
   { icon: IconCpu, label: "Engines", url: "/engines" },
 ];
 
 export function SideBar() {
   const { t } = useTranslation();
+  const showExperimental = useAtomValue(showExperimentalFeaturesAtom);
 
-  const links = linksdata.map((link) => (
-    <NavbarLink
-      {...link}
-      label={link.label === "Coach" ? "Coach" : t(`SideBar.${link.label}`)}
-      key={link.label}
-    />
-  ));
+  const renderLinks = (links: NavLink[]) =>
+    links.map((link) => (
+      <NavbarLink
+        {...link}
+        label={link.label === "Coach" ? "Coach" : t(`SideBar.${link.label}`)}
+        key={link.label}
+      />
+    ));
 
   return (
     <>
       <AppShellSection grow>
         <Stack justify="center" gap={0}>
-          {links}
+          {renderLinks(CORE_LINKS)}
+          {showExperimental && renderLinks(EXPERIMENTAL_LINKS)}
         </Stack>
       </AppShellSection>
       <AppShellSection>
