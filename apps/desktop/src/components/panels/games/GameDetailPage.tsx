@@ -27,6 +27,8 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
 import { backendBaseUrlAtom, backendTokenAtom } from "@/state/atoms/coach";
 import EvalGraph from "@/components/panels/coach/EvalGraph";
+import type { components } from "@/services/coach/api";
+import { pgnFens } from "@/utils/pgnFens";
 import type { FC } from "react";
 
 interface EvalPoint {
@@ -37,18 +39,11 @@ interface EvalPoint {
   classification: string | null;
 }
 
-interface Blunder {
-  fen: string;
-  ply: number;
-  move_san: string;
-  classification: string;
-  score_cp: number | null;
-  score_mate: number | null;
-}
-
-interface BlunderEnvelope {
-  blunders: Blunder[];
-}
+// The wire shape of GET /v1/blunders/by-fen (OpenAPI BlunderOut): position_id,
+// fen, game_id, ply, score_cp, classification, cp_delta. It carries NO move_san
+// — the move for a row is looked up from the eval-graph point at the same ply.
+type BlunderOut = components["schemas"]["BlunderOut"];
+type BlunderEnvelope = components["schemas"]["BlunderEnvelope"];
 
 const CLASSIFICATION_COLORS: Record<string, string> = {
   blunder: "red",
@@ -67,7 +62,7 @@ const GameDetailPage: FC = () => {
 
   const [pgn, setPgn] = useState<string | null>(null);
   const [evalPoints, setEvalPoints] = useState<EvalPoint[]>([]);
-  const [blunders, setBlunders] = useState<Blunder[]>([]);
+  const [blunders, setBlunders] = useState<BlunderOut[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showPgn, setShowPgn] = useState(false);
@@ -87,28 +82,31 @@ const GameDetailPage: FC = () => {
       const pgnResp = await fetch(`${baseUrl}/v1/games/${gameId}/pgn`, { headers });
       if (!pgnResp.ok) throw new Error(`PGN: HTTP ${pgnResp.status}`);
       const pgnData = await pgnResp.json();
-      setPgn(pgnData.pgn ?? "");
+      const pgnText: string = pgnData.pgn ?? "";
+      setPgn(pgnText);
 
       // Fetch eval graph
+      let evalData: EvalPoint[] = [];
       const evalResp = await fetch(`${baseUrl}/v1/games/${gameId}/eval-graph`, { headers });
       if (evalResp.ok) {
-        const evalData: EvalPoint[] = await evalResp.json();
+        evalData = await evalResp.json();
         setEvalPoints(evalData);
       }
 
-      // Fetch blunders (use first position FEN)
-      const firstPosResp = await fetch(`${baseUrl}/v1/games/${gameId}/eval-graph?limit=1`, {
-        headers,
-      });
-      if (firstPosResp.ok) {
-        const firstPos: EvalPoint[] = await firstPosResp.json();
-        if (firstPos.length > 0 && firstPos[0].move_san) {
+      // Fetch blunders for the first analysed position. The by-fen route
+      // matches positions.fen, so it needs a real position FEN — computed
+      // from the PGN with the positions-table convention (ply N = after move
+      // N) — never the SAN move the previous code passed as `fen`.
+      const fens = pgnFens(pgnText);
+      if (evalData.length > 0) {
+        const firstFen = fens[evalData[0].ply];
+        if (firstFen) {
           const blunderResp = await fetch(
-            `${baseUrl}/v1/blunders/by-fen?fen=${encodeURIComponent(firstPos[0].move_san)}`,
+            `${baseUrl}/v1/blunders/by-fen?fen=${encodeURIComponent(firstFen)}`,
             { headers },
           );
           if (blunderResp.ok) {
-            const blunderData: BlunderEnvelope = await blunderResp.json();
+            const blunderData = (await blunderResp.json()) as BlunderEnvelope;
             setBlunders(blunderData.blunders ?? []);
           }
         }
@@ -282,58 +280,59 @@ const GameDetailPage: FC = () => {
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
-                {blunders.map((b, i) => (
-                  <Table.Tr key={i}>
-                    <Table.Td>{b.ply}</Table.Td>
-                    <Table.Td>
-                      <Text ff="monospace">{b.move_san}</Text>
-                    </Table.Td>
-                    <Table.Td>
-                      <Badge
-                        color={CLASSIFICATION_COLORS[b.classification] ?? "gray"}
-                        variant="light"
-                      >
-                        {b.classification}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>
-                      {b.score_cp != null
-                        ? `${(b.score_cp / 100).toFixed(2)}`
-                        : b.score_mate != null
-                          ? `#${b.score_mate}`
-                          : "—"}
-                    </Table.Td>
-                    <Table.Td>
-                      <Group gap={4} wrap="nowrap">
-                        <Button
-                          size="xs"
+                {blunders.map((b) => {
+                  // BlunderOut has no move_san: the move that reached the
+                  // position is on the eval-graph point at the same ply.
+                  const moveSan = evalPoints.find((p) => p.ply === b.ply)?.move_san ?? null;
+                  return (
+                    <Table.Tr key={b.position_id}>
+                      <Table.Td>{b.ply}</Table.Td>
+                      <Table.Td>
+                        <Text ff="monospace">{moveSan ?? "—"}</Text>
+                      </Table.Td>
+                      <Table.Td>
+                        <Badge
+                          color={CLASSIFICATION_COLORS[b.classification ?? ""] ?? "gray"}
                           variant="light"
-                          onClick={() =>
-                            navigate({
-                              to: "/coach",
-                              search: { fen: b.fen, move: b.move_san },
-                            })
-                          }
                         >
-                          Explain this move
-                        </Button>
-                        <Button
-                          size="xs"
-                          variant="light"
-                          color="grape"
-                          onClick={() =>
-                            navigate({
-                              to: "/practice",
-                              search: { fen: b.fen },
-                            })
-                          }
-                        >
-                          Practice this position
-                        </Button>
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                ))}
+                          {b.classification ?? "—"}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td>
+                        {b.score_cp != null ? `${(b.score_cp / 100).toFixed(2)}` : "—"}
+                      </Table.Td>
+                      <Table.Td>
+                        <Group gap={4} wrap="nowrap">
+                          <Button
+                            size="xs"
+                            variant="light"
+                            onClick={() =>
+                              navigate({
+                                to: "/coach",
+                                search: { fen: b.fen, move: moveSan ?? undefined },
+                              })
+                            }
+                          >
+                            Explain this move
+                          </Button>
+                          <Button
+                            size="xs"
+                            variant="light"
+                            color="grape"
+                            onClick={() =>
+                              navigate({
+                                to: "/practice",
+                                search: { fen: b.fen },
+                              })
+                            }
+                          >
+                            Practice this position
+                          </Button>
+                        </Group>
+                      </Table.Td>
+                    </Table.Tr>
+                  );
+                })}
               </Table.Tbody>
             </Table>
           </Card.Section>

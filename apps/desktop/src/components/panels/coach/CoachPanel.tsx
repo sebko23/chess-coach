@@ -46,7 +46,11 @@ import { SuggestionList, type EvalPoint } from "./SuggestionList";
 import { commands } from "@/bindings";
 import { startBundledBackend } from "@/utils/sidecar";
 import { parseHandoff } from "@/utils/handoff";
-import { narrationTrust, OPENROUTER_EGRESS_NOTICE } from "@/utils/narrationTrust";
+import {
+  narrationTrust,
+  OPENROUTER_EGRESS_NOTICE,
+  showsOpenRouterEgress,
+} from "@/utils/narrationTrust";
 
 /**
  * Default FEN — used as fallback when no board tab is open.
@@ -274,7 +278,7 @@ function NarrationResultView({
           )}
         </Group>
 
-        {trust.kind !== "engine-only" && (
+        {showsOpenRouterEgress(result) && (
           <Text size="xs" c="dimmed" mb="sm">
             {OPENROUTER_EGRESS_NOTICE}
           </Text>
@@ -378,7 +382,17 @@ export default function CoachPanel() {
   const setDescriptor = useSetAtom(backendDescriptorAtom);
   const boardFen = useAtomValue(boardFenAtom); // null = no board tab yet
   // GameDetailPage -> Coach handoff (PR-B3): /coach?fen=...&move=...
-  const handoff = parseHandoff(typeof window !== "undefined" ? window.location.search : "");
+  // Consumed ONCE at mount — re-reading window.location.search every render
+  // would pin the panel to the handed FEN — and stripped from the URL so a
+  // later visit to /coach does not re-apply it.
+  const [handoff] = useState(() =>
+    parseHandoff(typeof window !== "undefined" ? window.location.search : ""),
+  );
+  useEffect(() => {
+    if (handoff.fen || handoff.move) {
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+    }
+  }, [handoff]);
   const liveFen = handoff.fen ?? boardFen;
   // Game ID from first training card or current board game
   const [evalGraphGameId, setEvalGraphGameId] = useState<string | null>(null);
@@ -509,7 +523,12 @@ export default function CoachPanel() {
         // which case we send nulls and the backend falls back to a generic
         // narration for the FEN alone.
         const pointAtPly = evalPoints.find((p) => p.ply === currentPly);
-        const moveSan = handoff.move ?? pointAtPly?.move_san ?? null;
+        // Only pair the handed move with the handed FEN: narrating it
+        // against a different position would ground a move/position mismatch.
+        const moveSan =
+          debouncedFen === handoff.fen && handoff.move
+            ? handoff.move
+            : (pointAtPly?.move_san ?? null);
         const evalCp = pointAtPly ? pointAtPly.score_cp_white : null;
         const gamePhase = currentPly > 0 ? deriveGamePhase(currentPly) : null;
         return fetchNarration(baseUrl, token, debouncedFen!, moveSan, evalCp, gamePhase);
@@ -551,7 +570,7 @@ export default function CoachPanel() {
     return () => {
       cancelled = true;
     };
-  }, [baseUrl, token, debouncedFen, setDescriptor]);
+  }, [baseUrl, token, debouncedFen, setDescriptor, handoff]);
 
   return (
     <Container size="md" py="xl">

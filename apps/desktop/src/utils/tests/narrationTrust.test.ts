@@ -3,6 +3,7 @@ import {
     CHESSVISION_EGRESS_NOTICE,
     narrationTrust,
     OPENROUTER_EGRESS_NOTICE,
+    showsOpenRouterEgress,
 } from "@/utils/narrationTrust";
 
 describe("narrationTrust badge (PR-B3)", () => {
@@ -12,8 +13,11 @@ describe("narrationTrust badge (PR-B3)", () => {
         expect(t.label).toBe("Engine-only");
     });
 
-    test("missing provenance falls back to Engine-only", () => {
-        expect(narrationTrust({}).label).toBe("Engine-only");
+    test("missing or unrecognised provenance is NOT Engine-only (fails closed)", () => {
+        expect(narrationTrust({}).kind).toBe("unknown");
+        expect(narrationTrust({}).label).toBe("Provenance unknown");
+        expect(narrationTrust({ grounded: false }).kind).toBe("unknown");
+        expect(narrationTrust({ source: "something-else" }).kind).toBe("unknown");
     });
 
     test("llm + grounded is AI Explanation (engine-grounded)", () => {
@@ -27,6 +31,13 @@ describe("narrationTrust badge (PR-B3)", () => {
         expect(t.kind).toBe("ai-unverified");
         expect(t.label).toBe("AI Explanation (unverified)");
         expect(narrationTrust({ source: "llm" }).kind).toBe("ai-unverified");
+    });
+
+    test("the egress notice shows unless provenance is template", () => {
+        expect(showsOpenRouterEgress({ source: "template" })).toBe(false);
+        expect(showsOpenRouterEgress({ source: "llm" })).toBe(true);
+        expect(showsOpenRouterEgress({})).toBe(true);
+        expect(showsOpenRouterEgress({ source: "strange" })).toBe(true);
     });
 
     test("egress notices name the external service", () => {
