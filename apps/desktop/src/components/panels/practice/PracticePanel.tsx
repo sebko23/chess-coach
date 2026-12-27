@@ -77,7 +77,7 @@ import { getTabFile, getTabGameNumber } from "@/utils/tabs";
 import { findFen, getNodeAtPath } from "@/utils/treeReducer";
 import RepertoireInfo from "./RepertoireInfo";
 
-function PracticePanel() {
+function PracticePanel({ handoffFen }: { handoffFen?: string | null } = {}) {
   const { t } = useTranslation();
 
   const store = useContext(TreeStateContext)!;
@@ -141,6 +141,13 @@ function PracticePanel() {
   const setShowComments = useSetAtom(currentShowCommentsAtom);
   const setEvalOpen = useSetAtom(currentEvalOpenAtom);
   const [practiceState, setPracticeState] = useAtom(practiceStateAtom);
+
+  // PR-B3: a position handed off from GameDetailPage (/practice?fen=...)
+  // enters the practice state for that FEN.
+  useEffect(() => {
+    if (!handoffFen) return;
+    setPracticeState({ phase: "waiting", currentFen: handoffFen });
+  }, [handoffFen, setPracticeState]);
   const [sessionStats, setSessionStats] = useAtom(practiceSessionStatsAtom);
   const setCardStartTime = useSetAtom(practiceCardStartTimeAtom);
   const practiceAutoDifficulty = useAtomValue(practiceAutoDifficultyAtom);
@@ -396,6 +403,18 @@ function PracticePanel() {
 
         <Tabs.Panel value="train" style={{ overflow: "hidden" }}>
           <Stack p="sm" gap="md">
+            {handoffFen && (
+              <Alert icon={<IconInfoCircle />} color="blue">
+                <Stack gap={4}>
+                  <Text fz="sm" fw={500}>
+                    Position handed off from game detail
+                  </Text>
+                  <Text fz="xs" ff="monospace">
+                    {handoffFen}
+                  </Text>
+                </Stack>
+              </Alert>
+            )}
             {stats.total === 0 && (
               <Alert icon={<IconInfoCircle />}>
                 <Stack gap="xs">

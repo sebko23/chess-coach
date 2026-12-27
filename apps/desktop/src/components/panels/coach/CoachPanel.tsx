@@ -45,6 +45,8 @@ import { currentGameIdAtom } from "@/state/atoms";
 import { SuggestionList, type EvalPoint } from "./SuggestionList";
 import { commands } from "@/bindings";
 import { startBundledBackend } from "@/utils/sidecar";
+import { parseHandoff } from "@/utils/handoff";
+import { narrationTrust, OPENROUTER_EGRESS_NOTICE } from "@/utils/narrationTrust";
 
 /**
  * Default FEN — used as fallback when no board tab is open.
@@ -246,6 +248,7 @@ function NarrationResultView({
   onPlyClick: (ply: number) => void;
 }) {
   const blunderResult = useAtomValue(blunderResultAtom);
+  const trust = narrationTrust(result);
   return (
     <Stack gap="md">
       <Card withBorder>
@@ -255,6 +258,9 @@ function NarrationResultView({
             Coach Analysis
           </Title>
           <Badge variant="outline">depth {result.depth_reached}</Badge>
+          <Badge variant="light" color={trust.color}>
+            {trust.label}
+          </Badge>
           {blunderResult?.position_classification && (
             <Badge
               size="lg"
@@ -267,6 +273,12 @@ function NarrationResultView({
             </Badge>
           )}
         </Group>
+
+        {trust.kind !== "engine-only" && (
+          <Text size="xs" c="dimmed" mb="sm">
+            {OPENROUTER_EGRESS_NOTICE}
+          </Text>
+        )}
 
         <Text size="md" style={{ lineHeight: 1.7, whiteSpace: "pre-wrap" }}>
           {renderNarration(result.narration)}
@@ -364,7 +376,10 @@ export default function CoachPanel() {
   const [blunderResult, setBlunderResult] = useAtom(blunderResultAtom);
   const [blunderLoading, setBlunderLoading] = useAtom(blunderLoadingAtom);
   const setDescriptor = useSetAtom(backendDescriptorAtom);
-  const liveFen = useAtomValue(boardFenAtom); // null = no board tab yet
+  const boardFen = useAtomValue(boardFenAtom); // null = no board tab yet
+  // GameDetailPage -> Coach handoff (PR-B3): /coach?fen=...&move=...
+  const handoff = parseHandoff(typeof window !== "undefined" ? window.location.search : "");
+  const liveFen = handoff.fen ?? boardFen;
   // Game ID from first training card or current board game
   const [evalGraphGameId, setEvalGraphGameId] = useState<string | null>(null);
 
@@ -494,7 +509,7 @@ export default function CoachPanel() {
         // which case we send nulls and the backend falls back to a generic
         // narration for the FEN alone.
         const pointAtPly = evalPoints.find((p) => p.ply === currentPly);
-        const moveSan = pointAtPly?.move_san ?? null;
+        const moveSan = handoff.move ?? pointAtPly?.move_san ?? null;
         const evalCp = pointAtPly ? pointAtPly.score_cp_white : null;
         const gamePhase = currentPly > 0 ? deriveGamePhase(currentPly) : null;
         return fetchNarration(baseUrl, token, debouncedFen!, moveSan, evalCp, gamePhase);
@@ -554,6 +569,11 @@ export default function CoachPanel() {
         </Group>
 
         <ConnectionStatus />
+
+        <Text size="xs" c="dimmed">
+          Optional AI narration sends this position and engine analysis to OpenRouter. Engine-only
+          analysis stays local.
+        </Text>
 
         {loading && (
           <Box py="xl" style={{ textAlign: "center" }}>

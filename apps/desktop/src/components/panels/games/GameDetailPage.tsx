@@ -278,6 +278,7 @@ const GameDetailPage: FC = () => {
                   <Table.Th>Move</Table.Th>
                   <Table.Th>Classification</Table.Th>
                   <Table.Th>Score</Table.Th>
+                  <Table.Th>Actions</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -301,6 +302,35 @@ const GameDetailPage: FC = () => {
                         : b.score_mate != null
                           ? `#${b.score_mate}`
                           : "—"}
+                    </Table.Td>
+                    <Table.Td>
+                      <Group gap={4} wrap="nowrap">
+                        <Button
+                          size="xs"
+                          variant="light"
+                          onClick={() =>
+                            navigate({
+                              to: "/coach",
+                              search: { fen: b.fen, move: b.move_san },
+                            })
+                          }
+                        >
+                          Explain this move
+                        </Button>
+                        <Button
+                          size="xs"
+                          variant="light"
+                          color="grape"
+                          onClick={() =>
+                            navigate({
+                              to: "/practice",
+                              search: { fen: b.fen },
+                            })
+                          }
+                        >
+                          Practice this position
+                        </Button>
+                      </Group>
                     </Table.Td>
                   </Table.Tr>
                 ))}

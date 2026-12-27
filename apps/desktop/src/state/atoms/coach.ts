@@ -36,6 +36,13 @@ export interface NarrationResult {
      * have it; the rendering code falls back to pv_moves in that case.
      */
     pv_moves_san?: string[];
+    /**
+     * Provenance of the narration text (PR-B1 additive contract):
+     * "llm" = model-generated and validated, "template" = deterministic.
+     */
+    source?: string;
+    /** True when the backend validated an LLM narration against engine data. */
+    grounded?: boolean;
 }
 
 /** One blunder/mistake/inaccuracy record from the backend. */

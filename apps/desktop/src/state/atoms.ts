@@ -701,3 +701,11 @@ export const enableAllAtom = atom(null, (get, set, value: boolean) => {
         set(atom, { ...get(atom), enabled: value });
     }
 });
+
+// Beta-1 (PR-B3): sidebar experimental-destinations toggle.
+// Default false so a fresh beta install shows only the core loop in the
+// sidebar: Board · Games · Coach · Practice · Settings.
+export const showExperimentalFeaturesAtom = atomWithStorage<boolean>(
+    "show-experimental-features",
+    false,
+);
