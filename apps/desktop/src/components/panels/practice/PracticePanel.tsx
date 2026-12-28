@@ -74,6 +74,7 @@ import {
   practiceAutoDifficultyAtom,
 } from "@/state/atoms";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
+import { parsePGN } from "@/utils/chess";
 import { findFen, getNodeAtPath } from "@/utils/treeReducer";
 import RepertoireInfo from "./RepertoireInfo";
 
@@ -83,7 +84,19 @@ function fenInTree(fen: string, root: Parameters<typeof findFen>[1]): boolean {
   return root.fen === fen || findFen(fen, root).length > 0;
 }
 
-function PracticePanel({ handoffFen }: { handoffFen?: string | null } = {}) {
+interface PracticePanelProps {
+  handoffFen?: string | null;
+  handoffPgn?: string | null;
+  handoffLoading?: boolean;
+  handoffError?: string | null;
+}
+
+function PracticePanel({
+  handoffFen,
+  handoffPgn,
+  handoffLoading = false,
+  handoffError = null,
+}: PracticePanelProps = {}) {
   const { t } = useTranslation();
 
   const store = useContext(TreeStateContext)!;
@@ -91,6 +104,7 @@ function PracticePanel({ handoffFen }: { handoffFen?: string | null } = {}) {
   const headers = useStore(store, (s) => s.headers);
   const goToMove = useStore(store, (s) => s.goToMove);
   const setPracticePath = useStore(store, (s) => s.setPracticePath);
+  const setTreeState = useStore(store, (s) => s.setState);
   const currentFen = useStore(store, (s) => s.currentNode().fen);
 
   const currentTab = useAtomValue(currentTabAtom);
@@ -150,16 +164,74 @@ function PracticePanel({ handoffFen }: { handoffFen?: string | null } = {}) {
 
   // PR-B3: a position handed off from GameDetailPage (/practice?fen=...) can
   // only be practised when it resolves in the LOADED tree: the deck — and the
-  // answer that scoring compares against — is built from that tree, so a
-  // position from another game cannot be scored here.
+  // answer that scoring compares against — is built from that tree.
+  //
+  // Closing the practice gate: GameDetailPage also passes the gameId; the page
+  // fetches that game's PGN and hands it to this panel. When the handed FEN is
+  // absent from the loaded tree, load the game into the practice tree, orient
+  // the deck to the side to move at that FEN, then drill the handed position.
   const handoffInTree = handoffFen ? fenInTree(handoffFen, root) : false;
+  const handoffPlayable =
+    !!handoffFen && handoffInTree && deck.positions.some((p) => p.fen === handoffFen);
+  const [handoffLoadError, setHandoffLoadError] = useState<string | null>(null);
+  const handoffAppliedRef = useRef<string | null>(null);
+  const handoffPending =
+    !!handoffFen &&
+    !handoffInTree &&
+    !handoffLoadError &&
+    !handoffError &&
+    (handoffLoading || !!handoffPgn);
   useEffect(() => {
-    if (!handoffFen || !handoffInTree) return;
-    setPracticeState({ phase: "waiting", currentFen: handoffFen });
-  }, [handoffFen, handoffInTree, setPracticeState]);
+    if (!handoffFen || handoffInTree || !handoffPgn) return;
+    let cancelled = false;
+    setHandoffLoadError(null);
+    (async () => {
+      try {
+        const tree = await parsePGN(handoffPgn);
+        if (cancelled) return;
+        const turn: "white" | "black" = handoffFen.split(/\s+/)[1] === "b" ? "black" : "white";
+        const nextHeaders = { ...tree.headers, orientation: turn };
+        setDeck({ positions: buildFromTree(tree.root, turn, nextHeaders.start || []), logs: [] });
+        setTreeState({ ...tree, headers: nextHeaders });
+      } catch (e) {
+        if (!cancelled) {
+          setHandoffLoadError(e instanceof Error ? e.message : "Failed to load the game");
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [handoffFen, handoffInTree, handoffPgn, setDeck, setTreeState]);
+
   const [sessionStats, setSessionStats] = useAtom(practiceSessionStatsAtom);
   const setCardStartTime = useSetAtom(practiceCardStartTimeAtom);
   const practiceAutoDifficulty = useAtomValue(practiceAutoDifficultyAtom);
+
+  useEffect(() => {
+    if (!handoffFen || !handoffPlayable) return;
+    if (handoffAppliedRef.current === handoffFen) return;
+    handoffAppliedRef.current = handoffFen;
+    const path = findFen(handoffFen, root);
+    goToMove(path);
+    setPracticePath(path);
+    setInvisible(true);
+    setShowComments(false);
+    setEvalOpen(false);
+    setCardStartTime(Date.now());
+    setPracticeState({ phase: "waiting", currentFen: handoffFen });
+  }, [
+    handoffFen,
+    handoffPlayable,
+    root,
+    goToMove,
+    setPracticePath,
+    setInvisible,
+    setShowComments,
+    setEvalOpen,
+    setCardStartTime,
+    setPracticeState,
+  ]);
 
   // Local narration state for blunder review (transient per-card)
   const [blunderNarration, setBlunderNarration] = useState<string | null>(null);
@@ -412,7 +484,7 @@ function PracticePanel({ handoffFen }: { handoffFen?: string | null } = {}) {
 
         <Tabs.Panel value="train" style={{ overflow: "hidden" }}>
           <Stack p="sm" gap="md">
-            {handoffFen && handoffInTree && (
+            {handoffFen && handoffInTree && handoffPlayable && (
               <Alert icon={<IconInfoCircle />} color="blue">
                 <Stack gap={4}>
                   <Text fz="sm" fw={500}>
@@ -424,7 +496,35 @@ function PracticePanel({ handoffFen }: { handoffFen?: string | null } = {}) {
                 </Stack>
               </Alert>
             )}
-            {handoffFen && !handoffInTree && (
+            {handoffFen && handoffInTree && !handoffPlayable && (
+              <Alert icon={<IconInfoCircle />} color="yellow">
+                <Stack gap={4}>
+                  <Text fz="sm" fw={500}>
+                    Position has no continuation to practise
+                  </Text>
+                  <Text fz="xs" ff="monospace">
+                    {handoffFen}
+                  </Text>
+                  <Text fz="xs">
+                    Practice scoring uses the next move in the loaded game, and this position has
+                    none.
+                  </Text>
+                </Stack>
+              </Alert>
+            )}
+            {handoffFen && !handoffInTree && handoffPending && (
+              <Alert icon={<IconInfoCircle />} color="blue">
+                <Stack gap={4}>
+                  <Text fz="sm" fw={500}>
+                    Loading game into the practice tree...
+                  </Text>
+                  <Text fz="xs" ff="monospace">
+                    {handoffFen}
+                  </Text>
+                </Stack>
+              </Alert>
+            )}
+            {handoffFen && !handoffInTree && !handoffPending && (
               <Alert icon={<IconInfoCircle />} color="yellow">
                 <Stack gap={4}>
                   <Text fz="sm" fw={500}>
@@ -437,6 +537,11 @@ function PracticePanel({ handoffFen }: { handoffFen?: string | null } = {}) {
                     Practice is deck-based: this position cannot be practised here until its game is
                     loaded as the practice tree.
                   </Text>
+                  {(handoffLoadError || handoffError) && (
+                    <Text fz="xs" c="red">
+                      {handoffLoadError || handoffError}
+                    </Text>
+                  )}
                 </Stack>
               </Alert>
             )}

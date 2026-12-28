@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createStore, Provider } from "jotai";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MantineProvider, createTheme } from "@mantine/core";
@@ -6,6 +6,33 @@ import { TreeStateProvider } from "@/components/common/TreeStateContext";
 import { defaultTree } from "@/utils/treeReducer";
 import PracticePanel from "./PracticePanel";
 import { activeTabAtom, practiceStateFamily, tabsAtom } from "@/state/atoms";
+
+vi.mock("@/bindings", () => ({
+  commands: {
+    lexPgn: vi.fn(async (pgn: string) => {
+      const tokens: unknown[] = [];
+      const headerRe = /^\[(\w+)\s+"((?:[^"\\]|\\.)*)"\]\s*$/gm;
+      let hm: RegExpExecArray | null;
+      while ((hm = headerRe.exec(pgn)) !== null) {
+        tokens.push({ type: "Header", value: { tag: hm[1], value: hm[2] } });
+      }
+      const movetext = pgn.replace(/^\[.*\]\s*$/gm, "");
+      const re = /\(|\)|\{[^}]*\}|\$\d+|[^\s()]+/g;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(movetext)) !== null) {
+        const t = m[0];
+        if (t === "(") tokens.push({ type: "ParenOpen" });
+        else if (t === ")") tokens.push({ type: "ParenClose" });
+        else if (t.startsWith("{")) tokens.push({ type: "Comment", value: t.slice(1, -1) });
+        else if (/^\d+\.+$/.test(t)) continue;
+        else if (["1-0", "0-1", "1/2-1/2", "*"].includes(t))
+          tokens.push({ type: "Outcome", value: t });
+        else tokens.push({ type: "San", value: t });
+      }
+      return { status: "ok", data: tokens };
+    }),
+  },
+}));
 
 const theme = createTheme({});
 const TAB = "handoff-test-tab";
@@ -65,12 +92,12 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function renderWithHandoff(handoffFen: string, store = makeStore()) {
+function renderWithHandoff(handoffFen: string, store = makeStore(), handoffPgn?: string) {
   render(
     <Provider store={store}>
       <MantineProvider theme={theme}>
         <TreeStateProvider id={TAB} initial={makeTree()}>
-          <PracticePanel handoffFen={handoffFen} />
+          <PracticePanel handoffFen={handoffFen} handoffPgn={handoffPgn} />
         </TreeStateProvider>
       </MantineProvider>
     </Provider>,
@@ -101,5 +128,25 @@ describe("PracticePanel handoff (PR-B3)", () => {
     expect(store.get(practiceStateFamily(TAB)).currentFen).toBe(AFTER_E5);
     expect(screen.queryByText("Position not in the loaded practice tree")).toBeNull();
     expect(START_FEN).not.toBe(AFTER_E5);
+  });
+
+  test("a handed FEN at the end of the tree is not presented as playable", async () => {
+    const store = renderWithHandoff(AFTER_NF3);
+    await waitFor(() =>
+      expect(screen.getByText("Position has no continuation to practise")).toBeTruthy(),
+    );
+    expect(store.get(practiceStateFamily(TAB)).phase).toBe("idle");
+  });
+
+  test("a handed-off game PGN is loaded into the practice tree when the FEN is missing", async () => {
+    const pgn = '[Event "Test"]\n[White "A"]\n[Black "B"]\n\n1. e4 e5 2. Nf3 Nc6 1-0\n';
+    const store = renderWithHandoff(AFTER_E5, makeStore(), pgn);
+
+    await waitFor(() =>
+      expect(screen.getByText("Position handed off from game detail")).toBeTruthy(),
+    );
+    await waitFor(() => expect(store.get(practiceStateFamily(TAB)).phase).toBe("waiting"));
+    expect(store.get(practiceStateFamily(TAB)).currentFen).toBe(AFTER_E5);
+    expect(screen.queryByText("Position not in the loaded practice tree")).toBeNull();
   });
 });

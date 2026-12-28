@@ -338,7 +338,7 @@ const GameDetailPage: FC = () => {
                           onClick={() =>
                             navigate({
                               to: "/practice",
-                              search: { fen: b.fen },
+                              search: { fen: b.fen, gameId },
                             })
                           }
                         >

@@ -103,7 +103,7 @@ describe("GameDetailPage critical-moment actions (PR-B3)", () => {
     fireEvent.click(screen.getByText("Practice this position"));
     expect(navigateMock).toHaveBeenCalledWith({
       to: "/practice",
-      search: { fen: FEN_AFTER_E4 },
+      search: { fen: FEN_AFTER_E4, gameId: "game-1" },
     });
   });
 
