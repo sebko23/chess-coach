@@ -14,6 +14,7 @@ CHESS COACH consists of two binary distribution units. They are licensed indepen
 | `specs/v1.0/tests/`, `specs/v2.0/tests/` | Reference test code | **MIT** | Test code is generally useful outside CHESS COACH; permissive license maximizes reuse. |
 | `docs/` | All architecture and project documentation | **CC-BY-4.0** | Documentation. |
 | `tests/`, `tools/`, `scripts/`, `infra/` | Internal tooling, tests, CI, build configs | **Apache-2.0** | Same posture as services. |
+| Repository root `LICENSE` | Pointer notice (not a licence grant) | Points to this file | Summarises this table; this file is authoritative if they disagree. |
 
 ## Why the boundary holds
 

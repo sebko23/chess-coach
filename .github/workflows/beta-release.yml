@@ -124,4 +124,4 @@ jobs:
           gh release create $env:RELEASE_TAG $msi.FullName $nsis.FullName $sums `
             --title "CHESS COACH $env:RELEASE_TAG" `
             --prerelease `
-            --notes "CHESS COACH beta pre-release $env:RELEASE_TAG. Unsigned Windows installers (MSI and NSIS setup) built from this tag; SHA256SUMS.txt holds the SHA-256 digests of both assets. Updates are out of band: this release ships no auto-updater."
+            --notes "CHESS COACH beta pre-release $env:RELEASE_TAG. Unsigned Windows installers (MSI and NSIS setup) built from this tag; SHA256SUMS.txt holds the SHA-256 digests of both assets. GUI: GPL-3.0-only; backend: Apache-2.0. Source for this tag: https://github.com/sebko23/chess-coach/tree/$env:RELEASE_TAG. Read BETA-START-HERE.md at that tag before installing. Updates are out of band: this release ships no auto-updater."
