@@ -4,6 +4,7 @@ The guide is the only thing a clean-machine tester is told to follow, so these
 assertions encode the acceptance bar (plain language, all required disclosures)
 and keep the repository's licensing statements and telemetry posture aligned.
 """
+
 from __future__ import annotations
 
 import json
@@ -51,8 +52,8 @@ def test_guide_covers_every_owner_criterion() -> None:
         "OPENROUTER_API_KEY",
         "OpenRouter",
         "chessvision.ai",
-        "not\nfully offline",
-        "There is no\ntelemetry",
+        "not fully offline",
+        "There is no telemetry",
         # Diagnostic bundle
         "Copy Diagnostic Bundle",
         "does **not** contain",
@@ -65,14 +66,17 @@ def test_guide_covers_every_owner_criterion() -> None:
         "Nxe5",
         # Practice drill completes from the handoff
         "Practice this position",
-        "Correct\n   move was",
+        "Correct move was",
         # Licensing and GPL-3.0 section 6 source
         "GPL-3.0-only",
         "Apache-2.0",
         "https://github.com/sebko23/chess-coach/tree/v0.1.0-beta.1",
     ]
+    normalized = " ".join(text.split())
     for needle in required:
-        assert needle in text, f"guide is missing required content: {needle!r}"
+        assert " ".join(needle.split()) in normalized, (
+            f"guide is missing required content: {needle!r}"
+        )
 
 
 def test_guide_does_not_describe_the_backend_as_mit() -> None:
