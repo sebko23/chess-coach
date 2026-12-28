@@ -1,0 +1,127 @@
+name: beta-release
+
+# PR-B5: publish a Beta pre-release for a `v*-beta.*` tag.
+#
+# The tag is the only trigger: a push of `v0.1.0-beta.1` (or any tag matching
+# `v*-beta.*`) builds the same two Windows installers the smoke workflow
+# builds, writes SHA256SUMS.txt, and creates a GitHub Release marked
+# `--prerelease` with the MSI, the NSIS setup executable and the checksum file
+# attached.
+#
+# No auto-updater surface is involved: this workflow does not sign updater
+# artifacts, does not set update endpoints, and leaves the bundle's
+# no-updater-artifacts setting untouched. Updates stay out of band (FU-55).
+
+on:
+  push:
+    tags:
+      - "v*-beta.*"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  beta-release:
+    name: Build installers and publish beta pre-release
+    runs-on: windows-latest
+
+    # Least privilege: the release publish needs to create a Release and
+    # upload assets; nothing else in this workflow needs repository write.
+    permissions:
+      contents: write
+
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: "22"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 11.21.0
+
+      - name: Report the Rust toolchain
+        run: |
+          rustc --version
+          cargo --version
+
+      - name: Install the frontend dependencies
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          version: "latest"
+
+      - name: Install the Python build dependency
+        # Same order as smoke.yml's rust-installer-build: PyInstaller is a
+        # build-time tool, and it must land in the .venv that
+        # build-sidecar.mjs probes first.
+        run: |
+          uv sync --locked --extra dev
+          uv pip install pyinstaller
+
+      - name: Assert the sidecar's Python has PyInstaller
+        run: |
+          uv run --no-sync python -c "import PyInstaller; print('PyInstaller', PyInstaller.__version__)"
+
+      - name: Build the installers
+        working-directory: apps/desktop
+        run: pnpm build
+
+      - name: Assert both installers were produced
+        run: python scripts/dev/verify_tauri_installers.py
+
+      - name: Assert the sidecar payload the bundler consumed exists
+        run: python scripts/dev/verify_sidecar_payload.py --bin-dir apps/desktop/src-tauri
+
+      - name: Write SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bundle = "apps/desktop/src-tauri/target/release/bundle"
+          $msi = Get-ChildItem -Path "$bundle/msi" -Filter "*.msi" | Sort-Object Name | Select-Object -First 1
+          $nsis = Get-ChildItem -Path "$bundle/nsis" -Filter "*-setup.exe" | Sort-Object Name | Select-Object -First 1
+          if (-not $msi -or -not $nsis) {
+            throw "expected both an MSI and an NSIS setup executable under $bundle"
+          }
+          $lines = foreach ($f in @($msi, $nsis)) {
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $f.FullName).Hash.ToLowerInvariant()
+            "$hash *$($f.Name)"
+          }
+          $sums = Join-Path $env:GITHUB_WORKSPACE "SHA256SUMS.txt"
+          # LF line endings so GNU `sha256sum -c` accepts the file on any host.
+          [System.IO.File]::WriteAllText($sums, (($lines -join "`n") + "`n"), [System.Text.Encoding]::ASCII)
+          Get-Content $sums
+
+      - name: Publish the beta pre-release with installers and SHA256SUMS.txt
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $bundle = "apps/desktop/src-tauri/target/release/bundle"
+          $msi = Get-ChildItem -Path "$bundle/msi" -Filter "*.msi" | Sort-Object Name | Select-Object -First 1
+          $nsis = Get-ChildItem -Path "$bundle/nsis" -Filter "*-setup.exe" | Sort-Object Name | Select-Object -First 1
+          $sums = Join-Path $env:GITHUB_WORKSPACE "SHA256SUMS.txt"
+          if (-not $msi -or -not $nsis -or -not (Test-Path $sums)) {
+            throw "missing release assets (msi=$($null -ne $msi), nsis=$($null -ne $nsis), sums=$(Test-Path $sums))"
+          }
+          gh release create $env:RELEASE_TAG $msi.FullName $nsis.FullName $sums `
+            --title "CHESS COACH $env:RELEASE_TAG" `
+            --prerelease `
+            --notes "CHESS COACH beta pre-release $env:RELEASE_TAG. Unsigned Windows installers (MSI and NSIS setup) built from this tag; SHA256SUMS.txt holds the SHA-256 digests of both assets. Updates are out of band: this release ships no auto-updater."

@@ -1571,6 +1571,20 @@ jobs:
         # why the bundle directory is NOT what this step inspects.
         run: python scripts/dev/verify_sidecar_payload.py --bin-dir apps/desktop/src-tauri
 
+      - name: Upload the installers as workflow artifacts
+        # PR-B5: keep the built installers on the workflow run for 14 days so a
+        # reviewer can download the real MSI / NSIS setup produced by CI
+        # without waiting for a tag build. This is NOT a release publication
+        # (that is beta-release.yml); the no-auto-updater surface is untouched.
+        uses: actions/upload-artifact@v6
+        with:
+          name: chess-coach-windows-installers
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
+            apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          retention-days: 14
+          if-no-files-found: error
+
 
   mypy:
     name: mypy strict
