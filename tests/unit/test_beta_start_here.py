@@ -63,8 +63,9 @@ def test_guide_covers_every_owner_criterion() -> None:
         # Sample PGN script
         "beta-sample-game.pgn",
         "Nxe5",
-        # Honest core-loop limitation
-        "Position not in the loaded practice tree",
+        # Practice drill completes from the handoff
+        "Practice this position",
+        "Correct\n   move was",
         # Licensing and GPL-3.0 section 6 source
         "GPL-3.0-only",
         "Apache-2.0",

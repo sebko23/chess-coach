@@ -10,15 +10,18 @@
 export interface PageHandoff {
     fen: string | null;
     move: string | null;
+    gameId: string | null;
 }
 
-/** Parse `fen` / `move` from a location search string. Blank values -> null. */
+/** Parse `fen` / `move` / `gameId` from a location search string. Blank values -> null. */
 export function parseHandoff(search: string): PageHandoff {
     const params = new URLSearchParams(search);
     const fen = params.get("fen");
     const move = params.get("move");
+    const gameId = params.get("gameId");
     return {
         fen: fen && fen.trim() ? fen : null,
         move: move && move.trim() ? move : null,
+        gameId: gameId && gameId.trim() ? gameId : null,
     };
 }

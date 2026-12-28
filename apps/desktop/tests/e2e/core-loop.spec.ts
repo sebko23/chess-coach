@@ -206,12 +206,40 @@ test("core loop: import -> eval graph -> blunder row -> Explain -> Practice", as
     await expect(blunderRowAgain).toContainText(EXPECTED_MOVE);
     await blunderRowAgain.getByRole("button", { name: "Practice this position" }).click();
     await expect(page).toHaveURL(/\/practice/);
-    expect(new URL(page.url()).searchParams.get("fen")).toBe(EXPECTED_FEN);
-    await expect(page.getByText(EXPECTED_FEN).first()).toBeVisible();
-    // The freshly loaded practice tree holds only the starting position, so the
-    // handed FEN passes the loaded-tree gate as a named notice (PR-B3 blocker 4).
-    await expect(page.getByText("Position not in the loaded practice tree")).toBeVisible();
+    const practiceUrl = new URL(page.url());
+    expect(practiceUrl.searchParams.get("fen")).toBe(EXPECTED_FEN);
+    expect(practiceUrl.searchParams.get("gameId")).toBeTruthy();
+    // The game PGN is fetched and loaded into the practice tree, so the handed
+    // position becomes drillable and the panel enters the waiting state.
+    await expect(page.getByText("Position handed off from game detail")).toBeVisible({
+        timeout: 30000,
+    });
+    await expect(page.getByText("Make your move on the board...")).toBeVisible();
+    await expect(page.getByText("Position not in the loaded practice tree")).toHaveCount(0);
     await test.info().attach("practice-handoff.png", {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: "image/png",
+    });
+
+    // Make the game's reply 4...Nxe5 (knight c6 -> e5) on the flipped board
+    // (Black to move at the handed position) and assert the drill scores it.
+    const board = page.locator("cg-board").first();
+    await expect(board).toBeVisible({ timeout: 15000 });
+    const bbox = await board.boundingBox();
+    if (!bbox) throw new Error("chess board has no bounding box");
+    const squareSize = bbox.width / 8;
+    const clickSquare = async (file: number, rank: number) => {
+        // orientation is black: x = (7 - file) * size, y = rank * size
+        const x = bbox.x + (7 - file + 0.5) * squareSize;
+        const y = bbox.y + (rank - 1 + 0.5) * squareSize;
+        await page.mouse.click(x, y);
+    };
+    await clickSquare(2, 6); // c6
+    await page.waitForTimeout(150);
+    await clickSquare(4, 5); // e5
+    await expect(page.getByText("Correct!")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText("How difficult was this?")).toBeVisible();
+    await test.info().attach("practice-correct.png", {
         body: await page.screenshot({ fullPage: true }),
         contentType: "image/png",
     });
