@@ -30,3 +30,7 @@ src-tauri/gen/
 
 # TanStack Router generated files (CHESS COACH addendum)
 src/routeTree.gen.ts
+
+# Playwright local E2E artifacts
+test-results/
+playwright-report/

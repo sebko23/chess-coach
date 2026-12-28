@@ -20,26 +20,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { backendBaseUrlAtom, backendTokenAtom } from "@/state/atoms/coach";
 import { activeTabAtom, tabsAtom } from "@/state/atoms";
 import { createTab } from "@/utils/tabs";
+import type { components } from "@/services/coach/api";
 import type { FC } from "react";
 
-interface GameSummary {
-  game_id: string;
-  white: string | null;
-  black: string | null;
-  result: string | null;
-  date: string | null;
-  event: string | null;
-  import_status: string;
-  position_count: number;
-  created_at: string;
-}
-
-interface GamesListResponse {
-  games: GameSummary[];
-  total: number;
-  limit: number;
-  offset: number;
-}
+// Wire shapes from the generated schema: GET /v1/games returns GameSummary
+// rows keyed by `id` (there is no `game_id` / `position_count` on the wire).
+type GameSummary = components["schemas"]["GameSummary"];
+type GamesListResponse = components["schemas"]["GamesListResponse"];
 
 const GamesPage: FC = () => {
   const baseUrl = useAtomValue(backendBaseUrlAtom);
@@ -83,7 +70,7 @@ const GamesPage: FC = () => {
   const handleOpenGame = async (g: GameSummary) => {
     if (!baseUrl || !token) return;
     try {
-      const resp = await fetch(`${baseUrl}/v1/games/${g.game_id}/pgn`, {
+      const resp = await fetch(`${baseUrl}/v1/games/${g.id}/pgn`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
@@ -100,7 +87,7 @@ const GamesPage: FC = () => {
         pgn,
       });
 
-      navigate({ to: "/games/$gameId", params: { gameId: g.game_id } });
+      navigate({ to: "/games/$gameId", params: { gameId: g.id } });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to open game");
     }
@@ -363,11 +350,7 @@ const GamesPage: FC = () => {
         </Table.Thead>
         <Table.Tbody>
           {games.map((g) => (
-            <Table.Tr
-              key={g.game_id}
-              style={{ cursor: "pointer" }}
-              onClick={() => handleOpenGame(g)}
-            >
+            <Table.Tr key={g.id} style={{ cursor: "pointer" }} onClick={() => handleOpenGame(g)}>
               <Table.Td>{g.white ?? "—"}</Table.Td>
               <Table.Td>{g.black ?? "—"}</Table.Td>
               <Table.Td>
@@ -387,7 +370,8 @@ const GamesPage: FC = () => {
                 </Badge>
               </Table.Td>
               <Table.Td>{g.date ?? "—"}</Table.Td>
-              <Table.Td>{g.position_count}</Table.Td>
+              {/* The wire GameSummary carries no position_count. */}
+              <Table.Td>—</Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>

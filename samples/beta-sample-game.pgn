@@ -1,0 +1,10 @@
+[Event "Chess Coach Beta-1 sample: miniature with three blunders"]
+[Site "Original composed for the Beta-1 core-loop E2E (public domain)"]
+[Date "2026.12.27"]
+[Round "-"]
+[White "Sample Player"]
+[Black "Sample Opponent"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. Nxe5 Nxe5 5. d4 Bd6 6. dxe5 Bxe5 7. Qd5 Qh4 8. Qxe5+
+Qe7 9. Qxe7+ Kxe7 10. O-O 1-0

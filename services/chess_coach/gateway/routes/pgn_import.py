@@ -113,16 +113,29 @@ def _walk_game(game: chess.pgn.Game) -> list[tuple[int, str, str | None, str | N
 
 
 def _split_games(pgn_text: str) -> list[str]:
-    """Slice a multi-game PGN into per-game text blocks for pgn_raw storage."""
+    """Slice a PGN into complete per-game blocks (headers + movetext).
+
+    A blank line separates the header block from the movetext inside ONE
+    game, and also separates games; splitting at every blank line would
+    store only the headers as ``pgn_raw`` (the pre-PR-B4 behaviour). A new
+    game starts at a header line that follows movetext.
+    """
     blocks: list[str] = []
     buf: list[str] = []
+    seen_movetext = False
     for line in pgn_text.splitlines():
-        if line.strip() == "":
-            if buf:
-                blocks.append("\n".join(buf).strip("\n"))
-                buf = []
-        else:
-            buf.append(line)
+        stripped = line.strip()
+        starts_header = stripped.startswith("[")
+        if starts_header and seen_movetext and buf:
+            blocks.append("\n".join(buf).strip("\n"))
+            buf = []
+            seen_movetext = False
+        if not stripped and not seen_movetext:
+            # Blank line between the header block and the movetext: drop it.
+            continue
+        buf.append(line)
+        if stripped and not starts_header and not stripped.startswith(";"):
+            seen_movetext = True
     if buf:
         blocks.append("\n".join(buf).strip("\n"))
     return [b for b in blocks if b]

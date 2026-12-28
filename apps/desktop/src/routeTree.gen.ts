@@ -24,6 +24,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as TrainingRouteImport } from './routes/training'
 import { Route as DatabasesIndexRouteImport } from './routes/databases/index'
 import { Route as DatabasesDatabaseIdRouteImport } from './routes/databases/$databaseId'
+import { Route as GamesIndexRouteImport } from './routes/games.index'
 import { Route as GamesGameIdRouteImport } from './routes/games.$gameId'
 
 const IndexRoute = IndexRouteImport.update({
@@ -101,6 +102,11 @@ const DatabasesDatabaseIdRoute = DatabasesDatabaseIdRouteImport.update({
   path: '/databases/$databaseId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GamesIndexRoute = GamesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => GamesRoute,
+} as any)
 const GamesGameIdRoute = GamesGameIdRouteImport.update({
   id: '/$gameId',
   path: '/$gameId',
@@ -124,6 +130,7 @@ export interface FileRoutesByFullPath {
   '/databases/$databaseId': typeof DatabasesDatabaseIdRoute
   '/games/$gameId': typeof GamesGameIdRoute
   '/databases/': typeof DatabasesIndexRoute
+  '/games/': typeof GamesIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -131,7 +138,6 @@ export interface FileRoutesByTo {
   '/coach': typeof CoachRoute
   '/engines': typeof EnginesRoute
   '/files': typeof FilesRoute
-  '/games': typeof GamesRouteWithChildren
   '/lichess': typeof LichessRoute
   '/pdf': typeof PdfRoute
   '/practice': typeof PracticeRoute
@@ -142,6 +148,7 @@ export interface FileRoutesByTo {
   '/databases/$databaseId': typeof DatabasesDatabaseIdRoute
   '/games/$gameId': typeof GamesGameIdRoute
   '/databases': typeof DatabasesIndexRoute
+  '/games': typeof GamesIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -161,6 +168,7 @@ export interface FileRoutesById {
   '/databases/$databaseId': typeof DatabasesDatabaseIdRoute
   '/games/$gameId': typeof GamesGameIdRoute
   '/databases/': typeof DatabasesIndexRoute
+  '/games/': typeof GamesIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -181,6 +189,7 @@ export interface FileRouteTypes {
     | '/databases/$databaseId'
     | '/games/$gameId'
     | '/databases/'
+    | '/games/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -188,7 +197,6 @@ export interface FileRouteTypes {
     | '/coach'
     | '/engines'
     | '/files'
-    | '/games'
     | '/lichess'
     | '/pdf'
     | '/practice'
@@ -199,6 +207,7 @@ export interface FileRouteTypes {
     | '/databases/$databaseId'
     | '/games/$gameId'
     | '/databases'
+    | '/games'
   id:
     | '__root__'
     | '/'
@@ -217,6 +226,7 @@ export interface FileRouteTypes {
     | '/databases/$databaseId'
     | '/games/$gameId'
     | '/databases/'
+    | '/games/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -344,6 +354,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DatabasesDatabaseIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/games/': {
+      id: '/games/'
+      path: '/'
+      fullPath: '/games/'
+      preLoaderRoute: typeof GamesIndexRouteImport
+      parentRoute: typeof GamesRoute
+    }
     '/games/$gameId': {
       id: '/games/$gameId'
       path: '/$gameId'
@@ -356,10 +373,12 @@ declare module '@tanstack/react-router' {
 
 interface GamesRouteChildren {
   GamesGameIdRoute: typeof GamesGameIdRoute
+  GamesIndexRoute: typeof GamesIndexRoute
 }
 
 const GamesRouteChildren: GamesRouteChildren = {
   GamesGameIdRoute: GamesGameIdRoute,
+  GamesIndexRoute: GamesIndexRoute,
 }
 
 const GamesRouteWithChildren = GamesRoute._addFileChildren(GamesRouteChildren)
