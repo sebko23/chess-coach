@@ -32,6 +32,7 @@ const textResponse = (body: string) =>
 // The FEN of the position after 1. e4 (ply 1) — what the positions table
 // stores (python-chess board.fen()).
 const FEN_AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+const FEN_BEFORE_E4 = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 // GET /v1/games/{id}/eval-graph returns list[EvalPoint] ordered by ply and
 // ALWAYS starts at ply 0 (the starting position). The fixture is typed as the
@@ -101,9 +102,10 @@ describe("GameDetailPage critical-moment actions (PR-B3)", () => {
     });
 
     fireEvent.click(screen.getByText("Practice this position"));
+    // Drill the blunderer's own move: the position BEFORE 1. e4, White to move.
     expect(navigateMock).toHaveBeenCalledWith({
       to: "/practice",
-      search: { fen: FEN_AFTER_E4, gameId: "game-1" },
+      search: { fen: FEN_BEFORE_E4, gameId: "game-1" },
     });
   });
 

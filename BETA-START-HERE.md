@@ -69,10 +69,10 @@ Explanation (engine-grounded) or AI Explanation (unverified).
    (7)** and find row **7 · Nxe5 · blunder · -3.09**.
 5. Click **Explain this move**. Coach Analysis appears with an **Engine-only**
    badge (or an AI badge with a key).
-6. Click **Practice this position**. The board opens on that position (Black
-   to move); play the game's reply **…Nxe5** (knight c6 → e5). The app checks
-   your move against the loaded game and marks it correct or shows "Correct
-   move was".
+6. Click **Practice this position**. The board opens at the position *before*
+   the move (White to move); make your move, **4.Nxe5** (knight f3 → e5). The
+   app checks it against the loaded game and marks it correct or shows
+   "Correct move was".
 
 ## 5. Privacy and network use
 

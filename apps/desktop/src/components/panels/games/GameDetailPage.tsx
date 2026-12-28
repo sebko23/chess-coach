@@ -44,7 +44,10 @@ type EvalPoint = components["schemas"]["EvalPoint"];
  */
 interface CriticalMoment {
   ply: number;
+  /** Position after the move — used by the Coach handoff. */
   fen: string;
+  /** Position before the move — used by the Practice handoff so the drill asks the mover to play their own move. */
+  practiceFen: string;
   move_san: string | null;
   classification: string;
   score_cp: number | null;
@@ -91,10 +94,12 @@ const GameDetailPage: FC = () => {
       const classification = point.classification;
       if (!classification || !CRITICAL_CLASSIFICATIONS.has(classification)) continue;
       const fen = fens[point.ply];
-      if (!fen) continue;
+      const practiceFen = point.ply > 0 ? fens[point.ply - 1] : undefined;
+      if (!fen || !practiceFen) continue;
       rows.push({
         ply: point.ply,
         fen,
+        practiceFen,
         move_san: point.move_san ?? null,
         classification,
         score_cp: point.score_cp ?? null,
@@ -338,7 +343,7 @@ const GameDetailPage: FC = () => {
                           onClick={() =>
                             navigate({
                               to: "/practice",
-                              search: { fen: b.fen, gameId },
+                              search: { fen: b.practiceFen, gameId },
                             })
                           }
                         >
