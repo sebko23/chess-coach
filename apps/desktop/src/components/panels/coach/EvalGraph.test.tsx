@@ -19,6 +19,11 @@ vi.mock("@/bindings", () => ({
   },
 }));
 
+vi.mock("@/utils/backendProbe", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/utils/backendProbe")>();
+  return { ...actual, probeBackend: vi.fn(async () => true) };
+});
+
 import EvalGraph from "./EvalGraph";
 import { backendDescriptorAtom } from "@/state/atoms/coach";
 import type { components } from "@/services/coach/api";
