@@ -304,11 +304,21 @@ def create_app(settings: GatewaySettings | None = None) -> FastAPI:
     install_exception_handlers(app)
     app.middleware("http")(_request_id_middleware)
 
-    # CORS: required for Tauri dev mode (Vite dev server at localhost:1420)
-    # Also allows production Tauri webview (tauri://localhost)
+    # CORS: required for Tauri dev mode (Vite dev server at localhost:1420).
+    # Production Tauri webviews: tauri://localhost on macOS/Linux,
+    # http://tauri.localhost on Windows (default custom protocol origin), and
+    # https://tauri.localhost when the https scheme is enabled. Without the
+    # Windows origin the installed app's fetch() calls to /v1/system/health,
+    # /v1/games and the rest fail with "Failed to fetch" (WebView2 blocks the
+    # response on the missing Access-Control-Allow-Origin header).
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://localhost:1420", "tauri://localhost"],
+        allow_origins=[
+            "http://localhost:1420",
+            "tauri://localhost",
+            "http://tauri.localhost",
+            "https://tauri.localhost",
+        ],
         allow_credentials=True,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],

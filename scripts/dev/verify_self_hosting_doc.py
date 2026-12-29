@@ -71,9 +71,10 @@ def check_document_exists(repo: Path) -> list[str]:
 def check_cors_origins(repo: Path) -> list[str]:
     """The document must state the CORS origins the code actually allows.
 
-    The document makes a checkable claim: the backend allows exactly
-    ``http://localhost:1420`` and ``tauri://localhost``. If the code's list
-    changes, the document must change with it.
+    The document makes a checkable claim: the backend allows the dev origin,
+    ``tauri://localhost`` on macOS/Linux, and the two ``tauri.localhost``
+    origins on Windows. If the code's list changes, the document must change
+    with it.
     """
     src = _read(repo, CORS_FILE)
     if src is None:
@@ -91,7 +92,7 @@ def check_cors_origins(repo: Path) -> list[str]:
             problems.append(
                 f"{DOC}: does not mention the CORS origin {origin!r} that {CORS_FILE} allows"
             )
-    if len(origins) != 2:
+    if len(origins) != 4:
         problems.append(
             f"{CORS_FILE}: allows {len(origins)} origin(s) ({origins}); "
             f"the document's CORS section may need rewriting"

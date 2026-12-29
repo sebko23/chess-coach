@@ -224,11 +224,13 @@ spends an evening discovering them.
 ### A remote desktop origin is not in the CORS allow-list
 
 The desktop's webview sends requests with an `Origin` header, and the backend
-answers with a CORS policy that allows exactly two origins:
+answers with a CORS policy that allows exactly four origins:
 
 ```
 http://localhost:1420      (the Tauri dev server)
-tauri://localhost          (the production desktop app)
+tauri://localhost          (production desktop app — macOS/Linux)
+http://tauri.localhost     (production desktop app — Windows webview default)
+https://tauri.localhost    (production desktop app — Windows with https scheme)
 ```
 
 Measured behaviour: a request carrying any other origin — for example
@@ -236,10 +238,11 @@ Measured behaviour: a request carrying any other origin — for example
 header**, and the browser blocks the response.
 
 **What this means in practice.** The *backend* may live anywhere you like; the
-*desktop* must be running on the machine where its webview origin is
-`tauri://localhost` (or `http://localhost:1420` in dev). In the two-machine
+*desktop* must be running on the machine whose webview emits one of the four
+origins above (`http://localhost:1420` in dev, `tauri://localhost` on
+macOS/Linux, or the `tauri.localhost` origin on Windows). In the two-machine
 setup in section 3.2, that is satisfied: the desktop is on machine B and its
-origin is still `tauri://localhost`; the origin never becomes the backend's
+origin is one of those desktop origins; the origin never becomes the backend's
 address, because the desktop loads its own UI locally and calls the backend
 over HTTP.
 
