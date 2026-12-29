@@ -51,9 +51,13 @@ function annotateFens(pgn: string): string[] {
     return fens;
 }
 
-const EXPECTED_FEN = annotateFens(SAMPLE_PGN)[EXPECTED_PLY];
-if (!EXPECTED_FEN) {
-    throw new Error("sample PGN did not yield a FEN at the expected blunder ply");
+// Explain keeps the position AFTER the move; Practice drills the blunderer's
+// own move from the position BEFORE it (White to move at ply 6, answer 4.Nxe5).
+const SAMPLE_FENS = annotateFens(SAMPLE_PGN);
+const FEN_AFTER_BLUNDER = SAMPLE_FENS[EXPECTED_PLY];
+const PRACTICE_FEN = SAMPLE_FENS[EXPECTED_PLY - 1];
+if (!FEN_AFTER_BLUNDER || !PRACTICE_FEN) {
+    throw new Error("sample PGN did not yield FENs around the expected blunder ply");
 }
 
 test("core loop: import -> eval graph -> blunder row -> Explain -> Practice", async ({ page }) => {
@@ -192,7 +196,7 @@ test("core loop: import -> eval graph -> blunder row -> Explain -> Practice", as
     await expect(page).toHaveURL(/\/coach/);
     await expect(page.getByText("Coach Analysis")).toBeVisible({ timeout: 30000 });
     expect(narrationRequests.length).toBeGreaterThan(0);
-    expect(narrationRequests[0].fen).toBe(EXPECTED_FEN);
+    expect(narrationRequests[0].fen).toBe(FEN_AFTER_BLUNDER);
     expect(narrationRequests[0].move_san).toBe(EXPECTED_MOVE);
     await test.info().attach("coach-handoff.png", {
         body: await page.screenshot({ fullPage: true }),
@@ -207,7 +211,7 @@ test("core loop: import -> eval graph -> blunder row -> Explain -> Practice", as
     await blunderRowAgain.getByRole("button", { name: "Practice this position" }).click();
     await expect(page).toHaveURL(/\/practice/);
     const practiceUrl = new URL(page.url());
-    expect(practiceUrl.searchParams.get("fen")).toBe(EXPECTED_FEN);
+    expect(practiceUrl.searchParams.get("fen")).toBe(PRACTICE_FEN);
     expect(practiceUrl.searchParams.get("gameId")).toBeTruthy();
     // The game PGN is fetched and loaded into the practice tree, so the handed
     // position becomes drillable and the panel enters the waiting state.
@@ -221,20 +225,21 @@ test("core loop: import -> eval graph -> blunder row -> Explain -> Practice", as
         contentType: "image/png",
     });
 
-    // Make the game's reply 4...Nxe5 (knight c6 -> e5) on the flipped board
-    // (Black to move at the handed position) and assert the drill scores it.
+    // Make the blunderer's own move 4.Nxe5 (White knight f3 -> e5) on the
+    // white-oriented board (White to move at the handed position) and assert
+    // the drill scores it.
     const board = page.locator("cg-board").first();
     await expect(board).toBeVisible({ timeout: 15000 });
     const bbox = await board.boundingBox();
     if (!bbox) throw new Error("chess board has no bounding box");
     const squareSize = bbox.width / 8;
     const clickSquare = async (file: number, rank: number) => {
-        // orientation is black: x = (7 - file) * size, y = rank * size
-        const x = bbox.x + (7 - file + 0.5) * squareSize;
-        const y = bbox.y + (rank - 1 + 0.5) * squareSize;
+        // orientation is white: x = file * size, y = (8 - rank) * size
+        const x = bbox.x + (file + 0.5) * squareSize;
+        const y = bbox.y + (8 - rank + 0.5) * squareSize;
         await page.mouse.click(x, y);
     };
-    await clickSquare(2, 6); // c6
+    await clickSquare(5, 3); // f3
     await page.waitForTimeout(150);
     await clickSquare(4, 5); // e5
     await expect(page.getByText("Correct!")).toBeVisible({ timeout: 15000 });
