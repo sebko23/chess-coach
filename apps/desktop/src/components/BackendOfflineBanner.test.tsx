@@ -13,6 +13,13 @@ vi.mock("@/bindings", () => ({
   },
 }));
 
+// Default to a live backend; stale-descriptor tests override this to false.
+const probeBackendMock = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("@/utils/backendProbe", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/utils/backendProbe")>();
+  return { ...actual, probeBackend: probeBackendMock };
+});
+
 // Imported after vi.mock so the mocked module is used.
 import { commands } from "@/bindings";
 import BackendOfflineBanner from "./BackendOfflineBanner";
@@ -39,6 +46,7 @@ const mockedReadBackendDescriptor = vi.mocked(commands.readBackendDescriptor);
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  probeBackendMock.mockResolvedValue(true);
 });
 
 function renderBanner(store = createStore()) {
@@ -73,7 +81,7 @@ describe("BackendOfflineBanner (PR-B2 app-shell discovery)", () => {
     });
   });
 
-  test("renders nothing while a descriptor is loaded", async () => {
+  test("renders nothing while a live descriptor is loaded", async () => {
     mockedSidecarAvailable.mockResolvedValue(true);
     mockedReadBackendDescriptor.mockResolvedValue({ status: "ok", data: descriptorJson });
 
@@ -83,7 +91,20 @@ describe("BackendOfflineBanner (PR-B2 app-shell discovery)", () => {
 
     expect(screen.queryByText("Backend offline")).toBeNull();
     await waitFor(() => expect(mockedReadBackendDescriptor).toHaveBeenCalled());
+    await waitFor(() => expect(probeBackendMock).toHaveBeenCalled());
     expect(screen.queryByText("Backend offline")).toBeNull();
+  });
+
+  test("treats a descriptor whose backend does not answer as offline", async () => {
+    probeBackendMock.mockResolvedValue(false);
+    mockedSidecarAvailable.mockResolvedValue(true);
+    mockedReadBackendDescriptor.mockResolvedValue({ status: "ok", data: descriptorJson });
+
+    renderBanner();
+
+    await waitFor(() => expect(screen.getByText("Backend offline")).toBeTruthy());
+    expect(await screen.findByRole("button", { name: "Start the bundled backend" })).toBeTruthy();
+    expect(probeBackendMock).toHaveBeenCalled();
   });
 
   test("offers no start button when no bundled sidecar is present", async () => {

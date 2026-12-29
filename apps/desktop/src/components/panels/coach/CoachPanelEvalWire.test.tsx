@@ -20,6 +20,11 @@ vi.mock("@/bindings", () => ({
   },
 }));
 
+vi.mock("@/utils/backendProbe", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/utils/backendProbe")>();
+  return { ...actual, probeBackend: vi.fn(async () => true) };
+});
+
 // CoachPanel's only import from "@/state/atoms" is the active-tab game id.
 vi.mock("@/state/atoms", async () => {
   const { atom } = await import("jotai");
