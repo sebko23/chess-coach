@@ -65,6 +65,9 @@ def test_beta_release_writes_lf_checksums_for_both_installers() -> None:
     # and GNU `sha256sum -c` rejects a CRLF checksum file.
     assert "WriteAllText" in script
     assert "`n" in script
+    # GitHub sanitizes spaces in uploaded asset names to dots; the checksum
+    # lines must name the published asset so downloaded files verify.
+    assert "-replace ' ', '.'" in script
 
     release_steps = [s for s in steps if "gh release create" in s.get("run", "")]
     assert release_steps

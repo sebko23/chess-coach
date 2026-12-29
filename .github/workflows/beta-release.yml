@@ -100,7 +100,12 @@ jobs:
           }
           $lines = foreach ($f in @($msi, $nsis)) {
             $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $f.FullName).Hash.ToLowerInvariant()
-            "$hash *$($f.Name)"
+            # GitHub Releases sanitizes spaces in uploaded asset names to dots
+            # ("Chess Coach_...msi" -> "Chess.Coach_...msi"). Write the
+            # checksum line with the published asset name so `sha256sum -c`
+            # and Get-FileHash comparisons work against the downloaded file.
+            $assetName = $f.Name -replace ' ', '.'
+            "$hash *$assetName"
           }
           $sums = Join-Path $env:GITHUB_WORKSPACE "SHA256SUMS.txt"
           # LF line endings so GNU `sha256sum -c` accepts the file on any host.
