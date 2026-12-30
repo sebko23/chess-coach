@@ -55,6 +55,17 @@ export default function BackendOfflineBanner() {
     }
   }, [setDescriptor]);
 
+  // While offline, re-probe periodically. A cold sidecar start can outlive the
+  // Start button's timeout; once the gateway answers, the descriptor appears
+  // and this banner clears without a manual reload.
+  useEffect(() => {
+    if (descriptor || !sidecarPresent) return;
+    const id = setInterval(() => {
+      loadDescriptor(setDescriptor);
+    }, 5000);
+    return () => clearInterval(id);
+  }, [descriptor, sidecarPresent, setDescriptor]);
+
   if (descriptor) return null;
 
   return (

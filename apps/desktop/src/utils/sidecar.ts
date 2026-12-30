@@ -4,8 +4,8 @@ import { probeBackend } from "@/utils/backendProbe";
 /** How often the start helper polls for the sidecar's descriptor file. */
 export const DESCRIPTOR_POLL_INTERVAL_MS = 500;
 
-/** How long the start helper waits for the sidecar to publish its descriptor. */
-export const DESCRIPTOR_START_TIMEOUT_MS = 15_000;
+/** How long the start helper waits for the sidecar to publish a descriptor. */
+export const DESCRIPTOR_START_TIMEOUT_MS = 60_000;
 
 /** Error text shown when the sidecar was spawned but never published a descriptor. */
 export const SIDECAR_START_TIMEOUT_ERROR =
