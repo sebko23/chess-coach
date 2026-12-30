@@ -73,6 +73,7 @@ import {
   practiceStateAtom,
   practiceAutoDifficultyAtom,
 } from "@/state/atoms";
+import { backendBaseUrlAtom, backendTokenAtom } from "@/state/atoms/coach";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
 import { parsePGN } from "@/utils/chess";
 import { findFen, getNodeAtPath } from "@/utils/treeReducer";
@@ -234,6 +235,8 @@ function PracticePanel({
   ]);
 
   // Local narration state for blunder review (transient per-card)
+  const backendBaseUrl = useAtomValue(backendBaseUrlAtom);
+  const backendToken = useAtomValue(backendTokenAtom);
   const [blunderNarration, setBlunderNarration] = useState<string | null>(null);
   const [blunderNarrationLoading, setBlunderNarrationLoading] = useState(false);
   const [blunderNarrationError, setBlunderNarrationError] = useState<string | null>(null);
@@ -249,22 +252,14 @@ function PracticePanel({
       return;
     }
 
-    // Read backend URL + token from localStorage (descriptor set by start_gateway.sh)
-    const descriptorRaw = localStorage.getItem("backend-descriptor");
-    if (!descriptorRaw) {
-      // Fallback: read individual atoms via default backend
+    // Use the live backend descriptor atoms (there is no backend-descriptor
+    // localStorage key; the previous localStorage read always failed here).
+    if (!backendBaseUrl || !backendToken) {
       setBlunderNarrationError("Backend descriptor not loaded");
       return;
     }
-    let descriptor;
-    try {
-      descriptor = JSON.parse(descriptorRaw);
-    } catch {
-      setBlunderNarrationError("Invalid backend descriptor");
-      return;
-    }
-    const baseUrl = `http://${descriptor.host}:${descriptor.port}`;
-    const token = descriptor.session_token;
+    const baseUrl = backendBaseUrl;
+    const token = backendToken;
 
     setBlunderNarrationLoading(true);
     setBlunderNarrationError(null);
@@ -294,6 +289,8 @@ function PracticePanel({
     practiceState.currentFen,
     practiceState.playedMove,
     practiceState.answer,
+    backendBaseUrl,
+    backendToken,
   ]);
 
   const newPractice = useCallback(
