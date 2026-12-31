@@ -175,7 +175,7 @@ def _template_fallback(result: AnalysisResult, *, score_known: bool = True) -> s
     _uci_moves, san_moves, score = _format_pv_fields(result)
     moves_str = " ".join(san_moves)
     if not score_known:
-        return "No engine evaluation is available for this position."
+        return "Narration unavailable: no engine evaluation was supplied with this request."
     return (
         f"Stockfish evaluates this position as {score}."
         f" The best continuation is {moves_str}."
