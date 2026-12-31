@@ -19,6 +19,9 @@ COMPONENTS = REPO_ROOT / "infra" / "installer" / "COMPONENTS.md"
 PYPROJECT = REPO_ROOT / "pyproject.toml"
 BETA_RELEASE = REPO_ROOT / ".github" / "workflows" / "beta-release.yml"
 DESKTOP = REPO_ROOT / "apps" / "desktop"
+# Bump this with each beta release; the guide must point at the artifact being
+# cut, not at a superseded tag. The URL exists once the tag is pushed.
+CURRENT_BETA_TAG = "v0.1.0-beta.5"
 
 
 def _guide() -> str:
@@ -70,13 +73,36 @@ def test_guide_covers_every_owner_criterion() -> None:
         # Licensing and GPL-3.0 section 6 source
         "GPL-3.0-only",
         "Apache-2.0",
-        "https://github.com/sebko23/chess-coach/tree/v0.1.0-beta.1",
+        f"https://github.com/sebko23/chess-coach/tree/{CURRENT_BETA_TAG}",
     ]
     normalized = " ".join(text.split())
     for needle in required:
         assert " ".join(needle.split()) in normalized, (
             f"guide is missing required content: {needle!r}"
         )
+
+
+def test_guide_points_at_the_current_tag_and_published_asset_names() -> None:
+    """Keep the guide current: stale tag URLs and spaced asset names are NO-GO."""
+    text = _guide()
+    normalized = " ".join(text.split())
+
+    # Every release/tag reference must name the release being cut.
+    tags = set(re.findall(r"v0\.1\.0-beta\.\d+", text))
+    assert tags == {CURRENT_BETA_TAG}, f"guide cites stale or mixed tags: {sorted(tags)}"
+
+    assert f"releases/tag/{CURRENT_BETA_TAG}" in text
+    assert f"/{CURRENT_BETA_TAG}/samples/beta-sample-game.pgn" in text
+    assert f"tree/{CURRENT_BETA_TAG}" in text
+
+    # Published filenames use dots, not spaces (the beta.1 checksum defect).
+    assert "Chess.Coach_0.1.0_x64_en-US.msi" in text
+    assert "Chess.Coach_0.1.0_x64-setup.exe" in text
+    assert "Chess Coach_" not in text
+
+    # MSI needs elevation; surface the Windows error code testers hit.
+    assert "as administrator" in normalized
+    assert "Error 1925" in text
 
 
 def test_guide_does_not_describe_the_backend_as_mit() -> None:

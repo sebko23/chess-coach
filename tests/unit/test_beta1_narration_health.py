@@ -59,7 +59,7 @@ from chess_coach.protocol_types.analysis import AnalysisResult, PVLine, Score
 VALID = "unit-test-bearer"
 AUTH = {"Authorization": f"Bearer {VALID}"}
 _FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
-_TEMPLATE_NO_EVAL = "No engine evaluation is available for this position."
+_TEMPLATE_NO_EVAL = "Narration unavailable: no engine evaluation was supplied with this request."
 
 # Untagged statements an LLM could produce that assert a result, an
 # advantage, a preferred move or a score. None of them may survive the
@@ -349,7 +349,7 @@ class TestGroundedFromPipelineState:
         mock_pipeline = MagicMock(spec=NarrationPipeline)
         mock_pipeline.explain = AsyncMock(
             return_value=_Outcome(
-                "No engine evaluation is available for this position.",
+                "Narration unavailable: no engine evaluation was supplied with this request.",
                 source="template",
             )
         )

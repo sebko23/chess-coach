@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { createStore, Provider } from "jotai";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MantineProvider, createTheme } from "@mantine/core";
@@ -73,19 +73,6 @@ function makeStore() {
   store.set(activeTabAtom, TAB);
   return store;
 }
-
-beforeEach(() => {
-  localStorage.setItem(
-    "backend-descriptor",
-    JSON.stringify({
-      backend_version: "0.1.0",
-      host: "127.0.0.1",
-      port: 8765,
-      protocol_version: "1.0.0",
-      session_token: "test-token",
-    }),
-  );
-});
 
 afterEach(() => {
   cleanup();

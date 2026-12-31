@@ -52,7 +52,9 @@ def _fallback_narration(move_san: str | None, eval_cp: int | None) -> str:
     """
     prefix = f"Position after {move_san or 'the last move'}. "
     if eval_cp is None:
-        return prefix + "No engine evaluation is available for this position."
+        return prefix + (
+            "Narration unavailable: no engine evaluation was supplied with this request."
+        )
     return prefix + f"Evaluation: {eval_cp} centipawns."
 
 

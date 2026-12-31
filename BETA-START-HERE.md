@@ -1,6 +1,6 @@
 # CHESS COACH Beta-1 — Start Here
 
-One-page guide for Beta-1 testers on Windows 10/11. Setup: 5–10 minutes.
+For Beta-1 testers on Windows 10/11. Setup: 5–10 minutes.
 
 **What this beta tests:** import a PGN → see the evaluation graph and blunders →
 read an explanation. Engine analysis is free, with no account or API key; AI
@@ -8,20 +8,24 @@ narration is optional.
 
 ## 1. Download and verify
 
-Open `https://github.com/sebko23/chess-coach/releases/tag/v0.1.0-beta.1` and
+Open `https://github.com/sebko23/chess-coach/releases/tag/v0.1.0-beta.5` and
 download the MSI (**recommended**), the NSIS setup, and `SHA256SUMS.txt`. In
 PowerShell, compare each installer's hash with its line in `SHA256SUMS.txt`:
 
 ```
 cd $HOME\Downloads
-Get-FileHash -Algorithm SHA256 ".\Chess Coach_0.1.0_x64_en-US.msi"
-Get-FileHash -Algorithm SHA256 ".\Chess Coach_0.1.0_x64-setup.exe"
+Get-FileHash -Algorithm SHA256 ".\Chess.Coach_0.1.0_x64_en-US.msi"
+Get-FileHash -Algorithm SHA256 ".\Chess.Coach_0.1.0_x64-setup.exe"
 Get-Content .\SHA256SUMS.txt
 ```
 
-**SmartScreen (unsigned beta).** The installers are not code-signed yet, so
-Windows may say *"Windows protected your PC"*. That is expected; check the hash,
-then click **More info → Run anyway**. Do not turn off Windows Defender.
+**SmartScreen (unsigned beta).** Windows may say *"Windows protected your PC"*.
+That is expected; check the hash, click **More info → Run anyway**. Do not turn
+off Windows Defender.
+
+**MSI needs elevation.** Run the MSI **as administrator** (or use an elevated
+`msiexec /i ".\Chess.Coach_0.1.0_x64_en-US.msi"`); without elevation Windows may
+show **Error 1925/1603**.
 
 ## 2. Install Stockfish (required)
 
@@ -38,7 +42,7 @@ setx CHESS_COACH_STOCKFISH_PATH "C:\Tools\stockfish\stockfish.exe"
 
 Confirm in **Settings → Diagnostics**: the **Stockfish** badge should be green
 (`ok`). If it is orange or a "Stockfish not available" banner appears, analysis
-cannot run until Stockfish is found.
+cannot run.
 
 ## 3. Optional AI narration
 
@@ -61,12 +65,13 @@ Explanation (engine-grounded) or AI Explanation (unverified).
 1. Launch CHESS COACH. If a "Backend offline" banner appears, click **Start the
    bundled backend**.
 2. Download the sample game from
-   `https://raw.githubusercontent.com/sebko23/chess-coach/v0.1.0-beta.1/samples/beta-sample-game.pgn`
+   `https://raw.githubusercontent.com/sebko23/chess-coach/v0.1.0-beta.5/samples/beta-sample-game.pgn`
    (filename `beta-sample-game.pgn`).
 3. Sidebar **Games → Import PGN**; choose the file ("Imported 1 game, 20
    positions").
-4. Open **Sample Player vs Sample Opponent**. Wait for **Blunders & Mistakes
-   (7)** and find row **7 · Nxe5 · blunder · -3.09**.
+4. Open **Sample Player vs Sample Opponent**. Wait for the **Blunders &
+   Mistakes** table and find row **7 · Nxe5 · blunder** (counts and scores vary
+   by Stockfish build).
 5. Click **Explain this move**. Coach Analysis appears with an **Engine-only**
    badge (or an AI badge with a key).
 6. Click **Practice this position**. The board opens *before* the move (White
@@ -105,6 +110,6 @@ fully offline** when you use these optional features:
 The **GUI is GPL-3.0-only** (a fork of en-croissant; full text in
 `apps/desktop/LICENSE`); the **backend is Apache-2.0**. The full map is
 `LICENSING.md`. Source for this exact build (GPL-3.0 section 6):
-`https://github.com/sebko23/chess-coach/tree/v0.1.0-beta.1`. Stockfish is a
+`https://github.com/sebko23/chess-coach/tree/v0.1.0-beta.5`. Stockfish is a
 separate GPL-3.0 program from its own official source. This beta ships no
 auto-updater; new builds are announced on the releases page.
