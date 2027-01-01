@@ -31,8 +31,8 @@ Built-in presets (`id`, label, default `base_url`, notes):
   - `llm_profiles(id TEXT PRIMARY KEY, label TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'openai_compatible', base_url TEXT NOT NULL, api_key_ref TEXT NOT NULL, primary_model TEXT NOT NULL, fallback_model TEXT, timeout_s REAL NOT NULL DEFAULT 60, insecure_http INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL)`.
   - Built-in presets are seeded/recognised by ID; user edits persist for that profile. No secret material in SQLite.
 - **Secrets:** OS keyring via `chess_coach.keychain` (`SERVICE_NAME = "chess-coach"`), one entry per profile `llm_key:<profile_id>`; `openrouter` uses legacy `OPENROUTER_API_KEY` when present. Never SQLite, `localStorage`, logs, or diagnostic bundles.
-- **Migration / Option B precedence:** UI profile + keyring entry wins. `OPENROUTER_API_KEY` env var fills the `openrouter` preset only when no keyring entry exists; UI shows a gentle hint to move it to the keyring. Legacy OpenRouter env support is logged when used; non-OpenRouter env vars are not accepted.
-- **`--dev-secrets` fix (F2):** pass the flag into runtime state so it actually controls the legacy env fallback; never read env unconditionally for arbitrary providers. Plain dev error text ("add it to .env") is removed from user-facing errors.
+- **Migration / Option B precedence (locked):** UI profile + keyring entry wins. `OPENROUTER_API_KEY` env var fills the `openrouter` preset when no keyring entry exists; UI shows a gentle hint to move it to the keyring. Legacy OpenRouter env support is logged when used.
+- **Beta-2 / `--dev-secrets` policy (Option B, one migration cycle):** `OPENROUTER_API_KEY` env var fills the `openrouter` preset **without** `--dev-secrets` only when no keyring entry exists (warning logged + UI migration hint). **All non-OpenRouter env vars are ignored** (or gated strictly behind `--dev-secrets` for dev-only runs). **Beta-3** moves to strict A-F10: even `OPENROUTER_API_KEY` env fallback requires `--dev-secrets`. The `--dev-secrets` runtime wiring is folded into PR-3 (no separate PR), and user-facing errors drop the plaintext ".env at project root" text.
 
 ## 3. Gateway API (all behind `require_bearer`)
 
@@ -48,7 +48,7 @@ Built-in presets (`id`, label, default `base_url`, notes):
 ## 4. Security rules
 
 - **`base_url` validation:** allow only `http`/`https`; reject embedded userinfo (`user:pass@`), fragments, control chars; require `https` for non-loopback hosts unless the profile explicitly opts into insecure HTTP; reject loopback-looking remote bypasses and block link-local metadata (`169.254.169.254`, etc.); disable or strictly validate HTTP redirects so bearer headers cannot bounce to another host/scheme.
-- **Redaction:** wire the F1 handler filter in production (done in PR-1). In PR-3, expand patterns and register **exact currently loaded secret values** for redaction so non-`sk-` keys (Google `AIza…`, custom bearer tokens) can never leak; scrub `user:pass@`; sanitize exception strings before logging or returning HTTP errors. Never return raw provider response bodies that may echo headers.
+- **Redaction:** wire the F1 handler filter in production (done in PR-1). `router.py` raw-exception logging (only `type(exc).__name__`) and the `keychain/__init__.py` docstring correction were also closed in PR #268. In PR-3, expand patterns and register **exact currently loaded secret values** for redaction so non-`sk-` keys (Google `AIza…`, custom bearer tokens) can never leak; scrub `user:pass@`; sanitize exception strings before logging or returning HTTP errors. Never return raw provider response bodies that may echo headers.
 - **Reuse `_display_endpoint`** (extracted to a shared helper) for UI/diagnostics/log display; diagnostic bundle may include only active preset ID or `"custom (remote)"` / `"custom (loopback)"`, active model ID, and boolean `key_configured` per profile — never keys, prefixes, lengths, hashes, URL userinfo or query strings.
 - **Runtime invalidation:** recreate `AsyncOpenAI` when config revision or key changes (no restart); cache key per revision, not forever; fallback stays same origin.
 
@@ -59,8 +59,14 @@ Built-in presets (`id`, label, default `base_url`, notes):
 
 ## 6. Dynamic egress & docs
 
-- Backend supplies `destination_label` (e.g. `"OpenRouter (openrouter.ai)"`, `"local server (127.0.0.1:11434)"`, `"custom endpoint (example.com)"`); replace static `OPENROUTER_EGRESS_NOTICE` in `narrationTrust.ts`, the static line in `CoachPanel.tsx`, and `SetupDiagnosticsCard.tsx` guidance with it. Keep `grounded`/`source` trust semantics.
-- Update `SELF-HOSTING.md` with provider tables and the MiniMax US note; `BETA-START-HERE.md` stays ≤700 words by replacing the OpenRouter-only key setup with a 1–2 sentence pointer to **Settings → AI / Models** and keeping engine-only zero-setup; privacy table distinguishes local vs remote destinations; "no telemetry" remains true. No licensing change.
+- Backend supplies `destination_label` (e.g. `"OpenRouter (openrouter.ai)"`, `"local server (127.0.0.1:11434)"`, `"custom endpoint (example.com)"`); replace the static egress copy with it. Keep `grounded`/`source` trust semantics.
+- **Hardcoded UI strings/tests to update (enumerated):**
+  - `apps/desktop/src/utils/narrationTrust.ts:52` (`OPENROUTER_EGRESS_NOTICE`)
+  - `apps/desktop/src/components/panels/coach/CoachPanel.tsx:52, 53, 284, 286, 611`
+  - `apps/desktop/src/components/SetupDiagnosticsCard.tsx:168, 173, 175` — including the literal `setx OPENROUTER_API_KEY sk-or-...` at L173/175
+  - `apps/desktop/src/utils/tests/narrationTrust.test.ts:44` — must be rewritten (currently asserts `.toContain("OpenRouter")`)
+  - `apps/desktop/src/utils/tests/diagnostics.test.ts:19` — fixture string cleanup
+- **Docs distinction (verified):** `SELF-HOSTING.md` currently has **0 hits** for `openrouter`. **Replace** the OpenRouter-specific setup text in `BETA-START-HERE.md` (lines 52, 55, 58, 60, 90; keep ≤700 words) and `README.md` (line 12; line 296 is the historical phase table) with a concise pointer to **Settings → AI / Models** / engine-only default. **Add** a new provider reference table + MiniMax US endpoint note (`api-us.minimax.io/v1`) to `SELF-HOSTING.md`. Privacy table distinguishes local vs remote destinations; "no telemetry" remains true. No licensing change.
 
 ## 7. UI — Settings → AI / Models
 
@@ -71,16 +77,18 @@ Built-in presets (`id`, label, default `base_url`, notes):
 
 1. Fake local OpenAI-compatible HTTP server driving `/v1/narration/explain` through `LLMRouter`: primary, fallback, empty-content `reasoning`/`reasoning_content`, malformed response → template fallback preserving `pv_moves`/`pv_moves_san`/`score_display`, and mid-process profile/key switch with no restart.
 2. Redaction integration: non-`sk-` canary key + `user:pass@` URL, forced 401/error at DEBUG, assert 0 hits in logs, HTTP error body, health, diagnostic bundle.
-3. URL/SSRF negative controls: reject `file://`, `ftp://`, `http://remote.example`, `https://user:pass@host`, `169.254.169.254`, and a local 302 redirect to a second server (second server receives 0 requests).
+3. URL/SSRF negative controls: reject `file://`, `ftp://`, `http://remote.example`, `https://user:pass@host`, `169.254.169.254`; redirect rejection for **301/302/307/308** to another host and **https→http** scheme downgrade (second server receives **0 requests**).
 4. Migration: empty SQLite + legacy `OPENROUTER_API_KEY` keyring (and Option B env fallback only when keyring empty) works out of the box.
 5. UI/egress: non-OpenRouter profile → "OpenRouter" absent from CoachPanel egress notice and SetupDiagnosticsCard; masked key never in `localStorage`; missing key keeps engine-only working.
 6. Point 3 proof: fake/live LLM server `request_count >= 1` for the tested path.
 7. Live smoke with at least one real keyed provider; spot-check Anthropic/Gemini/MiniMax compat quirks when keys are available.
-8. Owner to confirm release tag: `v0.1.0-beta.6` or `v0.2.0-beta.1`.
+8. Owner to confirm release tag: `[OWNER DECISION]` `v0.1.0-beta.6` vs `v0.2.0-beta.1`.
+9. **Same-origin fallback invariant:** reject/prevent any configuration or code path where `fallback_model` uses a different origin from `primary_model` (assert both API validation and router behavior; negative control with a cross-origin fallback is rejected).
+10. **Keyring-unavailable reporting:** simulate both `ImportError` and `KeyringError` on `PUT /v1/settings/llm/profiles/{id}/key`; assert an honest structured error, **zero** writes to SQLite or `localStorage`, and engine-only still works.
 
 ## 9. Open items for review
 
-- Confirm the SQLite shape (`llm_profiles` + `app_settings` vs single-row JSON) and whether preset defaults live in code with DB overrides.
-- Confirm whether `--dev-secrets` gates only legacy OpenRouter env fallback in Beta-2 (Option B) or all env-provider reads.
-- Confirm tag name for the Beta-2 artifact.
+- SQLite layout (`app_settings` + `llm_profiles`; preset defaults in code with DB overrides) — **approved by auditor**; no longer open.
+- `--dev-secrets` Option B policy is locked in §2; runtime wiring is folded into PR-3 (no extra PR).
+- **`[OWNER DECISION]` release tag for the Beta-2 artifact:** `v0.1.0-beta.6` vs `v0.2.0-beta.1`.
 - Branch protection on `main` (lightweight required review/CI excluding known audit reds) is owner-locked; setup timing to be agreed with Sebastian.
