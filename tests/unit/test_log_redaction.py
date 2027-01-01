@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import logging
 
+import pytest
+
 from chess_coach.log_redaction import SecretRedactionFilter
 
 
@@ -121,8 +123,6 @@ def test_router_failure_logging_does_not_emit_raw_exception(capsys) -> None:
     import asyncio
     from unittest.mock import AsyncMock
 
-    import pytest as _pytest
-
     from chess_coach.gateway.app import _configure_logging
     from chess_coach.llm_router.router import LLMRouter, LLMUnavailableError
 
@@ -144,7 +144,7 @@ def test_router_failure_logging_does_not_emit_raw_exception(capsys) -> None:
         _configure_logging("INFO")
         router = LLMRouter()
         router._get_client = AsyncMock(return_value=_BoomClient())  # type: ignore[method-assign]
-        with _pytest.raises(LLMUnavailableError):
+        with pytest.raises(LLMUnavailableError):
             asyncio.run(router.complete([{"role": "user", "content": "hi"}]))
         for handler in root.handlers:
             handler.flush()
