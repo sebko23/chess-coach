@@ -8,7 +8,7 @@ narration is optional.
 
 ## 1. Download and verify
 
-Open `https://github.com/sebko23/chess-coach/releases/tag/v0.1.0-beta.6` and
+Open `https://github.com/sebko23/chess-coach/releases/tag/v0.1.0-beta.7` and
 download the MSI (**recommended**), the NSIS setup, and `SHA256SUMS.txt`. In
 PowerShell, compare each installer's hash with its line in `SHA256SUMS.txt`:
 
@@ -51,17 +51,17 @@ analysis and shows an **Engine-only** badge.
 
 To enable AI narration, open **Settings → AI / Models**, choose a provider
 (OpenRouter, OpenAI, Anthropic, Google, MiniMax, Ollama, LM Studio, or custom),
-pick a model, save its API key. Keys go to the OS keyring, never SQLite or
-logs; legacy `OPENROUTER_API_KEY` still works for OpenRouter. An egress notice
-names the destination; the position and engine analysis go there.
-Local Ollama/LM Studio keeps everything on your PC.
+pick a model, save a key. Keys go to the OS keyring, never SQLite or logs;
+legacy `OPENROUTER_API_KEY` still works. An egress notice names the destination;
+position and engine analysis go there. Local Ollama/LM Studio keeps everything
+on your PC.
 
 ## 4. Five-minute first test
 
 1. Launch CHESS COACH. If a "Backend offline" banner appears, click **Start the
    bundled backend**.
 2. Download the sample game from
-   `https://raw.githubusercontent.com/sebko23/chess-coach/v0.1.0-beta.6/samples/beta-sample-game.pgn`
+   `https://raw.githubusercontent.com/sebko23/chess-coach/v0.1.0-beta.7/samples/beta-sample-game.pgn`
    (filename `beta-sample-game.pgn`).
 3. Sidebar **Games → Import PGN**; choose the file ("Imported 1 game, 20
    positions").
@@ -83,7 +83,7 @@ offline** with these optional features:
 
 | Action | What leaves your PC | Destination | When |
 |---|---|---|---|
-| AI narration | current position + engine analysis | provider chosen in Settings → AI / Models | only with a key, on request |
+| AI narration | current position + engine analysis | provider chosen in Settings → AI / Models | only with a key, on request; plaintext if insecure http:// enabled |
 | Experimental PDF import | page images | chessvision.ai | only if you enable experimental features and upload a PDF |
 
 ## 6. Feedback, diagnostics, uninstall and reset
@@ -106,6 +106,6 @@ offline** with these optional features:
 The **GUI is GPL-3.0-only** (a fork of en-croissant; full text in
 `apps/desktop/LICENSE`); the **backend is Apache-2.0**. The full map is
 `LICENSING.md`. Source for this exact build (GPL-3.0 section 6):
-`https://github.com/sebko23/chess-coach/tree/v0.1.0-beta.6`. Stockfish is a
+`https://github.com/sebko23/chess-coach/tree/v0.1.0-beta.7`. Stockfish is a
 separate GPL-3.0 program from its own official source. This beta ships no
 auto-updater; new builds are announced on the releases page.

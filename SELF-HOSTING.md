@@ -243,6 +243,10 @@ environment fallbacks.
 Primary and fallback models belong to the same profile/base URL, so narration
 never falls back silently to a different provider origin. Redirects are not
 followed, including `https`→`http` redirects and cross-host redirects.
+Enabling the custom insecure `http://` opt-in sends position and engine
+analysis over plaintext HTTP to a remote host; use it only on a trusted
+network.
+
 Changing the active profile, model, or key takes effect without restarting the
 gateway.
 
