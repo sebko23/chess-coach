@@ -95,7 +95,7 @@ describe("PracticePanel blunder narration (FU-62)", () => {
       <Provider store={makeStore()}>
         <MantineProvider theme={theme}>
           <TreeStateProvider id={TAB} initial={makeTree()}>
-            <PracticePanel />
+            <PracticePanel handoffEvalCp={20} />
           </TreeStateProvider>
         </MantineProvider>
       </Provider>,
@@ -106,5 +106,11 @@ describe("PracticePanel blunder narration (FU-62)", () => {
     });
     expect(fetchSpy).toHaveBeenCalled();
     expect(screen.queryByText("No narration in response")).toBeNull();
+    const narrationCall = fetchSpy.mock.calls.find(([url]) =>
+      String(url).endsWith("/v1/narration/explain"),
+    );
+    expect(narrationCall).toBeTruthy();
+    const body = JSON.parse(String((narrationCall?.[1] as RequestInit).body));
+    expect(body.eval_cp).toBe(20);
   });
 });

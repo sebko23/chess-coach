@@ -75,14 +75,17 @@ class SecretRedactionFilter(logging.Filter):
 
 
 def install_default_redaction() -> None:
-    """Install the redactor on the root logger.
+    """Install the redactor on the root logger and every root handler.
 
-    Idempotent: checks for the filter's identity before adding
-    (logging.Filter does not define __eq__, so we use ``is``).
+    Logger-level filters on the root logger do not run for records emitted by
+    child loggers (they are consulted only by the originating logger); handler
+    filters do. Attach the filter to both so production child loggers are
+    actually covered, and keep the call idempotent.
     """
     redactor = SecretRedactionFilter()
     root = logging.getLogger()
-    for existing in root.filters:
-        if isinstance(existing, SecretRedactionFilter):
-            return  # already installed
-    root.addFilter(redactor)
+    if not any(isinstance(existing, SecretRedactionFilter) for existing in root.filters):
+        root.addFilter(redactor)
+    for handler in root.handlers:
+        if not any(isinstance(existing, SecretRedactionFilter) for existing in handler.filters):
+            handler.addFilter(redactor)

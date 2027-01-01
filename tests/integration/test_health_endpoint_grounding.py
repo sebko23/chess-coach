@@ -9,9 +9,9 @@ F2). Asserts:
   2. A WARNING log is emitted at the gateway logger level (BBF-86.6
      requirement: the degradation must be visible in the gateway
      startup log, not just the grounding constructor).
-  3. `GET /v1/system/health` returns `status="degraded"` and the
-     `narration_grounding` component is present with status
-     `"degraded"` and a non-empty message.
+  3. `GET /v1/system/health` returns `narration_grounding` with status
+     `"degraded"` and a non-empty message, while the overall rollup is
+     governed only by must-work components (grounding is informational).
 
 Strategy:
 
@@ -148,9 +148,25 @@ class TestHealthEndpointGrounding:
                 "grounding" in ng["message"].lower()
                 or "corpus" in ng["message"].lower()
             ), ng["message"]
+            assert "Dockerfile" not in ng["message"], ng["message"]
 
-            # 3. Overall rollup flips to degraded.
-            assert d["status"] == "degraded", d
+            # 3. narration_grounding is informational: the component reports
+            # degraded, but it must not degrade the overall rollup. Other
+            # components (e.g. engine in a Stockfish-less test environment)
+            # still determine the rollup.
+            must_work = [
+                c["status"]
+                for c in d["components"]
+                if c["name"] not in {"llm", "qdrant", "narration_grounding"}
+            ]
+            expected = (
+                "unhealthy"
+                if "unhealthy" in must_work
+                else "degraded"
+                if "degraded" in must_work
+                else "ok"
+            )
+            assert d["status"] == expected, (d["status"], expected, d["components"])
 
             # 4. A WARNING log was emitted. _configure_logging
             # reinstalls a stderr handler at lifespan start, so

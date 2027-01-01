@@ -29,11 +29,13 @@ function PracticeSurface({
   handoffPgn,
   handoffLoading,
   handoffError,
+  handoffEvalCp,
 }: {
   handoffFen: string | null;
   handoffPgn: string | null;
   handoffLoading: boolean;
   handoffError: string | null;
+  handoffEvalCp: number | null;
 }) {
   const boardRef = useRef<HTMLDivElement | null>(null);
   const practiceState = useAtomValue(practiceStateAtom);
@@ -56,6 +58,7 @@ function PracticeSurface({
           handoffPgn={handoffPgn}
           handoffLoading={handoffLoading}
           handoffError={handoffError}
+          handoffEvalCp={handoffEvalCp}
         />
       </Portal>
     </>
@@ -66,7 +69,9 @@ export default function PracticePage() {
   // GameDetailPage -> Practice handoff: /practice?fen=...&gameId=...
   // The page fetches the game's PGN and hands it to the panel, which loads it
   // into the practice tree so the handed position can be drilled and scored.
-  const { fen, gameId } = parseHandoff(typeof window !== "undefined" ? window.location.search : "");
+  const { fen, gameId, evalCp } = parseHandoff(
+    typeof window !== "undefined" ? window.location.search : "",
+  );
   const baseUrl = useAtomValue(backendBaseUrlAtom);
   const token = useAtomValue(backendTokenAtom);
   const [handoffPgn, setHandoffPgn] = useState<string | null>(null);
@@ -109,6 +114,7 @@ export default function PracticePage() {
         handoffPgn={handoffPgn}
         handoffLoading={handoffLoading}
         handoffError={handoffError}
+        handoffEvalCp={evalCp}
       />
     </TreeStateProvider>
   );

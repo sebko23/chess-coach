@@ -25,6 +25,7 @@ get/set/delete code paths with realistic-shape strings.
 from __future__ import annotations
 
 import logging
+import sys
 import uuid
 
 import keyring
@@ -77,6 +78,21 @@ def _in_memory_keyring() -> None:
     keyring.set_keyring(_InMemoryKeyring())
     yield
     keyring.set_keyring(previous)
+
+
+def test_missing_keyring_dependency_is_reported_not_raised(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setitem(sys.modules, "keyring", None)
+    name = _unique_name("keychain-missing")
+    monkeypatch.delenv(name, raising=False)
+    with caplog.at_level(logging.WARNING, logger="chess_coach.keychain"):
+        assert secrets.get_secret(name, dev_fallback=False) is None
+        assert secrets.get_secret(name, dev_fallback=True) is None
+        assert secrets.set_secret(name, "test-value-1234") is False
+        assert secrets.delete_secret(name) is False
+    assert "keyring backend unavailable" in caplog.text
 
 
 # A unique name per test invocation so concurrent or repeated

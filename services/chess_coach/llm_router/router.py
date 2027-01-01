@@ -97,6 +97,9 @@ class LLMRouter:
                     getattr(choice, "finish_reason", "unknown"),
                 )
             except Exception as exc:
-                logger.warning("Model %s failed: %s", model, exc)
+                # Never log the raw exception string: provider errors and URLs
+                # can contain arbitrary bearer tokens not matched by the sk-
+                # regex. The exception class name is enough for diagnosis.
+                logger.warning("Model %s failed: %s", model, type(exc).__name__)
         raise LLMUnavailableError("All models unavailable")
 

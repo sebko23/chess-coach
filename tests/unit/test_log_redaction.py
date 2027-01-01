@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import logging
 
+import pytest
+
 from chess_coach.log_redaction import SecretRedactionFilter
 
 
@@ -114,3 +116,68 @@ def test_redactor_handles_args_substitution() -> None:
     redactor.filter(record)
     assert secret not in record.getMessage()
     assert "***REDACTED***" in record.getMessage()
+
+
+def test_router_failure_logging_does_not_emit_raw_exception(capsys) -> None:
+    """router.complete() logs only the exception class name, never its raw text."""
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    from chess_coach.gateway.app import _configure_logging
+    from chess_coach.llm_router.router import LLMRouter, LLMUnavailableError
+
+    secret = "https://user:pass@provider.example/private?token=NOT-A-SK-SECRET-123"
+
+    class _BoomCompletions:
+        async def create(self, **_kwargs):
+            raise RuntimeError(f"upstream rejected {secret}")
+
+    class _BoomClient:
+        timeout = 60.0
+        chat = type("Chat", (), {"completions": _BoomCompletions()})()
+
+    root = logging.getLogger()
+    old_handlers = root.handlers[:]
+    old_filters = root.filters[:]
+    old_level = root.level
+    try:
+        _configure_logging("INFO")
+        router = LLMRouter()
+        router._get_client = AsyncMock(return_value=_BoomClient())  # type: ignore[method-assign]
+        with pytest.raises(LLMUnavailableError):
+            asyncio.run(router.complete([{"role": "user", "content": "hi"}]))
+        for handler in root.handlers:
+            handler.flush()
+        captured = capsys.readouterr()
+        assert secret not in captured.err
+        assert "RuntimeError" in captured.err
+    finally:
+        root.handlers[:] = old_handlers
+        root.filters[:] = old_filters
+        root.setLevel(old_level)
+
+
+def test_production_logging_path_redacts_child_logger_secret(capsys) -> None:
+    """The gateway's _configure_logging path must redact secrets from child
+    loggers. A filter on the root logger alone does not run for records
+    emitted by child loggers, so this exercises the real handler wiring.
+    """
+    from chess_coach.gateway.app import _configure_logging
+
+    root = logging.getLogger()
+    old_handlers = root.handlers[:]
+    old_filters = root.filters[:]
+    old_level = root.level
+    try:
+        _configure_logging("INFO")
+        canary = "sk-canaryProductionPath1234567890"
+        logging.getLogger("chess_coach.test.child").error("request failed token=%s", canary)
+        for handler in root.handlers:
+            handler.flush()
+        captured = capsys.readouterr()
+        assert canary not in captured.err
+        assert "***REDACTED***" in captured.err
+    finally:
+        root.handlers[:] = old_handlers
+        root.filters[:] = old_filters
+        root.setLevel(old_level)

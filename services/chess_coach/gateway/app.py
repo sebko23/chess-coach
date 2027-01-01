@@ -40,6 +40,7 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from chess_coach.engine_orch.pool import EnginePool, EngineSpec  # noqa: E402
 from chess_coach.kb.pipeline import index_positions  # noqa: E402
+from chess_coach.log_redaction import install_default_redaction  # noqa: E402
 from chess_coach.narration import NarrationPipeline  # noqa: E402
 from chess_coach.narration.grounding import (  # noqa: E402
     GroundingIndex,  # noqa: E402  (BBF-87.1; follows existing app.py E402 pattern)
@@ -115,6 +116,9 @@ def _configure_logging(level_name: str) -> None:
     root.addHandler(handler)
     root.setLevel(level)
     logging.getLogger("uvicorn.access").setLevel(max(level, logging.WARNING))
+    # A-F10: secrets must never reach stderr/sidecar logs. Attach the
+    # redactor to this handler (and the root logger) after configuring it.
+    install_default_redaction()
 
 
 @contextlib.asynccontextmanager
