@@ -16,8 +16,10 @@ value.
 
 The plaintext fallback exists for developer convenience in dev
 mode (where the user may not have provisioned a keyring entry
-yet) and is gated by the ``--dev-secrets`` CLI flag in the
-gateway entrypoint.
+yet). ``get_secret`` defaults to ``dev_fallback=True`` today; the
+gateway's ``--dev-secrets`` flag is not yet wired to it (Beta-2
+Option B keeps the legacy ``OPENROUTER_API_KEY`` env fallback for
+the openrouter preset only until Beta-3).
 """
 from __future__ import annotations
 

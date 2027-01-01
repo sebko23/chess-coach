@@ -290,6 +290,62 @@ class TestNoFabricatedEvaluation:
         b = r.json()
         assert b["score_display"] == "+0.50"
 
+    async def test_practice_shape_with_eval_cp_reaches_router(self) -> None:
+        """The PracticePanel body with eval_cp must reach the LLM router."""
+        app = _migrated_app()
+        app.state.engine_pool = MagicMock(analyze=AsyncMock(return_value=_analysis()))
+        router = MagicMock()
+        router.complete = AsyncMock(return_value="Stockfish sees an equal position.")
+        app.state.narration_pipeline = NarrationPipeline(router=router)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test"
+        ) as c:
+            r = await c.post(
+                "/v1/narration/explain",
+                json={
+                    "fen": _FEN,
+                    "move_san": "e4",
+                    "eval_cp": 20,
+                    "game_phase": "opening",
+                    "context": (
+                        "Blunder review: the user played e4 but the correct "
+                        "move was d4. Explain why the played move was a mistake."
+                    ),
+                },
+                headers=AUTH,
+            )
+        assert r.status_code == 200, r.text
+        assert router.complete.await_count == 1
+
+    async def test_practice_shape_without_eval_cp_skips_router(self) -> None:
+        """Negative control: the same Practice body without eval_cp stays local."""
+        app = _migrated_app()
+        app.state.engine_pool = MagicMock(analyze=AsyncMock(return_value=_analysis()))
+        router = MagicMock()
+        router.complete = AsyncMock(return_value="Should never be called.")
+        app.state.narration_pipeline = NarrationPipeline(router=router)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test"
+        ) as c:
+            r = await c.post(
+                "/v1/narration/explain",
+                json={
+                    "fen": _FEN,
+                    "move_san": "e4",
+                    "game_phase": "opening",
+                    "context": (
+                        "Blunder review: the user played e4 but the correct "
+                        "move was d4. Explain why the played move was a mistake."
+                    ),
+                },
+                headers=AUTH,
+            )
+        assert r.status_code == 200, r.text
+        assert router.complete.await_count == 0
+        assert r.json()["source"] == "template"
+
 
 # --------------------------------------------------------------------------- #
 # 2. Template fallback keeps the engine PV; grounded comes from pipeline state
