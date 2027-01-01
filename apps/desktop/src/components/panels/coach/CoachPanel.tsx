@@ -82,12 +82,12 @@ function deriveGamePhase(ply: number): "opening" | "middlegame" | "endgame" {
 }
 
 /**
- * Fetch a grounded narration from the backend for the given position.
+ * Fetch a narration for the given position from the backend.
  *
- * The backend's /v1/narration/explain endpoint accepts only the position
- * context (fen + move_san + eval_cp + game_phase) — it does NOT take engine
- * config (depth/engine_id/multipv). Those fields are silently ignored by
- * the Pydantic model and result in a generic fallback narration. See
+ * The endpoint accepts position context (fen + move_san + eval_cp + game_phase)
+ * and engine config (depth / engine_id / multipv). With eval_cp it narrates a
+ * synthetic analysis; with any engine field it asks the engine pool to analyze
+ * FEN first and narrates the real result. See
  * services/chess_coach/gateway/routes/narration.py for the contract.
  */
 async function fetchNarration(

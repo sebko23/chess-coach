@@ -114,3 +114,29 @@ def test_redactor_handles_args_substitution() -> None:
     redactor.filter(record)
     assert secret not in record.getMessage()
     assert "***REDACTED***" in record.getMessage()
+
+
+def test_production_logging_path_redacts_child_logger_secret(capsys) -> None:
+    """The gateway's _configure_logging path must redact secrets from child
+    loggers. A filter on the root logger alone does not run for records
+    emitted by child loggers, so this exercises the real handler wiring.
+    """
+    from chess_coach.gateway.app import _configure_logging
+
+    root = logging.getLogger()
+    old_handlers = root.handlers[:]
+    old_filters = root.filters[:]
+    old_level = root.level
+    try:
+        _configure_logging("INFO")
+        canary = "sk-canaryProductionPath1234567890"
+        logging.getLogger("chess_coach.test.child").error("request failed token=%s", canary)
+        for handler in root.handlers:
+            handler.flush()
+        captured = capsys.readouterr()
+        assert canary not in captured.err
+        assert "***REDACTED***" in captured.err
+    finally:
+        root.handlers[:] = old_handlers
+        root.filters[:] = old_filters
+        root.setLevel(old_level)

@@ -90,6 +90,8 @@ interface PracticePanelProps {
   handoffPgn?: string | null;
   handoffLoading?: boolean;
   handoffError?: string | null;
+  /** White-POV centipawns for the handed position, forwarded to narration. */
+  handoffEvalCp?: number | null;
 }
 
 function PracticePanel({
@@ -97,6 +99,7 @@ function PracticePanel({
   handoffPgn,
   handoffLoading = false,
   handoffError = null,
+  handoffEvalCp = null,
 }: PracticePanelProps = {}) {
   const { t } = useTranslation();
 
@@ -273,6 +276,7 @@ function PracticePanel({
       body: JSON.stringify({
         fen: practiceState.currentFen,
         move_san: practiceState.playedMove,
+        eval_cp: handoffEvalCp,
         game_phase: "opening",
         context: `Blunder review: the user played ${practiceState.playedMove} but the correct move was ${practiceState.answer}. Explain why the played move was a mistake.`,
       }),
@@ -289,6 +293,7 @@ function PracticePanel({
     practiceState.currentFen,
     practiceState.playedMove,
     practiceState.answer,
+    handoffEvalCp,
     backendBaseUrl,
     backendToken,
   ]);

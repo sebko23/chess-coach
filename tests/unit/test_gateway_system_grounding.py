@@ -174,9 +174,10 @@ class TestSystemHealthGrounding:
         )
         assert grounding_comp["status"] == "degraded"
         assert grounding_comp.get("message")
-        # The rollup must flip to `degraded` because the worst
-        # severity is now 1 (degraded), not 0 (ok).
-        assert d["status"] == "degraded"
+        assert "Dockerfile" not in grounding_comp["message"]
+        # narration_grounding is informational: an empty corpus is a
+        # supported feature state and must not degrade the gateway rollup.
+        assert d["status"] == "ok"
 
     async def test_existing_components_still_present(
         self, populated_grounding_client: httpx.AsyncClient,

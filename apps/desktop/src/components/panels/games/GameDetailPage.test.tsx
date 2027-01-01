@@ -105,7 +105,7 @@ describe("GameDetailPage critical-moment actions (PR-B3)", () => {
     // Drill the blunderer's own move: the position BEFORE 1. e4, White to move.
     expect(navigateMock).toHaveBeenCalledWith({
       to: "/practice",
-      search: { fen: FEN_BEFORE_E4, gameId: "game-1" },
+      search: { fen: FEN_BEFORE_E4, gameId: "game-1", evalCp: 20 },
     });
   });
 

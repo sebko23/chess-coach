@@ -38,7 +38,7 @@ GroundingSizeFn = Callable[[], int | None]
 #: are listed in ``components`` so the GUI can show a setup pill, but they
 #: do not flip the overall rollup — which stays the worst-of over the
 #: components that must work for the gateway to do its job.
-_INFORMATIONAL_COMPONENTS = frozenset({"llm", "qdrant"})
+_INFORMATIONAL_COMPONENTS = frozenset({"llm", "qdrant", "narration_grounding"})
 
 
 def _check_storage(sqlite_path: Path) -> tuple[str, str | None]:
@@ -262,8 +262,7 @@ def build_system_router(
                 grounding_message = (
                     "narrative grounding corpus is empty (0 entries); "
                     "narration will run without FEN-based grounding. "
-                    "Check that the corpus directory is shipped via "
-                    "Dockerfile COPY and contains valid entries."
+                    "Install a grounding corpus containing valid entries to enable it."
                 )
             components.append(
                 HealthCheckComponent(

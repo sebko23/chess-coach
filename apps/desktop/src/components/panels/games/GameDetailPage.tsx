@@ -48,6 +48,8 @@ interface CriticalMoment {
   fen: string;
   /** Position before the move — used by the Practice handoff so the drill asks the mover to play their own move. */
   practiceFen: string;
+  /** White-POV centipawns of the position before the move (the Practice FEN). */
+  practiceEvalCp: number | null;
   move_san: string | null;
   classification: string;
   score_cp: number | null;
@@ -96,10 +98,16 @@ const GameDetailPage: FC = () => {
       const fen = fens[point.ply];
       const practiceFen = point.ply > 0 ? fens[point.ply - 1] : undefined;
       if (!fen || !practiceFen) continue;
+      const practicePoint = evalPoints.find((p) => p.ply === point.ply - 1);
+      const practiceEvalCp =
+        practicePoint && (practicePoint.score_cp != null || practicePoint.score_mate != null)
+          ? wireScoreToWhitePov(practicePoint)
+          : null;
       rows.push({
         ply: point.ply,
         fen,
         practiceFen,
+        practiceEvalCp,
         move_san: point.move_san ?? null,
         classification,
         score_cp: point.score_cp ?? null,
@@ -343,7 +351,11 @@ const GameDetailPage: FC = () => {
                           onClick={() =>
                             navigate({
                               to: "/practice",
-                              search: { fen: b.practiceFen, gameId },
+                              search: {
+                                fen: b.practiceFen,
+                                gameId,
+                                evalCp: b.practiceEvalCp ?? undefined,
+                              },
                             })
                           }
                         >

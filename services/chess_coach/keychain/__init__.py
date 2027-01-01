@@ -52,6 +52,9 @@ def get_secret(name: str, *, dev_fallback: bool = True) -> str | None:
         value = keyring.get_password(SERVICE_NAME, name)
         if value is not None:
             return cast("str | None", value)
+    except ImportError as exc:
+        # keyring extra is not installed; treat like an unavailable backend.
+        logger.warning("keyring backend unavailable: %s", exc)
     except keyring.errors.KeyringError as exc:
         # Backend unavailable (no Secret Service on Linux CI, etc.).
         # Log and fall through to the env-var fallback.
@@ -84,6 +87,9 @@ def set_secret(name: str, value: str) -> bool:
         import keyring
 
         keyring.set_password(SERVICE_NAME, name, value)
+    except ImportError as exc:
+        logger.warning("keyring backend unavailable for set_secret: %s", exc)
+        return False
     except keyring.errors.KeyringError as exc:
         # Backend unavailable (no Secret Service on Linux CI, etc.).
         # The write didn't happen; the caller can detect this via
@@ -106,6 +112,9 @@ def delete_secret(name: str) -> bool:
         import keyring
 
         keyring.delete_password(SERVICE_NAME, name)
+    except ImportError as exc:
+        logger.warning("keyring backend unavailable for delete_secret: %s", exc)
+        return False
     except keyring.errors.PasswordDeleteError:
         # Missing key is not an error (idempotent delete).
         pass
