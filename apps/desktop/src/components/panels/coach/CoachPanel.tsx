@@ -47,11 +47,7 @@ import { toDisplayEvalPoint, wireScoreToWhitePov, type WireEvalPoint } from "@/u
 import { commands } from "@/bindings";
 import { startBundledBackend } from "@/utils/sidecar";
 import { parseHandoff } from "@/utils/handoff";
-import {
-  narrationTrust,
-  OPENROUTER_EGRESS_NOTICE,
-  showsOpenRouterEgress,
-} from "@/utils/narrationTrust";
+import { egressNotice, narrationTrust, showsAiEgress } from "@/utils/narrationTrust";
 
 /**
  * Default FEN — used as fallback when no board tab is open.
@@ -281,9 +277,9 @@ function NarrationResultView({
           )}
         </Group>
 
-        {showsOpenRouterEgress(result) && (
+        {showsAiEgress(result) && (
           <Text size="xs" c="dimmed" mb="sm">
-            {OPENROUTER_EGRESS_NOTICE}
+            {egressNotice(result.destination_label)}
           </Text>
         )}
 
@@ -608,8 +604,8 @@ export default function CoachPanel() {
         <ConnectionStatus />
 
         <Text size="xs" c="dimmed">
-          Optional AI narration sends this position and engine analysis to OpenRouter. Engine-only
-          analysis stays local.
+          Optional AI narration sends this position and engine analysis to the provider chosen in
+          Settings → AI / Models. Engine-only analysis stays local.
         </Text>
 
         {loading && (

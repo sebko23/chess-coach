@@ -44,6 +44,8 @@ export interface NarrationResult {
     source?: string;
     /** True when the backend validated an LLM narration against engine data. */
     grounded?: boolean;
+    /** Backend-supplied egress destination of the active AI narrator. */
+    destination_label?: string | null;
 }
 
 /** One blunder/mistake/inaccuracy record from the backend. */

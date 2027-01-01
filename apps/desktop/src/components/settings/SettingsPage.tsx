@@ -23,6 +23,7 @@ import {
   IconKeyboard,
   IconMouse,
   IconReload,
+  IconRobot,
   IconSearch,
   IconShield,
   IconVolume,
@@ -66,6 +67,7 @@ import BoardSelect from "./BoardSelect";
 import ColorControl from "./ColorControl";
 import FontSizeSlider from "./FontSizeSlider";
 import KeybindInput from "./KeybindInput";
+import LlmModelsTab from "./LlmModelsTab";
 import PiecesSelect from "./PiecesSelect";
 import RepertoireMinGamesSetting from "./RepertoireMinGamesSetting";
 import classes from "./SettingsPage.module.css";
@@ -840,6 +842,9 @@ export default function Page() {
             <Tabs.Tab value="privacy" leftSection={<IconShield size="1rem" />}>
               {t("Settings.Privacy")}
             </Tabs.Tab>
+            <Tabs.Tab value="ai-models" leftSection={<IconRobot size="1rem" />}>
+              AI / Models
+            </Tabs.Tab>
             <Tabs.Tab value="beta" leftSection={<IconFlask size="1rem" />}>
               Beta
             </Tabs.Tab>
@@ -964,6 +969,10 @@ export default function Page() {
                     {t("Settings.Privacy.Desc")}
                   </Text>
                   {renderCategorySettings("privacy")}
+                </Tabs.Panel>
+
+                <Tabs.Panel value="ai-models">
+                  <LlmModelsTab />
                 </Tabs.Panel>
 
                 <Tabs.Panel value="beta">

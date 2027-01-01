@@ -40,6 +40,8 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from chess_coach.engine_orch.pool import EnginePool, EngineSpec  # noqa: E402
 from chess_coach.kb.pipeline import index_positions  # noqa: E402
+from chess_coach.llm_router.profiles import LLMSettingsService  # noqa: E402
+from chess_coach.llm_router.router import LLMRouter  # noqa: E402
 from chess_coach.log_redaction import install_default_redaction  # noqa: E402
 from chess_coach.narration import NarrationPipeline  # noqa: E402
 from chess_coach.narration.grounding import (  # noqa: E402
@@ -62,6 +64,7 @@ from .routes import (  # noqa: E402
     game_router,
     kb_router,
     lichess_import_router,
+    llm_settings_router,
     narration_router,
     pdf_ingest_router,
     pgn_import_router,
@@ -219,8 +222,13 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
             _gold_version,
             _gold_version,
         )
+    _llm_settings = getattr(app.state, "llm_settings", None)
+    _narration_router = (
+        LLMRouter(settings=_llm_settings) if _llm_settings is not None else LLMRouter()
+    )
     app.state.narration_pipeline = NarrationPipeline(
         grounding=_grounding_index,
+        router=_narration_router,
     )
     # 1d. Memory KB store — eager init, index positions from SQLite
     _kb_t0 = time.time()
@@ -286,7 +294,9 @@ async def _request_id_middleware(
     return response
 
 
-def create_app(settings: GatewaySettings | None = None) -> FastAPI:
+def create_app(
+    settings: GatewaySettings | None = None, *, dev_secrets: bool = False
+) -> FastAPI:
     settings = settings or GatewaySettings()
     _configure_logging(settings.log_level)
 
@@ -303,6 +313,9 @@ def create_app(settings: GatewaySettings | None = None) -> FastAPI:
     app.state.gateway = GatewayState(
         settings=settings,
         started_at=time.monotonic(),
+    )
+    app.state.llm_settings = LLMSettingsService(
+        settings.sqlite_path, dev_secrets=dev_secrets
     )
 
     install_exception_handlers(app)
@@ -324,7 +337,7 @@ def create_app(settings: GatewaySettings | None = None) -> FastAPI:
             "https://tauri.localhost",
         ],
         allow_credentials=True,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
     )
 
@@ -362,6 +375,7 @@ def create_app(settings: GatewaySettings | None = None) -> FastAPI:
 
     app.include_router(engines_router)
     app.include_router(analysis_router)
+    app.include_router(llm_settings_router)
     app.include_router(narration_router)
 
     app.include_router(training_router)

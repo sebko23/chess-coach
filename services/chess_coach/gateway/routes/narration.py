@@ -43,6 +43,16 @@ def _pipeline(request: Request) -> Any:
     return request.app.state.narration_pipeline
 
 
+def _destination_label(request: Request) -> str | None:
+    service = getattr(request.app.state, "llm_settings", None)
+    if service is None:
+        return None
+    try:
+        return str(service.destination_label_for_active())
+    except Exception:  # noqa: BLE001 — response metadata must not fail narration
+        return None
+
+
 def _fallback_narration(move_san: str | None, eval_cp: int | None) -> str:
     """Deterministic text for a request the LLM could not answer.
 
@@ -137,6 +147,7 @@ async def explain_position(
     db_path: str = Depends(_db_path),
     pipeline: Any = Depends(_pipeline),
     engine_pool: Any = Depends(_engine_pool),
+    destination_label: str | None = Depends(_destination_label),
 ) -> NarrationResponse:
     """Generate grounded coaching commentary for a chess position."""
     narration_id = str(uuid.uuid4())
@@ -340,4 +351,5 @@ async def explain_position(
         depth_reached=depth_reached_value,
         best_move=best_move_value,
         corpus_entry_id=output.corpus_entry_id,
+        destination_label=destination_label,
     )

@@ -35,6 +35,16 @@ logger = logging.getLogger(__name__)
 SERVICE_NAME = "chess-coach"
 
 
+def _register_for_redaction(value: str) -> None:
+    """Register an exact secret value with the log redactor (best effort)."""
+    try:
+        from chess_coach.log_redaction import register_redaction_secret
+
+        register_redaction_secret(value)
+    except Exception:  # noqa: BLE001, S110 — redaction registration must never break reads
+        pass
+
+
 def get_secret(name: str, *, dev_fallback: bool = True) -> str | None:
     """Read a secret from the OS-native keychain.
 
@@ -53,6 +63,7 @@ def get_secret(name: str, *, dev_fallback: bool = True) -> str | None:
 
         value = keyring.get_password(SERVICE_NAME, name)
         if value is not None:
+            _register_for_redaction(value)
             return cast("str | None", value)
     except ImportError as exc:
         # keyring extra is not installed; treat like an unavailable backend.
@@ -71,6 +82,7 @@ def get_secret(name: str, *, dev_fallback: bool = True) -> str | None:
                 "the keyring path (dev_fallback=False).",
                 name,
             )
+            _register_for_redaction(env_value)
             return env_value
     return None
 
@@ -89,6 +101,7 @@ def set_secret(name: str, value: str) -> bool:
         import keyring
 
         keyring.set_password(SERVICE_NAME, name, value)
+        _register_for_redaction(value)
     except ImportError as exc:
         logger.warning("keyring backend unavailable for set_secret: %s", exc)
         return False

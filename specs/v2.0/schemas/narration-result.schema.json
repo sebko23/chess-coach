@@ -42,6 +42,19 @@
       "description": "Max engine depth reached. Populated only when narration is engine-backed; None for template/LLM-only paths.",
       "title": "Depth Reached"
     },
+    "destination_label": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Human-readable destination of the active AI narrator, e.g. 'OpenRouter (openrouter.ai)' or 'Ollama (local 127.0.0.1:11434)'. Used by the UI egress notice; None for legacy responses.",
+      "title": "Destination Label"
+    },
     "fen": {
       "description": "Position that was analysed",
       "title": "Fen",

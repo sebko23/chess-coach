@@ -252,7 +252,7 @@
       },
       "role": "response",
       "schema": "narration-result",
-      "schema_sha256": "3220dec50225feedf131b164648652074d89f0a115f48b864f24d265498b4951"
+      "schema_sha256": "7196e43585f919f9da7b04281ae8f52431466849d321e874fb8f3eb4107f70d4"
     },
     {
       "assertions": [
@@ -286,7 +286,7 @@
         "type": "event"
       },
       "schema": "ws-envelope",
-      "schema_sha256": "bf848644c518cf1d72f440cab57a4a94aa337a55a28c2c0af2644a6efdbe00b6",
+      "schema_sha256": "ce36daa013d70aba8352c5d7eb39704bd8805507983c03d063aba1f53d89f9b7",
       "subscribe_frame": {
         "correlation_id": "corr-0001",
         "id": "00000000-0000-7000-8000-000000000001",
@@ -336,7 +336,7 @@
         "type": "event"
       },
       "schema": "ws-envelope",
-      "schema_sha256": "bf848644c518cf1d72f440cab57a4a94aa337a55a28c2c0af2644a6efdbe00b6",
+      "schema_sha256": "ce36daa013d70aba8352c5d7eb39704bd8805507983c03d063aba1f53d89f9b7",
       "subscribe_frame": {
         "correlation_id": "corr-0001",
         "id": "00000000-0000-7000-8000-000000000001",

@@ -106,6 +106,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/settings/llm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Llm Settings */
+        get: operations["get_llm_settings_v1_settings_llm_get"];
+        /** Put Llm Settings */
+        put: operations["put_llm_settings_v1_settings_llm_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/llm/profiles/{profile_id}/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Llm Key */
+        put: operations["put_llm_key_v1_settings_llm_profiles__profile_id__key_put"];
+        post?: never;
+        /** Delete Llm Key */
+        delete: operations["delete_llm_key_v1_settings_llm_profiles__profile_id__key_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/llm/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Llm Connection */
+        post: operations["test_llm_connection_v1_settings_llm_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/settings/llm/profiles/{profile_id}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** List Llm Models */
+        post: operations["list_llm_models_v1_settings_llm_profiles__profile_id__models_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/narration/explain": {
         parameters: {
             query?: never;
@@ -1131,6 +1201,41 @@ export interface components {
              */
             limit: number;
         };
+        /** KeySetRequest */
+        KeySetRequest: {
+            /** Api Key */
+            api_key: string;
+        };
+        /** LLMProfileUpdate */
+        LLMProfileUpdate: {
+            /** Id */
+            id: string;
+            /** Label */
+            label?: string | null;
+            /** Base Url */
+            base_url: string;
+            /** Primary Model */
+            primary_model: string;
+            /** Fallback Model */
+            fallback_model?: string | null;
+            /**
+             * Timeout S
+             * @default 60
+             */
+            timeout_s: number;
+            /**
+             * Insecure Http
+             * @default false
+             */
+            insecure_http: boolean;
+        };
+        /** LLMUpdateRequest */
+        LLMUpdateRequest: {
+            /** Active Profile Id */
+            active_profile_id?: string | null;
+            /** Profiles */
+            profiles?: components["schemas"]["LLMProfileUpdate"][];
+        };
         /** LichessImportRequest */
         LichessImportRequest: {
             /** Username */
@@ -1325,6 +1430,11 @@ export interface components {
              * @description The v2 narrative corpus entry (NG-v2-NNNN) whose narrative_explanation grounded this narration. None when no FEN match in the corpus.
              */
             corpus_entry_id?: string | null;
+            /**
+             * Destination Label
+             * @description Human-readable destination of the active AI narrator, e.g. 'OpenRouter (openrouter.ai)' or 'Ollama (local 127.0.0.1:11434)'. Used by the UI egress notice; None for legacy responses.
+             */
+            destination_label?: string | null;
             /** Narration Id */
             narration_id: string;
             /** Grounded */
@@ -1712,6 +1822,11 @@ export interface components {
                 [key: string]: string;
             };
         };
+        /** TestRequest */
+        TestRequest: {
+            /** Profile Id */
+            profile_id?: string | null;
+        };
         /** TrainingScheduleResponse */
         TrainingScheduleResponse: {
             /** Player Name */
@@ -1955,6 +2070,212 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_llm_settings_v1_settings_llm_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_llm_settings_v1_settings_llm_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LLMUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_llm_key_v1_settings_llm_profiles__profile_id__key_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeySetRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_llm_key_v1_settings_llm_profiles__profile_id__key_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_llm_connection_v1_settings_llm_test_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_llm_models_v1_settings_llm_profiles__profile_id__models_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string | null;
+            };
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

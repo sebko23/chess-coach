@@ -12,6 +12,7 @@ from .eval_verifier import router as eval_verifier_router  # BBF-64
 from .game_routes import router as game_router
 from .kb import kb_router
 from .lichess_import import router as lichess_import_router
+from .llm_settings import router as llm_settings_router
 from .narration import router as narration_router
 from .pdf_ingest import router as pdf_ingest_router
 from .pgn_import import router as pgn_import_router
@@ -40,6 +41,7 @@ __all__ = [
     "training_router",
     "pdf_ingest_router",
     "lichess_import_router",
+    "llm_settings_router",
     "repertoire_recommendations_router",
     "profile_analysis_router",
     "training_planner_router",

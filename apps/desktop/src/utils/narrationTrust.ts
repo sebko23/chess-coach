@@ -43,13 +43,19 @@ export function narrationTrust(
     return { kind: "unknown", label: "Provenance unknown", color: "orange" };
 }
 
-/** Whether a narration result must carry the OpenRouter egress notice. */
-export function showsOpenRouterEgress(result: Pick<NarrationResult, "source">): boolean {
+/** Whether a narration result must carry the AI egress notice. */
+export function showsAiEgress(result: Pick<NarrationResult, "source">): boolean {
     return result.source !== "template";
 }
 
-/** One-line egress notice shown with any AI narration (OpenRouter call). */
-export const OPENROUTER_EGRESS_NOTICE = "Sends this position and engine analysis to OpenRouter.";
+/**
+ * One-line egress notice for AI narration using the backend-supplied
+ * destination label (or a neutral fallback when an older response lacks it).
+ */
+export function egressNotice(destinationLabel?: string | null): string {
+    const label = destinationLabel?.trim() || "the configured AI provider";
+    return `Sends this position and engine analysis to ${label}.`;
+}
 
 /** One-line egress notice shown on the experimental PDF ingest page. */
 export const CHESSVISION_EGRESS_NOTICE = "Experimental: sends page images to chessvision.ai.";
