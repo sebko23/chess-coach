@@ -142,3 +142,11 @@ class NarrationResponse(BaseModel):
             "None when no FEN match in the corpus."
         ),
     )
+    destination_label: str | None = Field(
+        default=None,
+        description=(
+            "Human-readable destination of the active AI narrator, e.g. "
+            "'OpenRouter (openrouter.ai)' or 'Ollama (local 127.0.0.1:11434)'. "
+            "Used by the UI egress notice; None for legacy responses."
+        ),
+    )

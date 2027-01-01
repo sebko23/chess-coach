@@ -12,7 +12,7 @@ import sqlite3
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, cast
 from urllib.parse import urlsplit
 
 import httpx
@@ -97,6 +97,23 @@ def _llm_key_configured() -> bool:
     except Exception:  # noqa: BLE001 - keyring backend may be unavailable
         key_from_keyring = False
     return key_from_keyring or bool(os.environ.get("OPENROUTER_API_KEY"))
+
+
+def _llm_health(request: Request) -> tuple[str, str | None]:
+    """LLM component health from the active profile (presence only, no key)."""
+    service = getattr(request.app.state, "llm_settings", None)
+    if service is not None:
+        try:
+            return cast("tuple[str, str | None]", service.health())
+        except Exception:  # noqa: BLE001, S110 - a probe must never fail the request
+            pass
+    configured = _llm_key_configured()
+    if configured:
+        return "ok", None
+    return (
+        "degraded",
+        "No OpenRouter key set; narration uses engine-only fallback",
+    )
 
 
 def _display_endpoint(qdrant_url: str) -> str:
@@ -211,7 +228,7 @@ def build_system_router(
         engine_status, engine_message = _check_engine(
             getattr(request.app.state, "engine_pool", None)
         )
-        llm_configured = _llm_key_configured()
+        llm_status, llm_message = _llm_health(request)
         qdrant_status, qdrant_message = await _check_qdrant(
             settings.qdrant_url, settings.qdrant_api_key
         )
@@ -230,12 +247,8 @@ def build_system_router(
             ),
             HealthCheckComponent(
                 name="llm",
-                status="ok" if llm_configured else "degraded",
-                message=(
-                    None
-                    if llm_configured
-                    else "No OpenRouter key set; narration uses engine-only fallback"
-                ),
+                status=llm_status,  # type: ignore[arg-type]
+                message=llm_message,
             ),
             HealthCheckComponent(
                 name="qdrant",

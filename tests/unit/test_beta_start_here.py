@@ -21,7 +21,7 @@ BETA_RELEASE = REPO_ROOT / ".github" / "workflows" / "beta-release.yml"
 DESKTOP = REPO_ROOT / "apps" / "desktop"
 # Bump this with each beta release; the guide must point at the artifact being
 # cut, not at a superseded tag. The URL exists once the tag is pushed.
-CURRENT_BETA_TAG = "v0.1.0-beta.5"
+CURRENT_BETA_TAG = "v0.1.0-beta.6"
 
 
 def _guide() -> str:
@@ -51,7 +51,8 @@ def test_guide_covers_every_owner_criterion() -> None:
         "stockfishchess.org",
         "CHESS_COACH_STOCKFISH_PATH",
         "Engine-only",
-        # Optional AI key + egress
+        # Optional AI setup pointer + egress
+        "Settings → AI / Models",
         "OPENROUTER_API_KEY",
         "OpenRouter",
         "chessvision.ai",

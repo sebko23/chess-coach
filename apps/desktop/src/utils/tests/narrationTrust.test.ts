@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import {
     CHESSVISION_EGRESS_NOTICE,
+    egressNotice,
     narrationTrust,
-    OPENROUTER_EGRESS_NOTICE,
-    showsOpenRouterEgress,
+    showsAiEgress,
 } from "@/utils/narrationTrust";
 
 describe("narrationTrust badge (PR-B3)", () => {
@@ -34,14 +34,21 @@ describe("narrationTrust badge (PR-B3)", () => {
     });
 
     test("the egress notice shows unless provenance is template", () => {
-        expect(showsOpenRouterEgress({ source: "template" })).toBe(false);
-        expect(showsOpenRouterEgress({ source: "llm" })).toBe(true);
-        expect(showsOpenRouterEgress({})).toBe(true);
-        expect(showsOpenRouterEgress({ source: "strange" })).toBe(true);
+        expect(showsAiEgress({ source: "template" })).toBe(false);
+        expect(showsAiEgress({ source: "llm" })).toBe(true);
+        expect(showsAiEgress({})).toBe(true);
+        expect(showsAiEgress({ source: "strange" })).toBe(true);
     });
 
-    test("egress notices name the external service", () => {
-        expect(OPENROUTER_EGRESS_NOTICE).toContain("OpenRouter");
+    test("egress notices name the configured destination dynamically", () => {
+        expect(egressNotice("OpenRouter (openrouter.ai)")).toContain("OpenRouter (openrouter.ai)");
+        const custom = egressNotice("Ollama (local 127.0.0.1:11434)");
+        expect(custom).toContain("Ollama (local 127.0.0.1:11434)");
+        expect(custom).not.toContain("OpenRouter");
+        expect(egressNotice(null)).toBe(
+            "Sends this position and engine analysis to the configured AI provider.",
+        );
+        expect(egressNotice(null)).not.toContain("OpenRouter");
         expect(CHESSVISION_EGRESS_NOTICE).toContain("chessvision.ai");
     });
 });

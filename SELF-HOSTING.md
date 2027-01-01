@@ -214,6 +214,38 @@ broken.
 Mounting the directory is preferable, because then the re-read on a rejected
 request finds the current token by itself.
 
+### 3.3 AI providers and API keys
+
+AI narration is optional; engine-only analysis works with no provider or key.
+Configure providers in the desktop app under **Settings → AI / Models**.
+
+| Preset | Default base URL | Key notes |
+|---|---|---|
+| OpenRouter (default) | `https://openrouter.ai/api/v1` | Legacy keyring ref `OPENROUTER_API_KEY`; defaults `z-ai/glm-5.2` / `z-ai/glm-4.5-air` |
+| OpenAI | `https://api.openai.com/v1` | `sk-…` |
+| Anthropic (Claude) | `https://api.anthropic.com/v1/` | `sk-ant-…`; OpenAI-compatible endpoint — plain chat and `/models` only |
+| Google Gemini | `https://generativelanguage.googleapis.com/v1beta/openai/` | Non-`sk-` key (for example `AIza…`); beta compatibility layer |
+| MiniMax | `https://api.minimax.io/v1` | Global endpoint; for the US endpoint set the base URL to `https://api-us.minimax.io/v1` |
+| Ollama (local) | `http://localhost:11434/v1` | Loopback; key optional |
+| LM Studio (local) | `http://localhost:1234/v1` | Loopback; key optional |
+| Custom OpenAI-compatible | user supplied | `https://` required for remote hosts; `http://` only for loopback or an explicit insecure opt-in |
+
+Keys entered in the UI are stored in the OS keyring (service `chess-coach`),
+one entry per profile (`OPENROUTER_API_KEY` for OpenRouter, `llm_key:<id>` for
+the others). They are never written to SQLite, `localStorage`, logs, or the
+diagnostic bundle. The legacy `OPENROUTER_API_KEY` environment variable still
+fills the OpenRouter preset when no keyring entry exists (a warning and UI
+migration hint are shown); non-OpenRouter environment variables are ignored
+unless the gateway is started with `--dev-secrets` (dev-only
+`CHESS_COACH_LLM_KEY_<PROFILE>`). Beta-3 will require `--dev-secrets` for all
+environment fallbacks.
+
+Primary and fallback models belong to the same profile/base URL, so narration
+never falls back silently to a different provider origin. Redirects are not
+followed, including `https`→`http` redirects and cross-host redirects.
+Changing the active profile, model, or key takes effect without restarting the
+gateway.
+
 ---
 
 ## 4. What the limits are

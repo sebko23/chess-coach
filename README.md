@@ -9,9 +9,9 @@ for your chess games. The backend does no pre-compute; analyses are computed
 lazily on first view and cached in the local SQLite DB.
 
 **What leaves your machine:** nothing by default. Optional AI narration sends
-the position and engine data to OpenRouter only when you configure a key;
-experimental PDF OCR sends page images to chessvision.ai; Stockfish is a
-binary you install yourself (it is not bundled).
+the position and engine data to the provider you configure in Settings → AI /
+Models (OpenRouter by default); experimental PDF OCR sends page images to
+chessvision.ai; Stockfish is a binary you install yourself (it is not bundled).
 
 ## Who is this for?
 

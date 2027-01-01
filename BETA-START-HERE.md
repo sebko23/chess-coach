@@ -3,12 +3,12 @@
 For Beta-1 testers on Windows 10/11. Setup: 5–10 minutes.
 
 **What this beta tests:** import a PGN → see the evaluation graph and blunders →
-read an explanation. Engine analysis is free, with no account or API key; AI
+read an explanation. Engine analysis is free with no account or key; AI
 narration is optional.
 
 ## 1. Download and verify
 
-Open `https://github.com/sebko23/chess-coach/releases/tag/v0.1.0-beta.5` and
+Open `https://github.com/sebko23/chess-coach/releases/tag/v0.1.0-beta.6` and
 download the MSI (**recommended**), the NSIS setup, and `SHA256SUMS.txt`. In
 PowerShell, compare each installer's hash with its line in `SHA256SUMS.txt`:
 
@@ -49,23 +49,19 @@ cannot run.
 **Engine-only works with no key:** the explanation comes from local Stockfish
 analysis and shows an **Engine-only** badge.
 
-For AI narration, get an OpenRouter API key, run this, and restart CHESS COACH:
-
-```
-setx OPENROUTER_API_KEY "sk-or-..."
-```
-
-Stored in your user environment; clear with `setx OPENROUTER_API_KEY ""`.
-When you request narration, an egress notice appears and the current position
-plus engine analysis is sent to **OpenRouter**; results are labelled AI
-Explanation (engine-grounded) or AI Explanation (unverified).
+To enable AI narration, open **Settings → AI / Models**, choose a provider
+(OpenRouter, OpenAI, Anthropic, Google, MiniMax, Ollama, LM Studio, or custom),
+pick a model, save its API key. Keys go to the OS keyring, never SQLite or
+logs; legacy `OPENROUTER_API_KEY` still works for OpenRouter. An egress notice
+names the destination; the position and engine analysis go there.
+Local Ollama/LM Studio keeps everything on your PC.
 
 ## 4. Five-minute first test
 
 1. Launch CHESS COACH. If a "Backend offline" banner appears, click **Start the
    bundled backend**.
 2. Download the sample game from
-   `https://raw.githubusercontent.com/sebko23/chess-coach/v0.1.0-beta.5/samples/beta-sample-game.pgn`
+   `https://raw.githubusercontent.com/sebko23/chess-coach/v0.1.0-beta.6/samples/beta-sample-game.pgn`
    (filename `beta-sample-game.pgn`).
 3. Sidebar **Games → Import PGN**; choose the file ("Imported 1 game, 20
    positions").
@@ -82,34 +78,34 @@ Explanation (engine-grounded) or AI Explanation (unverified).
 ## 5. Privacy and network use
 
 Local by default: games, analysis and settings stay on your PC. **There is no
-telemetry** — no analytics, crash reporting or usage tracking. The app is **not
-fully offline** when you use these optional features:
+telemetry** — no analytics, crash or usage tracking. The app is **not fully
+offline** with these optional features:
 
 | Action | What leaves your PC | Destination | When |
 |---|---|---|---|
-| AI narration | current position + engine analysis | OpenRouter | only with a key, on request |
-| Experimental PDF import | page images | chessvision.ai | only if you enable Settings → Beta → Show experimental features and upload a PDF |
+| AI narration | current position + engine analysis | provider chosen in Settings → AI / Models | only with a key, on request |
+| Experimental PDF import | page images | chessvision.ai | only if you enable experimental features and upload a PDF |
 
 ## 6. Feedback, diagnostics, uninstall and reset
 
 - **Copy Diagnostic Bundle:** **Settings → Diagnostics → Copy Diagnostic
-  Bundle** copies plain text with app version, OS, backend host/port/versions,
-  backend presence, and health status. It does **not** contain your API key,
-  session token, games, PGNs or database.
+  Bundle** copies plain text with app version, OS, backend host/port, health
+  status and backend presence. It does **not** contain your API key, session
+  token, games, PGNs or database.
 - **Feedback:** paste the bundle and a short note at
   `https://github.com/sebko23/chess-coach/issues`.
-- **Uninstall:** close CHESS COACH, then Windows Settings → Apps → Installed
-  apps → CHESS COACH → Uninstall.
+- **Uninstall:** close CHESS COACH, then Windows Settings → Apps → CHESS
+  COACH → Uninstall.
 - **Reset / wipe data:** close CHESS COACH and delete `%LOCALAPPDATA%\chess-coach`
   (games, analysis, backups); to also reset UI settings delete
   `%LOCALAPPDATA%\org.chesscoach.app`; if you set `CHESS_COACH_DATA_DIR`, delete
-  that folder instead. Reopen the app for a clean start.
+  that folder instead. Reopen for a clean start.
 
 ## 7. Licensing and source
 
 The **GUI is GPL-3.0-only** (a fork of en-croissant; full text in
 `apps/desktop/LICENSE`); the **backend is Apache-2.0**. The full map is
 `LICENSING.md`. Source for this exact build (GPL-3.0 section 6):
-`https://github.com/sebko23/chess-coach/tree/v0.1.0-beta.5`. Stockfish is a
+`https://github.com/sebko23/chess-coach/tree/v0.1.0-beta.6`. Stockfish is a
 separate GPL-3.0 program from its own official source. This beta ships no
 auto-updater; new builds are announced on the releases page.

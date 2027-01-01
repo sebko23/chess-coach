@@ -16,7 +16,11 @@ describe("buildDiagnosticBundle (PR-B3)", () => {
             health: {
                 status: "ok",
                 components: [
-                    { name: "llm", status: "degraded", message: "No OpenRouter key set" },
+                    {
+                        name: "llm",
+                        status: "degraded",
+                        message: "No API key configured; engine-only fallback",
+                    },
                     { name: "engine", status: "ok" },
                 ],
                 uptime_seconds: 12.5,

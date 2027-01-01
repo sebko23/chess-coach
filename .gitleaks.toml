@@ -66,6 +66,8 @@ targetRules = ["generic-api-key", "github-pat", "curl-auth-header"]
 paths = [
   # log_redaction test fixtures (PR #136 amend #2)
   '''tests/unit/test_log_redaction\.py''',
+  # Beta-2 PR-3 LLM settings test fixtures (synthetic non-secret canaries)
+  '''tests/unit/test_beta2_llm_choice\.py''',
   # devtoken123 dev fixture in docs + workflows + scripts (25 matches)
   '''docs/CHANGELOG\.md''',
   '''docs/REPO-READINESS\.md''',

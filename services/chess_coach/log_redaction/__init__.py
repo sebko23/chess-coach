@@ -22,19 +22,29 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
+from collections.abc import Iterable
 
 # Patterns we redact:
 #   - sk-... (OpenAI / OpenRouter / similar API key prefix)
+#   - sk-ant-..., sk-cp-... (Anthropic / MiniMax prefixes)
+#   - AIza... (Google API keys)
+#   - gsk_... (Groq keys)
 #   - ghp_... / gho_... / ghu_... / ghs_... (GitHub PAT prefixes)
 #   - lip_... (Lichess PAT prefix)
 #   - xai-... (xAI API key prefix)
+#   - URL userinfo (user:pass@) in provider errors
 #
 # The pattern is matched anywhere in the formatted log message.
 # We replace the secret with `***REDACTED***` to make redaction
 # visible (a literal `***` is more subtle and could be missed by
 # an operator scanning logs).
 _REDACT_PATTERNS = (
+    re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}"),
+    re.compile(r"sk-cp-[A-Za-z0-9_-]{20,}"),
     re.compile(r"sk-[A-Za-z0-9_-]{20,}"),
+    re.compile(r"AIza[A-Za-z0-9_-]{20,}"),
+    re.compile(r"gsk_[A-Za-z0-9]{20,}"),
     re.compile(r"ghp_[A-Za-z0-9]{20,}"),
     re.compile(r"gho_[A-Za-z0-9]{20,}"),
     re.compile(r"ghu_[A-Za-z0-9]{20,}"),
@@ -42,7 +52,11 @@ _REDACT_PATTERNS = (
     re.compile(r"lip_[A-Za-z0-9]{20,}"),
     re.compile(r"xai-[A-Za-z0-9_-]{20,}"),
 )
+_USERINFO_PATTERN = re.compile(r"(https?://)([^/\s:@]+):([^/\s@]+)@")
 _REDACTION = "***REDACTED***"
+_EXACT_LOCK = threading.Lock()
+_EXACT_SECRETS: set[str] = set()
+
 
 
 class SecretRedactionFilter(logging.Filter):
@@ -63,6 +77,14 @@ class SecretRedactionFilter(logging.Filter):
         except Exception:  # noqa: BLE001 — logging filter must never raise
             return True
         redacted = msg
+        with _EXACT_LOCK:
+            exact_values = sorted(
+                (s for s in _EXACT_SECRETS if s), key=len, reverse=True
+            )
+        for secret in exact_values:
+            if secret in redacted:
+                redacted = redacted.replace(secret, _REDACTION)
+        redacted = _USERINFO_PATTERN.sub(rf"\1{_REDACTION}@", redacted)
         for pattern in _REDACT_PATTERNS:
             redacted = pattern.sub(_REDACTION, redacted)
         if redacted != msg:
@@ -72,6 +94,27 @@ class SecretRedactionFilter(logging.Filter):
             record.msg = redacted
             record.args = ()
         return True  # always allow the record; we only mutate it
+
+
+def register_redaction_secret(value: str | None) -> None:
+    """Register an exact loaded secret value for redaction.
+
+    Exact-value redaction closes the gap for providers whose keys do not
+    match a known prefix (Google AIza..., custom bearer tokens). Values
+    shorter than 4 characters are ignored to avoid mangling ordinary text.
+    """
+    if not isinstance(value, str):
+        return
+    cleaned = value.strip()
+    if len(cleaned) < 4:
+        return
+    with _EXACT_LOCK:
+        _EXACT_SECRETS.add(cleaned)
+
+
+def register_redaction_secrets(values: Iterable[str | None]) -> None:
+    for value in values:
+        register_redaction_secret(value)
 
 
 def install_default_redaction() -> None:

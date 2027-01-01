@@ -57,7 +57,14 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 async def _run_async(settings: GatewaySettings, *, dev_secrets: bool = False) -> int:
-    app = create_app(settings)
+    app = create_app(settings, dev_secrets=dev_secrets)
+    if dev_secrets:
+        logger.warning(
+            "--dev-secrets active in runtime state: non-OpenRouter env fallback "
+            "(CHESS_COACH_LLM_KEY_<PROFILE>) is enabled for LLM profiles. "
+            "Legacy OPENROUTER_API_KEY env fallback remains enabled without the "
+            "flag per Beta-2 Option B until Beta-3."
+        )
     config = uvicorn.Config(
         app=app,
         host=settings.host,

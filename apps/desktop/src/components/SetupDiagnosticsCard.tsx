@@ -49,6 +49,7 @@ export default function SetupDiagnosticsCard() {
 
   const [health, setHealth] = useState<DiagnosticHealth | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
+  const [destinationLabel, setDestinationLabel] = useState<string | null>(null);
   const [sidecarPresent, setSidecarPresent] = useState<boolean | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -92,6 +93,29 @@ export default function SetupDiagnosticsCard() {
           setHealth(null);
           setHealthError(e instanceof Error ? e.message : String(e));
         }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [baseUrl, token]);
+
+  useEffect(() => {
+    if (!baseUrl || !token) {
+      setDestinationLabel(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`${baseUrl}/v1/settings/llm`, {
+      headers: { Authorization: `Bearer ${token}` } as HeadersInit,
+    })
+      .then(async (resp) =>
+        resp.ok ? ((await resp.json()) as { destination_label?: string }) : null,
+      )
+      .then((data) => {
+        if (!cancelled) setDestinationLabel(data?.destination_label ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setDestinationLabel(null);
       });
     return () => {
       cancelled = true;
@@ -165,14 +189,14 @@ export default function SetupDiagnosticsCard() {
 
         <Text size="sm">
           {llm && llm.status === "ok"
-            ? "AI narration is enabled: the OpenRouter key is configured. Narration is still validated against engine output."
+            ? `AI narration is enabled for ${destinationLabel ?? "the configured provider"}. Narration is still validated against engine output.`
             : "Engine-only mode works without any key: the Coach panel shows engine analysis and a deterministic explanation. AI narration is optional."}
         </Text>
         {!(llm && llm.status === "ok") && (
           <Text size="xs" c="dimmed">
-            To enable optional AI narration, set <Code>OPENROUTER_API_KEY</Code> in the OS keyring
-            (service <Code>chess-coach</Code>) or the environment, then restart the backend:{" "}
-            <Code>setx OPENROUTER_API_KEY sk-or-...</Code> on Windows.
+            To enable optional AI narration, open <Code>Settings → AI / Models</Code>, choose a
+            provider and model, and add an API key there. Keys are stored in the OS keyring; no
+            restart is needed.
           </Text>
         )}
 
