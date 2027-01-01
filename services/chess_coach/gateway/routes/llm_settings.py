@@ -5,7 +5,7 @@ contains a key, prefix, length, hash, or raw provider error body.
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -64,7 +64,7 @@ def _service(request: Request) -> LLMSettingsService:
                 "message": "LLM settings service is not ready.",
             },
         )
-    return service
+    return cast(LLMSettingsService, service)
 
 
 def _error(exc: Exception, *, status_code: int = 422) -> JSONResponse:

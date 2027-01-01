@@ -12,7 +12,7 @@ import sqlite3
 import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, cast
 from urllib.parse import urlsplit
 
 import httpx
@@ -104,7 +104,7 @@ def _llm_health(request: Request) -> tuple[str, str | None]:
     service = getattr(request.app.state, "llm_settings", None)
     if service is not None:
         try:
-            return service.health()
+            return cast("tuple[str, str | None]", service.health())
         except Exception:  # noqa: BLE001, S110 - a probe must never fail the request
             pass
     configured = _llm_key_configured()

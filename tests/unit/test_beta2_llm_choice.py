@@ -374,7 +374,7 @@ async def test_key_is_write_only_keyring_only_and_never_in_sqlite(
     migrated_settings, memory_keyring
 ) -> None:
     app = _app(migrated_settings)
-    secret = "AIzaCANARY-not-sk-1234567890abcdef"
+    secret = "fixture-canary-not-sk-value"
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
         r = await c.put(
@@ -415,14 +415,14 @@ async def test_keyring_unavailable_returns_structured_error_and_writes_nothing(
         try:
             r = await c.put(
                 "/v1/settings/llm/profiles/openai/key",
-                json={"api_key": "sk-test-12345678901234567890"},
+                json={"api_key": "test-key-fixture-value-1234"},
                 headers=AUTH,
             )
             assert r.status_code == 503, r.text
             detail = r.json()["detail"]
             assert detail["code"] == "keyring_unavailable"
             assert "No fallback" in detail["message"]
-            assert "sk-test" not in r.text
+            assert "test-key-fixture-value-1234" not in r.text
         finally:
             profiles_mod.set_secret = old_set
 
@@ -432,7 +432,7 @@ async def test_keyring_unavailable_returns_structured_error_and_writes_nothing(
         try:
             r2 = await c.put(
                 "/v1/settings/llm/profiles/openai/key",
-                json={"api_key": "sk-test-12345678901234567890"},
+                json={"api_key": "test-key-fixture-value-1234"},
                 headers=AUTH,
             )
             assert r2.status_code == 503, r2.text
@@ -446,8 +446,8 @@ async def test_keyring_unavailable_returns_structured_error_and_writes_nothing(
 async def test_option_b_env_fallback_and_non_openrouter_env_ignored(
     migrated_settings, memory_keyring, monkeypatch
 ) -> None:
-    monkeypatch.setenv("OPENROUTER_API_KEY", "AIzaLEGACYopenrouter-canary-123456")
-    monkeypatch.setenv("OPENAI_API_KEY", "AIzaIGNORED-openai-canary-123456")
+    monkeypatch.setenv("OPENROUTER_API_KEY", "fixture-legacy-openrouter")
+    monkeypatch.setenv("OPENAI_API_KEY", "fixture-ignored-openai")
     app = _app(migrated_settings)
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
@@ -460,7 +460,7 @@ async def test_option_b_env_fallback_and_non_openrouter_env_ignored(
 
     # Keyring entry wins over legacy env.
     memory_keyring.set_password(
-        "chess-coach", "OPENROUTER_API_KEY", "AIzaKEYRINGwins-canary-123456"
+        "chess-coach", "OPENROUTER_API_KEY", "fixture-keyring-openrouter"
     )
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=_app(migrated_settings)), base_url="http://test"
@@ -473,7 +473,7 @@ async def test_option_b_env_fallback_and_non_openrouter_env_ignored(
 async def test_dev_secrets_wires_non_openrouter_dev_env(
     migrated_settings, memory_keyring, monkeypatch
 ) -> None:
-    monkeypatch.setenv("CHESS_COACH_LLM_KEY_OPENAI", "AIzaDEVSECRET-key-1234567890")
+    monkeypatch.setenv("CHESS_COACH_LLM_KEY_OPENAI", "test-dev-fixture-1234")
     app_off = _app(migrated_settings, dev_secrets=False)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app_off), base_url="http://test"
@@ -714,7 +714,7 @@ def test_redirects_and_https_downgrade_disabled_on_client(
 async def test_provider_401_never_leaks_key_or_raw_error(
     migrated_settings, memory_keyring, fake_llm, capsys
 ) -> None:
-    canary = "AIzaPROVIDER-canary-1234567890abcdef"
+    canary = "fixture-provider-canary"
 
     def cb(method, path, headers, raw):
         return (
@@ -977,12 +977,12 @@ async def test_key_switch_invalidates_router_without_restart(
             }
         ],
     )
-    service.set_key("custom", "key-alpha-1234567890")
+    service.set_key("custom", "fixture-key-alpha")
     router = LLMRouter(settings=service)
     await router.complete([{"role": "user", "content": "hi"}])
-    service.set_key("custom", "key-beta-0987654321")
+    service.set_key("custom", "fixture-key-beta")
     await router.complete([{"role": "user", "content": "hi"}])
     auths = [req["headers"].get("authorization", "") for req in srv.requests]
-    assert any("key-alpha-1234567890" in auth for auth in auths)
-    assert any("key-beta-0987654321" in auth for auth in auths)
+    assert any("fixture-key-alpha" in auth for auth in auths)
+    assert any("fixture-key-beta" in auth for auth in auths)
     assert auths[0] != auths[-1]

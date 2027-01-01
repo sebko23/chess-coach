@@ -286,7 +286,7 @@
         "type": "event"
       },
       "schema": "ws-envelope",
-      "schema_sha256": "ce36daa013d70aba8352c5d7eb39704bd8805507983c03d063aba1f53d89f9b7",
+      "schema_sha256": "bf848644c518cf1d72f440cab57a4a94aa337a55a28c2c0af2644a6efdbe00b6",
       "subscribe_frame": {
         "correlation_id": "corr-0001",
         "id": "00000000-0000-7000-8000-000000000001",
@@ -336,7 +336,7 @@
         "type": "event"
       },
       "schema": "ws-envelope",
-      "schema_sha256": "ce36daa013d70aba8352c5d7eb39704bd8805507983c03d063aba1f53d89f9b7",
+      "schema_sha256": "bf848644c518cf1d72f440cab57a4a94aa337a55a28c2c0af2644a6efdbe00b6",
       "subscribe_frame": {
         "correlation_id": "corr-0001",
         "id": "00000000-0000-7000-8000-000000000001",

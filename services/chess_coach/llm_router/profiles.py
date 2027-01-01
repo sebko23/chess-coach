@@ -650,7 +650,7 @@ class LLMSettingsService:
 
     # ---- On-demand provider calls ----------------------------------
 
-    def _client(self, resolved: ResolvedLLM, *, timeout: float, max_retries: int = 0):
+    def _client(self, resolved: ResolvedLLM, *, timeout: float, max_retries: int = 0) -> Any:
         import httpx
         from openai import AsyncOpenAI
 
