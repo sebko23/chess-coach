@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -351,13 +352,23 @@ def list_versions(base_path: Path | None = None) -> list[str]:
 def _default_base_path() -> Path:
     """Locate the gold-set directory relative to this module.
 
-    Path resolution: this file lives at
+    Path resolution: in the source tree this file lives at
     libs/chess_coach/datasets/narrative_gold.py; the corpus lives
     at tests/gold/narrative/<version>/corpus.json. The relative
     path from this module is ../../../tests/gold/narrative/
     (3 ups: datasets -> chess_coach -> libs -> repo root, then
     into tests/gold/narrative/).
+
+    In a frozen PyInstaller binary the collected package lives at
+    <_MEIPASS>/chess_coach/datasets/narrative_gold.py, one level
+    shallower than the source tree, so parents[3] points at the
+    extraction parent (Temp) instead of the bundle root. The spec
+    bundles the corpus at <_MEIPASS>/tests/gold/narrative; resolve
+    against sys._MEIPASS there.
     """
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        return Path(meipass) / "tests" / "gold" / "narrative"
     return Path(__file__).resolve().parents[3] / "tests" / "gold" / "narrative"
 
 

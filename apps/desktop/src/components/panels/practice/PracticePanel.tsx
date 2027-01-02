@@ -243,10 +243,15 @@ function PracticePanel({
   const [blunderNarration, setBlunderNarration] = useState<string | null>(null);
   const [blunderNarrationLoading, setBlunderNarrationLoading] = useState(false);
   const [blunderNarrationError, setBlunderNarrationError] = useState<string | null>(null);
+  // Idempotence guard for the wrong-move narration: a descriptor refresh or
+  // token/URL atom churn must not re-POST the same wrong move. Cleared when
+  // the phase leaves "incorrect" (including the 500 ms auto-advance).
+  const lastNarrationKeyRef = useRef<string | null>(null);
 
   // Narration fetch effect: fires when user makes a wrong move
   useEffect(() => {
     if (practiceState.phase !== "incorrect") {
+      lastNarrationKeyRef.current = null;
       setBlunderNarration(null);
       setBlunderNarrationError(null);
       return;
@@ -261,6 +266,14 @@ function PracticePanel({
       setBlunderNarrationError("Backend descriptor not loaded");
       return;
     }
+    const requestKey = [
+      practiceState.currentFen,
+      practiceState.playedMove,
+      practiceState.answer,
+      handoffEvalCp ?? "null",
+    ].join(" ");
+    if (lastNarrationKeyRef.current === requestKey) return;
+    lastNarrationKeyRef.current = requestKey;
     const baseUrl = backendBaseUrl;
     const token = backendToken;
 
