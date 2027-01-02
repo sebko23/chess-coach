@@ -77,6 +77,12 @@ import { backendBaseUrlAtom, backendTokenAtom } from "@/state/atoms/coach";
 import { getTabFile, getTabGameNumber } from "@/utils/tabs";
 import { parsePGN } from "@/utils/chess";
 import { findFen, getNodeAtPath } from "@/utils/treeReducer";
+import {
+  egressNotice,
+  narrationTrust,
+  renderNarration,
+  showsAiEgress,
+} from "@/utils/narrationTrust";
 import RepertoireInfo from "./RepertoireInfo";
 
 function fenInTree(fen: string, root: Parameters<typeof findFen>[1]): boolean {
@@ -84,6 +90,13 @@ function fenInTree(fen: string, root: Parameters<typeof findFen>[1]): boolean {
   // [], so test the root explicitly.
   return root.fen === fen || findFen(fen, root).length > 0;
 }
+
+type BlunderNarration = {
+  narration: string;
+  source?: string;
+  grounded?: boolean;
+  destination_label?: string | null;
+};
 
 interface PracticePanelProps {
   handoffFen?: string | null;
@@ -240,7 +253,7 @@ function PracticePanel({
   // Local narration state for blunder review (transient per-card)
   const backendBaseUrl = useAtomValue(backendBaseUrlAtom);
   const backendToken = useAtomValue(backendTokenAtom);
-  const [blunderNarration, setBlunderNarration] = useState<string | null>(null);
+  const [blunderNarration, setBlunderNarration] = useState<BlunderNarration | null>(null);
   const [blunderNarrationLoading, setBlunderNarrationLoading] = useState(false);
   const [blunderNarrationError, setBlunderNarrationError] = useState<string | null>(null);
   // Idempotence guard for the wrong-move narration: a descriptor refresh or
@@ -271,7 +284,7 @@ function PracticePanel({
       practiceState.playedMove,
       practiceState.answer,
       handoffEvalCp ?? "null",
-    ].join(" ");
+    ].join("|");
     if (lastNarrationKeyRef.current === requestKey) return;
     lastNarrationKeyRef.current = requestKey;
     const baseUrl = backendBaseUrl;
@@ -296,8 +309,14 @@ function PracticePanel({
     })
       .then((r) => r.json())
       .then((d) => {
-        if (d.narration) setBlunderNarration(d.narration);
-        else setBlunderNarrationError("No narration in response");
+        if (d.narration) {
+          setBlunderNarration({
+            narration: d.narration,
+            source: d.source,
+            grounded: d.grounded,
+            destination_label: d.destination_label,
+          });
+        } else setBlunderNarrationError("No narration in response");
       })
       .catch((e) => setBlunderNarrationError(String(e)))
       .finally(() => setBlunderNarrationLoading(false));
@@ -846,12 +865,26 @@ function PracticePanel({
                         </Text>
                       )}
                       {blunderNarration && (
-                        <Text
-                          fz="sm"
-                          style={{ lineHeight: 1.6, whiteSpace: "pre-wrap", textAlign: "left" }}
-                        >
-                          {blunderNarration}
-                        </Text>
+                        <Stack gap={4} align="flex-start">
+                          <Badge
+                            size="sm"
+                            variant="light"
+                            color={narrationTrust(blunderNarration).color}
+                          >
+                            {narrationTrust(blunderNarration).label}
+                          </Badge>
+                          {showsAiEgress(blunderNarration) && (
+                            <Text fz="xs" c="dimmed">
+                              {egressNotice(blunderNarration.destination_label)}
+                            </Text>
+                          )}
+                          <Text
+                            fz="sm"
+                            style={{ lineHeight: 1.6, whiteSpace: "pre-wrap", textAlign: "left" }}
+                          >
+                            {renderNarration(blunderNarration.narration)}
+                          </Text>
+                        </Stack>
                       )}
                       <Button variant="light" size="sm" onClick={skipCard}>
                         {t("Board.Practice.NextPosition")}

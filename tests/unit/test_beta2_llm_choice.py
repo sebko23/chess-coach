@@ -588,6 +588,30 @@ async def test_router_fallback_and_reasoning_fields(migrated_settings, fake_llm)
     assert await router3.complete([{"role": "user", "content": "hi"}]) == "reasoning content answer"
 
 
+async def test_reasoning_fallback_is_bounded(migrated_settings, fake_llm) -> None:
+    """F-B9-01: a reasoning-only response longer than the cap must not be
+    returned as narration (beta.9 stored 6,195-char internal deliberation)."""
+    long_reasoning = "Let me think about the position. " * 400
+    assert len(long_reasoning) > 10_000
+    srv = fake_llm(_chat_callback(None, reasoning=long_reasoning))
+    service = LLMSettingsService(migrated_settings.sqlite_path)
+    service.update_settings(
+        active_profile_id="custom",
+        profiles=[
+            {
+                "id": "custom",
+                "base_url": srv.base_url,
+                "primary_model": "reasoning-model",
+                "fallback_model": None,
+                "timeout_s": 10,
+            }
+        ],
+    )
+    router = LLMRouter(settings=service)
+    with pytest.raises(LLMUnavailableError):
+        await router.complete([{"role": "user", "content": "hi"}])
+
+
 async def test_model_switch_invalidates_router_without_restart(migrated_settings, fake_llm) -> None:
     srv = fake_llm(_chat_callback("ok"))
     service = LLMSettingsService(migrated_settings.sqlite_path)
@@ -868,6 +892,48 @@ async def test_narration_route_uses_reasoning_content_when_content_empty(
         )
     assert r.status_code == 200, r.text
     assert r.json()["source"] == "llm"
+
+
+async def test_narration_route_rejects_unbounded_reasoning_fallback(
+    migrated_settings, memory_keyring, fake_llm
+) -> None:
+    """F-B9-01 route-level: a 10,000-char reasoning-only reply falls back to
+    the deterministic template, never to stored/rendered deliberation."""
+    long_reasoning = "The user wants me to act as a chess coach. " * 250
+    assert len(long_reasoning) > 10_000
+    srv = fake_llm(_chat_callback(None, reasoning=long_reasoning))
+    service = LLMSettingsService(migrated_settings.sqlite_path)
+    service.update_settings(
+        active_profile_id="custom",
+        profiles=[
+            {
+                "id": "custom",
+                "base_url": srv.base_url,
+                "primary_model": "reasoning-model",
+                "fallback_model": None,
+                "timeout_s": 10,
+            }
+        ],
+    )
+    app = create_app(migrated_settings)
+    app.state.gateway.settings = migrated_settings
+    app.state.engine_pool = MagicMock(analyze=AsyncMock(return_value=_analysis()))
+    app.state.narration_pipeline = NarrationPipeline(
+        router=LLMRouter(settings=app.state.llm_settings)
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as c:
+        r = await c.post(
+            "/v1/narration/explain",
+            json={"fen": _FEN, "depth": 12},
+            headers=AUTH,
+        )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["source"] == "template"
+    assert len(body["narration"]) < 1500
+    assert "Let me" not in body["narration"]
 
 
 async def test_https_to_http_downgrade_is_not_followed() -> None:

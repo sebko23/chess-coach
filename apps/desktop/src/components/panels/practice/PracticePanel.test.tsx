@@ -83,12 +83,21 @@ afterEach(() => {
 
 describe("PracticePanel blunder narration (FU-62)", () => {
   test("renders the narration from the response's `narration` field, not the error", async () => {
-    const narration = "After 1. e4, Black can answer with e5 and the centre holds.";
+    const narration = "After 1. e4, Black can answer with <move>e5</move> and the centre holds.";
+    const renderedNarration = "After 1. e4, Black can answer with e5 and the centre holds.";
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ narration }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
+      new Response(
+        JSON.stringify({
+          narration,
+          source: "llm",
+          grounded: true,
+          destination_label: "OpenRouter (openrouter.ai)",
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
     );
 
     render(
@@ -102,8 +111,12 @@ describe("PracticePanel blunder narration (FU-62)", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(narration)).toBeTruthy();
+      expect(screen.getByText(renderedNarration)).toBeTruthy();
     });
+    expect(screen.getByText("AI Explanation (engine-grounded)")).toBeTruthy();
+    expect(
+      screen.getByText("Sends this position and engine analysis to OpenRouter (openrouter.ai)."),
+    ).toBeTruthy();
     expect(fetchSpy).toHaveBeenCalled();
     expect(screen.queryByText("No narration in response")).toBeNull();
     const narrationCall = fetchSpy.mock.calls.find(([url]) =>

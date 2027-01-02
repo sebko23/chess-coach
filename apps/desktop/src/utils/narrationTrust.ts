@@ -59,3 +59,18 @@ export function egressNotice(destinationLabel?: string | null): string {
 
 /** One-line egress notice shown on the experimental PDF ingest page. */
 export const CHESSVISION_EGRESS_NOTICE = "Experimental: sends page images to chessvision.ai.";
+
+/**
+ * Strip citation tags / simple markdown from narration text for display.
+ * Shared by CoachPanel and PracticePanel so both AI-narration surfaces
+ * render the same text and provenance.
+ */
+export function renderNarration(text: string | undefined): string {
+    if (!text) return "";
+    return text
+        .replace(/<move>([^<]+)<\/move>/g, "$1")
+        .replace(/<eval>([^<]+)<\/eval>/g, "$1")
+        .replace(/\*\*([^*]+)\*\*/g, "$1")
+        .replace(/\*([^*]+)\*/g, "$1")
+        .replace(/__([^_]+)__/g, "$1");
+}
