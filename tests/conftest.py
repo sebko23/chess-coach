@@ -22,8 +22,12 @@ def _isolate_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Pa
 
     Also clears the few CHESS_COACH_* env vars that could leak from the host.
     """
+    # Preserve the explicit test-harness pointer to a pre-built gateway
+    # binary: it is not gateway configuration, and clearing it silently
+    # forced integration tests to rebuild the PyInstaller binary.
+    preserved = {"CHESS_COACH_GATEWAY_BINARY"}
     for k in list(os.environ):
-        if k.startswith("CHESS_COACH_"):
+        if k.startswith("CHESS_COACH_") and k not in preserved:
             monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("CHESS_COACH_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("CHESS_COACH_LOG_LEVEL", "WARNING")

@@ -11,8 +11,10 @@ export interface PageHandoff {
     fen: string | null;
     move: string | null;
     gameId: string | null;
-    /** White-POV centipawns for the handed Practice position, when known. */
+    /** White-POV centipawns for the handed position (Practice or Coach), when known. */
     evalCp: number | null;
+    /** Eval-graph ply for the handed position, when known. */
+    ply: number | null;
 }
 
 /** Parse `fen` / `move` / `gameId` / `evalCp` from a location search string. Blank values -> null. */
@@ -24,10 +26,13 @@ export function parseHandoff(search: string): PageHandoff {
     const rawEval = params.get("evalCp");
     const evalCp =
         rawEval !== null && /^-?\d+$/.test(rawEval.trim()) ? Number(rawEval.trim()) : null;
+    const rawPly = params.get("ply");
+    const ply = rawPly !== null && /^\d+$/.test(rawPly.trim()) ? Number(rawPly.trim()) : null;
     return {
         fen: fen && fen.trim() ? fen : null,
         move: move && move.trim() ? move : null,
         gameId: gameId && gameId.trim() ? gameId : null,
         evalCp,
+        ply,
     };
 }

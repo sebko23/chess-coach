@@ -1,10 +1,8 @@
-# CHESS COACH Beta-1 — Start Here
+# CHESS COACH — Start Here
 
-For Beta-1 testers on Windows 10/11. Setup: 5–10 minutes.
+For Windows 10/11 testers. Setup: 5–10 minutes.
 
-**What this beta tests:** import a PGN → see the evaluation graph and blunders →
-read an explanation. Engine analysis is free with no account or key; AI
-narration is optional.
+**What to test:** import a PGN → evaluation graph and blunders → explanation. Engine analysis is free; AI narration is optional.
 
 ## 1. Download and verify
 
@@ -20,8 +18,8 @@ Get-Content .\SHA256SUMS.txt
 ```
 
 **SmartScreen (unsigned beta).** Windows may say *"Windows protected your PC"*.
-That is expected; check the hash, click **More info → Run anyway**. Do not turn
-off Windows Defender.
+Expected; check the hash, click **More info → Run anyway**. Do not turn off
+Windows Defender.
 
 **MSI needs elevation.** Run the MSI **as administrator** (or use an elevated
 `msiexec /i ".\Chess.Coach_0.1.0_x64_en-US.msi"`); without elevation Windows may
@@ -40,9 +38,8 @@ Stockfish does **not** ship inside the installer; engine analysis needs it.
 setx CHESS_COACH_STOCKFISH_PATH "C:\Tools\stockfish\stockfish.exe"
 ```
 
-Confirm in **Settings → Diagnostics**: the **Stockfish** badge should be green
-(`ok`). If it is orange or a "Stockfish not available" banner appears, analysis
-cannot run.
+Confirm **Stockfish** is `ok` in **Settings → Diagnostics**. An orange badge or
+"Stockfish not available" banner means analysis cannot run.
 
 ## 3. Optional AI narration
 
@@ -52,9 +49,10 @@ analysis and shows an **Engine-only** badge.
 To enable AI narration, open **Settings → AI / Models**, choose a provider
 (OpenRouter, OpenAI, Anthropic, Google, MiniMax, Ollama, LM Studio, or custom),
 pick a model, save a key. Keys go to the OS keyring, never SQLite or logs;
-legacy `OPENROUTER_API_KEY` still works. An egress notice names the destination;
-position and engine analysis go there. Local Ollama/LM Studio keeps everything
-on your PC.
+legacy `OPENROUTER_API_KEY` still works for OpenRouter. An egress notice names the
+destination; position and engine analysis go there. Local Ollama/LM Studio
+keeps everything on your PC. Provider URLs and MiniMax's US endpoint:
+[SELF-HOSTING.md](SELF-HOSTING.md).
 
 ## 4. Five-minute first test
 
@@ -71,9 +69,9 @@ on your PC.
 5. Click **Explain this move**. Coach Analysis appears with an **Engine-only**
    badge (or an AI badge with a key).
 6. Click **Practice this position**. The board opens *before* the move (White
-   to move); replay **4.Nxe5** (knight f3 → e5). Practice checks against the
-   recorded game (not the engine's best move) and marks it correct or shows
-   "Correct move was".
+   to move); replay **4.Nxe5** (knight f3 → e5). Practice checks the recorded
+   game (not the engine's best move) and shows "Correct!" or "The correct move
+   was Nxe5".
 
 ## 5. Privacy and network use
 
@@ -89,9 +87,9 @@ offline** with these optional features:
 ## 6. Feedback, diagnostics, uninstall and reset
 
 - **Copy Diagnostic Bundle:** **Settings → Diagnostics → Copy Diagnostic
-  Bundle** copies plain text with app version, OS, backend host/port, health
-  status and backend presence. It does **not** contain your API key, session
-  token, games, PGNs or database.
+  Bundle** copies JSON with app version, OS, backend host/port, health status
+  and backend presence. It does **not** contain your API key, session token,
+  games, PGNs or database.
 - **Feedback:** paste the bundle and a short note at
   `https://github.com/sebko23/chess-coach/issues`.
 - **Uninstall:** close CHESS COACH, then Windows Settings → Apps → CHESS

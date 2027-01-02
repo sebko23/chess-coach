@@ -4,7 +4,7 @@ from __future__ import annotations
 from unittest.mock import AsyncMock, MagicMock
 
 from chess_coach.llm_router.router import LLMUnavailableError
-from chess_coach.narration.pipeline import NarrationPipeline
+from chess_coach.narration.pipeline import NarrationPipeline, _template_fallback
 from chess_coach.narration.validator import (
     _normalize_move,
     _parse_eval_tag,
@@ -441,3 +441,12 @@ class TestFU8DeadPlumbingRemoved:
             "restore it -- it documents the rationale for the dead\n"
             "plumbing removal (see docs/16_audit/OPEN-FOLLOWUPS.md FU-8)."
         )
+
+
+def test_template_fallback_omits_empty_continuation_sentence():
+    """F-03: Practice supplies eval_cp without depth/PV; do not render
+    "The best continuation is ." when no continuation moves were supplied."""
+    result = _analysis_result(pv_moves=[], score_cp=38)
+    text = _template_fallback(result, score_known=True)
+    assert text == "Stockfish evaluates this position as +0.38."
+    assert "best continuation is ." not in text

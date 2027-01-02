@@ -417,3 +417,38 @@ def test_pyinstaller_binary_uses_collected_package(tmp_path: Path) -> None:
     assert "pyinstaller_rthook" not in blob, (
         "the retired runtime hook is still bundled"
     )
+
+
+@pytest.mark.integration
+def test_pyinstaller_binary_keyring_self_check(tmp_path: Path) -> None:
+    """The frozen binary must carry keyring + its backend metadata and run a
+    real set/get/delete round-trip through the keychain wrappers.
+
+    F-01 regression: keyring is imported lazily inside try/except ImportError
+    in chess_coach.keychain, so PyInstaller's static analysis omitted it from
+    the beta.7 binary. This test fails on that artifact (the module is absent
+    and the probe cannot round-trip) and passes only when the spec bundles
+    keyring, its platform backends, and dist-info metadata.
+    """
+    pre_built = os.environ.get("CHESS_COACH_GATEWAY_BINARY")
+    if pre_built:
+        binary = Path(pre_built)
+        if not binary.exists():
+            pytest.fail(f"CHESS_COACH_GATEWAY_BINARY={pre_built} does not exist")
+    else:
+        binary = _build_binary(tmp_path / "pyinstaller_dist")
+
+    env = os.environ.copy()
+    env["CHESS_COACH_LOG_LEVEL"] = "WARNING"
+    result = subprocess.run(
+        [str(binary), "--self-check-keyring"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, (
+        f"frozen keyring self-check failed (rc={result.returncode})\n"
+        f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
+    )
+    assert "keyring-selfcheck: OK" in result.stdout

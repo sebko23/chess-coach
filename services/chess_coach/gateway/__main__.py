@@ -43,6 +43,14 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         description="CHESS COACH gateway (FastAPI).",
     )
     parser.add_argument(
+        "--self-check-keyring",
+        action="store_true",
+        help=(
+            "Run the frozen-binary keyring import + set/get/delete self-check "
+            "and exit. CI/field diagnostic only; does not start the server."
+        ),
+    )
+    parser.add_argument(
         "--dev-secrets",
         action="store_true",
         help=(
@@ -154,6 +162,10 @@ def _resolve_bound_port(server: uvicorn.Server, *, fallback: int) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
+    if args.self_check_keyring:
+        from chess_coach.keychain.selfcheck import run_self_check
+
+        return run_self_check()
     settings = GatewaySettings()
     if args.dev_secrets:
         # A-F10 contract: dev fallback is explicit, not implicit.

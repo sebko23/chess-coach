@@ -50,6 +50,8 @@ interface CriticalMoment {
   practiceFen: string;
   /** White-POV centipawns of the position before the move (the Practice FEN). */
   practiceEvalCp: number | null;
+  /** White-POV centipawns of the position after the move (the Coach FEN). */
+  explainEvalCp: number | null;
   move_san: string | null;
   classification: string;
   score_cp: number | null;
@@ -103,11 +105,14 @@ const GameDetailPage: FC = () => {
         practicePoint && (practicePoint.score_cp != null || practicePoint.score_mate != null)
           ? wireScoreToWhitePov(practicePoint)
           : null;
+      const explainEvalCp =
+        point.score_cp != null || point.score_mate != null ? wireScoreToWhitePov(point) : null;
       rows.push({
         ply: point.ply,
         fen,
         practiceFen,
         practiceEvalCp,
+        explainEvalCp,
         move_san: point.move_san ?? null,
         classification,
         score_cp: point.score_cp ?? null,
@@ -338,7 +343,13 @@ const GameDetailPage: FC = () => {
                           onClick={() =>
                             navigate({
                               to: "/coach",
-                              search: { fen: b.fen, move: b.move_san ?? undefined },
+                              search: {
+                                fen: b.fen,
+                                move: b.move_san ?? undefined,
+                                gameId,
+                                ply: b.ply,
+                                evalCp: b.explainEvalCp ?? undefined,
+                              },
                             })
                           }
                         >
