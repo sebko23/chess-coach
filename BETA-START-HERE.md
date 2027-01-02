@@ -6,7 +6,7 @@ For Windows 10/11 testers. Setup: 5–10 minutes.
 
 ## 1. Download and verify
 
-Open `https://github.com/sebko23/chess-coach/releases/tag/v0.1.0-beta.7` and
+Open `https://github.com/sebko23/chess-coach/releases/tag/v0.1.0-beta.8` and
 download the MSI (**recommended**), the NSIS setup, and `SHA256SUMS.txt`. In
 PowerShell, compare each installer's hash with its line in `SHA256SUMS.txt`:
 
@@ -59,7 +59,7 @@ keeps everything on your PC. Provider URLs and MiniMax's US endpoint:
 1. Launch CHESS COACH. If a "Backend offline" banner appears, click **Start the
    bundled backend**.
 2. Download the sample game from
-   `https://raw.githubusercontent.com/sebko23/chess-coach/v0.1.0-beta.7/samples/beta-sample-game.pgn`
+   `https://raw.githubusercontent.com/sebko23/chess-coach/v0.1.0-beta.8/samples/beta-sample-game.pgn`
    (filename `beta-sample-game.pgn`).
 3. Sidebar **Games → Import PGN**; choose the file ("Imported 1 game, 20
    positions").
@@ -104,6 +104,6 @@ offline** with these optional features:
 The **GUI is GPL-3.0-only** (a fork of en-croissant; full text in
 `apps/desktop/LICENSE`); the **backend is Apache-2.0**. The full map is
 `LICENSING.md`. Source for this exact build (GPL-3.0 section 6):
-`https://github.com/sebko23/chess-coach/tree/v0.1.0-beta.7`. Stockfish is a
+`https://github.com/sebko23/chess-coach/tree/v0.1.0-beta.8`. Stockfish is a
 separate GPL-3.0 program from its own official source. This beta ships no
 auto-updater; new builds are announced on the releases page.
