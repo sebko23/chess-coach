@@ -21,7 +21,7 @@ BETA_RELEASE = REPO_ROOT / ".github" / "workflows" / "beta-release.yml"
 DESKTOP = REPO_ROOT / "apps" / "desktop"
 # Bump this with each beta release; the guide must point at the artifact being
 # cut, not at a superseded tag. The URL exists once the tag is pushed.
-CURRENT_BETA_TAG = "v0.1.0-beta.9"
+CURRENT_BETA_TAG = "v0.1.0-beta.10"
 
 
 def _guide() -> str:
