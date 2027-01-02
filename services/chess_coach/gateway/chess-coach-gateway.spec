@@ -103,9 +103,10 @@
 #     package (not the source tree) — see the test's frozen-artifact checks.
 
 import os
+import sys
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_all, collect_submodules
+from PyInstaller.utils.hooks import collect_all, collect_submodules, copy_metadata
 
 # Repo root: this spec file is at services/chess_coach/gateway/.
 # Repo root is the grandparent-of-parent directory.
@@ -189,9 +190,25 @@ _TP = [
         'dotenv', 'multipart', 'aiohttp', 'openai',
         'qdrant_client', 'pdf2image', 'numpy',
         'chess',
+        # Keyring is imported lazily inside try/except ImportError in
+        # keychain/__init__.py, so PyInstaller's static analysis misses it.
+        # collect_submodules also pulls the platform backends
+        # (keyring.backends.Windows / SecretService / macOS / chainer).
+        'keyring',
     ]
     for m in collect_submodules(pkg)
 ]
+
+# keyring discovers its backends through the ``keyring.backends`` entry-point
+# group in the package metadata. Without keyring's dist-info in the bundle,
+# get_keyring() falls back to the fail/null backend even when the modules are
+# in the PYZ. copy_metadata preserves entry_points.txt in the frozen app.
+_C_META_DATAS = copy_metadata('keyring')
+
+if sys.platform == 'win32':
+    # The Windows backend imports pywin32-ctypes inside a guarded block; make
+    # sure the native Credential Manager bridge is bundled on Windows builds.
+    _TP += collect_submodules('win32ctypes')
 
 block_cipher = None
 
@@ -200,7 +217,7 @@ a = Analysis(
     [ENTRY_SCRIPT],
     pathex=[str(REPO_ROOT), *PACKAGE_ROOTS],
     binaries=_C_BINARIES,
-    datas=_C_DATAS,
+    datas=_C_DATAS + _C_META_DATAS,
     hiddenimports=[
         # python-chess (the 'chess' module) is lazily imported at
         # top level inside try/except ImportError in 4 sites:

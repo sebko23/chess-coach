@@ -176,6 +176,8 @@ def _template_fallback(result: AnalysisResult, *, score_known: bool = True) -> s
     moves_str = " ".join(san_moves)
     if not score_known:
         return "Narration unavailable: no engine evaluation was supplied with this request."
+    if not moves_str:
+        return f"Stockfish evaluates this position as {score}."
     return (
         f"Stockfish evaluates this position as {score}."
         f" The best continuation is {moves_str}."

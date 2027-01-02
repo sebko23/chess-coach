@@ -578,7 +578,12 @@ jobs:
       - name: Run binary smoke test
         # tests/integration/test_pyinstaller_binary.py spawns the built
         # binary, polls /v1/system/health until 200, asserts the
-        # response shape, and tears down the subprocess.
+        # response shape, and tears down the subprocess. It also runs
+        # `--self-check-keyring` to prove keyring (and its backend metadata)
+        # are bundled and the keychain wrappers round-trip inside the frozen
+        # artifact. CHESS_COACH_GATEWAY_BINARY reuses the binary built above.
+        env:
+          CHESS_COACH_GATEWAY_BINARY: /tmp/pyinstaller_dist/dist/chess-coach-gateway
         run: |
           source /tmp/pyinstaller-venv/bin/activate
           pytest tests/integration/test_pyinstaller_binary.py \
@@ -1570,6 +1575,21 @@ jobs:
         # so the payload inside the bundle carries the BARE name -- which is
         # why the bundle directory is NOT what this step inspects.
         run: python scripts/dev/verify_sidecar_payload.py --bin-dir apps/desktop/src-tauri
+
+      - name: Self-check bundled keyring in the Windows sidecar
+        # F-01: prove the packaged Windows gateway can import keyring, detect
+        # the WinVaultKeyring Credential Manager backend, and round-trip a
+        # secret through the keychain wrappers (probe backend is in-memory;
+        # no real user credential is created).
+        shell: pwsh
+        run: |
+          $payload = Get-ChildItem apps/desktop/src-tauri/chess-coach-gateway-*.exe |
+            Select-Object -First 1
+          if (-not $payload) { throw "sidecar payload not found" }
+          & $payload.FullName --self-check-keyring
+          if ($LASTEXITCODE -ne 0) {
+            throw "sidecar keyring self-check failed (rc=$LASTEXITCODE)"
+          }
 
       - name: Upload the installers as workflow artifacts
         # PR-B5: keep the built installers on the workflow run for 14 days so a

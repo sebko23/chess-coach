@@ -372,7 +372,7 @@ export default function CoachPanel() {
   const token = useAtomValue(backendTokenAtom);
   const [evalPoints, setEvalPoints] = useState<WireEvalPoint[]>([]);
   const [currentPly, setCurrentPly] = useState(0);
-  const gameId = useAtomValue(currentGameIdAtom);
+  const tabGameId = useAtomValue(currentGameIdAtom);
   const [result, setResult] = useAtom(narrationResultAtom);
   const [loading, setLoading] = useAtom(narrationLoadingAtom);
   const [error, setError] = useAtom(narrationErrorAtom);
@@ -387,6 +387,11 @@ export default function CoachPanel() {
   const [handoff] = useState(() =>
     parseHandoff(typeof window !== "undefined" ? window.location.search : ""),
   );
+  // GameDetail's Coach handoff carries the game id; the Coach tab may be
+  // opened without an active board tab, so fall back to the handed id for
+  // eval-graph loading. The handed evalCp/ply then keep narration grounded
+  // even when that fetch has not completed yet.
+  const gameId = tabGameId ?? handoff.gameId;
   useEffect(() => {
     if (handoff.fen || handoff.move) {
       window.history.replaceState(window.history.state, "", window.location.pathname);
@@ -497,7 +502,7 @@ export default function CoachPanel() {
           setEvalPoints(points);
           // Set current ply from the game data if available
           if (points.length > 0) {
-            setCurrentPly(points[points.length - 1]?.ply ?? 0);
+            setCurrentPly(handoff.ply ?? points[points.length - 1]?.ply ?? 0);
           }
         }
       } catch {
@@ -534,17 +539,25 @@ export default function CoachPanel() {
         // either may be absent if the eval fetch is still in flight, in
         // which case we send nulls and the backend falls back to a generic
         // narration for the FEN alone.
-        const pointAtPly = evalPoints.find((p) => p.ply === currentPly);
+        const handoffActive = handoffFen !== null && debouncedFen === handoffFen;
+        const plyForNarration = handoffActive && handoff.ply != null ? handoff.ply : currentPly;
+        const pointAtPly = evalPoints.find((p) => p.ply === plyForNarration);
         // Only pair the handed move with the handed FEN: narrating it
         // against a different position would ground a move/position mismatch.
         const moveSan =
-          debouncedFen === handoffFen && handoff.move
-            ? handoff.move
-            : (pointAtPly?.move_san ?? null);
+          handoffActive && handoff.move ? handoff.move : (pointAtPly?.move_san ?? null);
         // eval_cp is White POV in the narration request; the wire score is
-        // side-to-move POV, so convert it here.
-        const evalCp = pointAtPly ? wireScoreToWhitePov(pointAtPly) : null;
-        const gamePhase = currentPly > 0 ? deriveGamePhase(currentPly) : null;
+        // side-to-move POV, so convert it here. Prefer the eval captured by
+        // GameDetail at click time: the Coach tab can mount before its eval
+        // graph is fetched (or without any eval graph), which previously
+        // sent eval_cp:null for a row that visibly showed a score (F-02).
+        const evalCp =
+          handoffActive && handoff.evalCp != null
+            ? handoff.evalCp
+            : pointAtPly
+              ? wireScoreToWhitePov(pointAtPly)
+              : null;
+        const gamePhase = plyForNarration > 0 ? deriveGamePhase(plyForNarration) : null;
         return fetchNarration(baseUrl, token, debouncedFen!, moveSan, evalCp, gamePhase);
       };
       try {

@@ -139,4 +139,67 @@ describe("CoachPanel eval-graph wire shape (PR-B3b)", () => {
     const calls = fetchSpy.mock.calls.map(([u]) => String(u));
     expect(calls.some((u) => u.includes("/v1/games/game-1/eval-graph"))).toBe(true);
   });
+
+  test("handoff evalCp and ply reach narration even when the eval graph is empty (F-02)", async () => {
+    window.history.replaceState(
+      {},
+      "",
+      `/coach?fen=${encodeURIComponent(LIVE_FEN)}&move=Nxe5&gameId=game-1&ply=7&evalCp=-307`,
+    );
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes("/v1/narration/explain")) {
+          return Promise.resolve(jsonResponse(NARRATION));
+        }
+        if (url.includes("/eval-graph")) {
+          return Promise.resolve(jsonResponse([]));
+        }
+        if (url.includes("/blunders/by-fen")) {
+          return Promise.resolve(jsonResponse({ blunders: [] }));
+        }
+        return Promise.resolve(jsonResponse({}, 404));
+      });
+
+    const store = createStore();
+    store.set(backendDescriptorAtom, {
+      backend_version: "0.1.0",
+      host: "127.0.0.1",
+      port: 8765,
+      protocol_version: "1.0.0",
+      session_token: "test-token",
+    });
+
+    render(
+      <Provider store={store}>
+        <MantineProvider theme={theme}>
+          <CoachPanel />
+        </MantineProvider>
+      </Provider>,
+    );
+
+    await waitFor(
+      () => {
+        const call = fetchSpy.mock.calls.find(([u]) => String(u).includes("/v1/narration/explain"));
+        expect(call).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
+
+    const narrationCall = fetchSpy.mock.calls.find(([u]) =>
+      String(u).includes("/v1/narration/explain"),
+    );
+    const init = narrationCall?.[1] as RequestInit;
+    const body = JSON.parse(String(init.body)) as {
+      fen: string;
+      eval_cp: number | null;
+      move_san: string | null;
+      game_phase?: string | null;
+    };
+    expect(body.fen).toBe(LIVE_FEN);
+    expect(body.eval_cp).toBe(-307);
+    expect(body.move_san).toBe("Nxe5");
+    expect(body.game_phase).toBe("opening");
+  });
 });

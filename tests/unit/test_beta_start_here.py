@@ -70,7 +70,10 @@ def test_guide_covers_every_owner_criterion() -> None:
         "Nxe5",
         # Practice drill completes from the handoff
         "Practice this position",
-        "Correct move was",
+        "The correct move was",
+        # Provider endpoint reference lives in SELF-HOSTING.md
+        "SELF-HOSTING.md",
+        "MiniMax",
         # Licensing and GPL-3.0 section 6 source
         "GPL-3.0-only",
         "Apache-2.0",
@@ -168,3 +171,12 @@ def test_guide_has_no_markdown_link_to_a_missing_local_file() -> None:
         if target.startswith(("http://", "https://", "#")):
             continue
         assert (REPO_ROOT / target).exists(), f"guide links a missing file: {target}"
+
+
+def test_guide_is_not_labelled_beta1_and_does_not_misdescribe_bundle_format() -> None:
+    """F-07/F-06 regressions: the guide must not tell a beta.7+ tester they are
+    on Beta-1, and the Diagnostic Bundle is JSON rather than plain text."""
+    text = _guide()
+    assert "Beta-1" not in text
+    assert "copies plain text" not in text
+    assert "copies JSON" in " ".join(text.split())

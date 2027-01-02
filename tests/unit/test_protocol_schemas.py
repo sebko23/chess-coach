@@ -90,7 +90,8 @@ class TestGeneratorGate:
     def test_check_rejects_a_drifted_committed_schema(self) -> None:
         """A committed schema that no longer matches its model must FAIL."""
         target = SCHEMA_DIR / "job.schema.json"
-        original = target.read_text(encoding="utf-8")
+        original_bytes = target.read_bytes()
+        original = original_bytes.decode("utf-8")
         try:
             target.write_text(original + "\n", encoding="utf-8")
             result = _run_generator("--check")
@@ -100,19 +101,19 @@ class TestGeneratorGate:
             )
             assert "STALE" in result.stdout
         finally:
-            target.write_text(original, encoding="utf-8")
+            target.write_bytes(original_bytes)
 
     def test_check_rejects_a_missing_committed_schema(self) -> None:
         """A schema the protocol names but that is not committed must FAIL."""
         target = SCHEMA_DIR / "ws-envelope.schema.json"
-        original = target.read_text(encoding="utf-8")
+        original_bytes = target.read_bytes()
         try:
             target.unlink()
             result = _run_generator("--check")
             assert result.returncode == 1, "a missing committed schema was ACCEPTED"
             assert "MISSING" in result.stdout
         finally:
-            target.write_text(original, encoding="utf-8")
+            target.write_bytes(original_bytes)
 
     def test_self_test_passes(self) -> None:
         """The generator's own self-test proves it detects drift and absence."""
