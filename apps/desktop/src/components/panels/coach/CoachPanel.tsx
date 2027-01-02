@@ -47,7 +47,12 @@ import { toDisplayEvalPoint, wireScoreToWhitePov, type WireEvalPoint } from "@/u
 import { commands } from "@/bindings";
 import { startBundledBackend } from "@/utils/sidecar";
 import { parseHandoff } from "@/utils/handoff";
-import { egressNotice, narrationTrust, showsAiEgress } from "@/utils/narrationTrust";
+import {
+  egressNotice,
+  narrationTrust,
+  renderNarration,
+  showsAiEgress,
+} from "@/utils/narrationTrust";
 
 /**
  * Default FEN — used as fallback when no board tab is open.
@@ -218,17 +223,6 @@ function PVLine({
     </Group>
   );
 }
-/** Strip citation tags from narration text for clean display. */
-function renderNarration(text: string | undefined): string {
-  if (!text) return "";
-  return text
-    .replace(/<move>([^<]+)<\/move>/g, "$1")
-    .replace(/<eval>([^<]+)<\/eval>/g, "$1")
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/\*([^*]+)\*/g, "$1")
-    .replace(/__([^_]+)__/g, "$1");
-}
-
 function parseScoreDisplay(s: string): { cp: number; isMate: boolean } {
   if (!s) return { cp: 0, isMate: false };
   const mate = s.match(/mate in (-?\d+)/i) ?? s.match(/[Mm](-?\d+)/);

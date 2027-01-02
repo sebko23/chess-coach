@@ -33,6 +33,13 @@ class LLMUnavailableError(RuntimeError):
     """Raised when no model is reachable (after all retries)."""
 
 
+# Hard cap for the reasoning-field fallback: some models return only their
+# internal deliberation in reasoning/reasoning_content when content is empty.
+# A 6,195-char trace reached narration storage on beta.9; never forward an
+# unbounded reasoning field as narration.
+MAX_REASONING_FALLBACK_CHARS = 1500
+
+
 class LLMRouter:
     """Completions router with primary/fallback model on one origin.
 
@@ -172,11 +179,20 @@ class LLMRouter:
                     alt = getattr(msg, "reasoning_content", None)
                     reasoning = alt if isinstance(alt, str) and alt.strip() else reasoning
                 if isinstance(reasoning, str) and reasoning.strip():
+                    cleaned_reasoning = reasoning.strip()
+                    if len(cleaned_reasoning) > MAX_REASONING_FALLBACK_CHARS:
+                        logger.warning(
+                            "Model %s reasoning fallback ignored: %d chars exceeds %d-char cap",
+                            model,
+                            len(cleaned_reasoning),
+                            MAX_REASONING_FALLBACK_CHARS,
+                        )
+                        continue
                     logger.info(
                         "Model %s returned no content; using reasoning field",
                         model,
                     )
-                    return reasoning.strip()
+                    return cleaned_reasoning
                 logger.warning(
                     "Model %s returned empty content and no reasoning (finish_reason=%s)",
                     model,
