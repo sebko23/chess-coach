@@ -345,7 +345,6 @@ const GamesPage: FC = () => {
             <Table.Th>Black</Table.Th>
             <Table.Th>Result</Table.Th>
             <Table.Th>Date</Table.Th>
-            <Table.Th>Positions</Table.Th>
           </Table.Tr>
         </Table.Thead>
         <Table.Tbody>
@@ -370,8 +369,6 @@ const GamesPage: FC = () => {
                 </Badge>
               </Table.Td>
               <Table.Td>{g.date ?? "—"}</Table.Td>
-              {/* The wire GameSummary carries no position_count. */}
-              <Table.Td>—</Table.Td>
             </Table.Tr>
           ))}
         </Table.Tbody>

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { Provider, createStore } from "jotai";
-import { render, cleanup, screen, waitFor } from "@testing-library/react";
+import { act, render, cleanup, screen, waitFor } from "@testing-library/react";
 import { MantineProvider, createTheme } from "@mantine/core";
 import { TreeStateProvider } from "@/components/common/TreeStateContext";
 import { defaultTree } from "@/utils/treeReducer";
@@ -112,5 +112,53 @@ describe("PracticePanel blunder narration (FU-62)", () => {
     expect(narrationCall).toBeTruthy();
     const body = JSON.parse(String((narrationCall?.[1] as RequestInit).body));
     expect(body.eval_cp).toBe(20);
+    const narrationCalls = fetchSpy.mock.calls.filter(([url]) =>
+      String(url).endsWith("/v1/narration/explain"),
+    );
+    expect(narrationCalls).toHaveLength(1);
+  });
+
+  test("does not re-POST the same wrong move when descriptor atoms churn (F-B8-02)", async () => {
+    const narration = "After 1. e4, Black can answer with e5 and the centre holds.";
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ narration }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const store = makeStore();
+
+    render(
+      <Provider store={store}>
+        <MantineProvider theme={theme}>
+          <TreeStateProvider id={TAB} initial={makeTree()}>
+            <PracticePanel handoffEvalCp={20} />
+          </TreeStateProvider>
+        </MantineProvider>
+      </Provider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(narration)).toBeTruthy();
+    });
+
+    // Simulate the descriptor/token atoms changing while the wrong-move phase
+    // is still displayed (the field duplicate-POST report). The idempotence
+    // guard must keep the narration to one request for this wrong move.
+    act(() => {
+      store.set(backendDescriptorAtom, {
+        backend_version: "0.1.0",
+        host: "127.0.0.1",
+        port: 8766,
+        protocol_version: "1.0.0",
+        session_token: "rotated-token",
+      });
+    });
+    await new Promise((r) => setTimeout(r, 20));
+
+    const narrationCalls = fetchSpy.mock.calls.filter(([url]) =>
+      String(url).endsWith("/v1/narration/explain"),
+    );
+    expect(narrationCalls).toHaveLength(1);
   });
 });

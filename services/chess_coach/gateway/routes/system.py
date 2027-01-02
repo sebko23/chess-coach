@@ -275,7 +275,9 @@ def build_system_router(
                 grounding_message = (
                     "narrative grounding corpus is empty (0 entries); "
                     "narration will run without FEN-based grounding. "
-                    "Install a grounding corpus containing valid entries to enable it."
+                    "Check that the corpus is present in the installation "
+                    "and that CHESS_COACH_NARRATIVE_GOLD_VERSION names a "
+                    "shipped corpus version."
                 )
             components.append(
                 HealthCheckComponent(

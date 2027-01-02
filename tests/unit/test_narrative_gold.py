@@ -13,11 +13,13 @@ placeholders with real entries.
 from __future__ import annotations
 
 import json
+import sys
 
 import pytest
 
 from chess_coach.datasets.narrative_gold import (
     NarrativeGoldEntry,
+    _default_base_path,
     list_versions,
     load_narrative_gold,
     load_narrative_gold_with_metadata,
@@ -494,3 +496,10 @@ class TestShippedNarrativeHandCuratedV0:
             if e.source.get("type") == "book" and "chapter" not in e.source
         ]
         assert len(book_wo_chapter) == 3
+
+
+def test_default_base_path_uses_meipass_when_frozen(monkeypatch, tmp_path):
+    """F-B8: the frozen package lives one level shallower than the source tree;
+    the corpus is bundled under <_MEIPASS>/tests/gold/narrative."""
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
+    assert _default_base_path() == tmp_path / "tests" / "gold" / "narrative"

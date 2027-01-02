@@ -265,6 +265,15 @@ def test_pyinstaller_binary_serves_health_endpoint(tmp_path: Path) -> None:
             f"Unexpected health status: {payload.get('status')!r} "
             f"(body={body!r})"
         )
+        grounding = {
+            c.get("name"): c for c in payload.get("components", [])
+        }.get("narration_grounding")
+        assert grounding is not None, f"health lacks narration_grounding: {body!r}"
+        assert grounding.get("status") == "ok", (
+            "frozen gateway did not load the bundled grounding corpus "
+            f"(got {grounding!r}); the desktop artifact must ship with "
+            "tests/gold/narrative present under sys._MEIPASS"
+        )
         # Note (Phase 8 BBF-2): the prior assertion checked for
         # `backend_version`, but that field belongs to /v1/system/info
         # (SystemInfo protocol type), not /v1/system/health (HealthCheck).
@@ -332,7 +341,12 @@ def _datas_targets(toc_blob: str) -> list[str]:
     Only the target side describes the bundle's contents, so it is the
     only side these assertions inspect.
     """
-    return [m.group(1) for m in _TOC_DATA_ENTRY.finditer(toc_blob)]
+    # PyInstaller writes Windows targets with backslashes; normalise so the
+    # same assertions work on the Windows dev host and the Linux CI runner.
+    return [
+        re.sub(r"/+", "/", m.group(1).replace("\\", "/"))
+        for m in _TOC_DATA_ENTRY.finditer(toc_blob)
+    ]
 
 
 @pytest.mark.integration
@@ -416,6 +430,14 @@ def test_pyinstaller_binary_uses_collected_package(tmp_path: Path) -> None:
     # 5. The retired runtime hook must not be bundled.
     assert "pyinstaller_rthook" not in blob, (
         "the retired runtime hook is still bundled"
+    )
+
+    # 6. The narrative grounding corpus must ship as bundle data; without it
+    #    narrative_gold resolves an empty Temp path and narration is never
+    #    FEN-grounded (F-B8 finding).
+    assert "tests/gold/narrative/v2/corpus.json" in targets, (
+        "the grounding corpus is missing from the bundle data; "
+        f"sample targets: {sorted(targets)[:8]}"
     )
 
 

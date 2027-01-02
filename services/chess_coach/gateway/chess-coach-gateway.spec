@@ -205,6 +205,14 @@ _TP = [
 # in the PYZ. copy_metadata preserves entry_points.txt in the frozen app.
 _C_META_DATAS = copy_metadata('keyring')
 
+# Narrative grounding corpus: narrative_gold._default_base_path() resolves
+# tests/gold/narrative under sys._MEIPASS in a frozen binary. Bundle v2 (the
+# default) and the small legacy corpora so narration is FEN-grounded on the
+# desktop artifact instead of shipping with 0 entries forever.
+_C_CORPUS_DATAS = [
+    (str(REPO_ROOT / 'tests' / 'gold' / 'narrative'), 'tests/gold/narrative'),
+]
+
 if sys.platform == 'win32':
     # The Windows backend imports pywin32-ctypes inside a guarded block; make
     # sure the native Credential Manager bridge is bundled on Windows builds.
@@ -217,7 +225,7 @@ a = Analysis(
     [ENTRY_SCRIPT],
     pathex=[str(REPO_ROOT), *PACKAGE_ROOTS],
     binaries=_C_BINARIES,
-    datas=_C_DATAS + _C_META_DATAS,
+    datas=_C_DATAS + _C_META_DATAS + _C_CORPUS_DATAS,
     hiddenimports=[
         # python-chess (the 'chess' module) is lazily imported at
         # top level inside try/except ImportError in 4 sites:
